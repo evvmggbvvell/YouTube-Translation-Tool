@@ -1,5 +1,7 @@
 # 当前状态
 
+2026-12-03 · 字幕面板定位对齐 YouTube 原生行为：修复 [player-panel-host.js](../src/content/player-panel-host.js) 原先挂在 `document.body` 下以 `position: fixed` 和视口裁剪矩形计算位置与高度导致页面滚动时面板顶边贴视口、高度被压缩及在 `160×125` 阈值处提前关闭的问题；现对齐真实 YouTube 原生 `.ytp-settings-menu` 机制，直接挂载于 `#movie_player` 内使用 `position: absolute; z-index: 2300`，以播放器实际尺寸计算宽度/最大高度与控制栏底边距，部分滚出视口时自然裁切且相对坐标零偏移，仅在播放器缺失、归零或完全离开视口时自动关闭（返回不重开），并在播放器重建时清理重复宿主节点。已验证：`node tests/player-panel-host-tests.js`、`bash scripts/verify-fast.sh`、静音 Chrome `--player-subtitle-only` 及真实 YouTube（`bQsYj3cHgag`）普通/剧院/缩放/滚动/完全离视口/点击外部/SPA 切换实测与截图（滚动全程相对偏移 0.00 px）；全屏实站最终可见帧与长子菜单实站滚动待人工在有界面 Chrome 中复核。
+
 2026-12-03 · 字幕本地翻译语言包触发修复：在 [service-worker.js](../src/background/service-worker.js) `apiAttempt` 中为 `chrome-local-translator` 统一放行 `allowDownload: true`（由内容端 [chrome-local-executor.js](../src/content/chrome-local-executor.js) 继续以 `navigator.userActivation?.isActive` 保护实际下载），修复默认模型切换为本地翻译后未下载语言包时字幕自动翻译直接报 `LOCAL_LANGUAGE_PACK_REQUIRED` 的问题。已验证：`bash scripts/verify-fast.sh` 全量通过；真实 YouTube 观看页（`bQsYj3cHgag`）在无登录/无 PO Token 的临时 Chrome 档案中 `/api/timedtext` 返回空响应（`CAPTION_EMPTY_RESPONSE`），实站完整字幕翻译与本地语言包下载待用户在已登录真实 Chrome 中验收。
 
 2026-12-03 · 字幕面板滚动关闭回归修复：修复 [player-panel-host.js](../src/content/player-panel-host.js) 在播放器滚出可视区域时仍回退至视口右下角悬浮显示并遮挡页面悬浮翻译按钮的问题；现当 `#movie_player` 缺失或滚出可视区时自动关闭面板（滚动返回不自动重开，不影响运行中的字幕翻译）。已验证：`node tests/player-panel-host-tests.js`、`bash scripts/verify-fast.sh`、静音 Chrome `--player-subtitle-only` 及真实 YouTube 观看页（`bQsYj3cHgag`）滚动至评论区自动关闭与返回不重开。

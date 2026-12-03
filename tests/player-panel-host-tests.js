@@ -201,7 +201,9 @@ allowed = true;
 host.setOpen(true);
 const frame = frames[0];
 const container = frame.parentNode;
-assert.equal(container.parentNode, document.body);
+assert.equal(container.parentNode, player);
+assert.equal(container.style.position, "absolute");
+assert.equal(container.style.zIndex, "2300");
 assert.equal(frame.src, "chrome-extension://fixture/src/panel/panel.html");
 const openListeners = window.count() + document.count();
 host.setOpen(true);
@@ -255,7 +257,7 @@ flush();
 assert.equal(container.style.width, "360px");
 host.refreshPlayer();
 flush();
-assert.equal(container.style.bottom, "212px");
+assert.equal(container.style.bottom, "62px");
 player.getBoundingClientRect = () => ({ left: 100, top: 50, right: 320, bottom: 650 });
 host.refreshPlayer();
 flush();
@@ -264,8 +266,8 @@ player.getBoundingClientRect = () => ({ left: 100, top: 50, right: 210, bottom: 
 host.refreshPlayer();
 flush();
 assert.equal(container.style.width, "86px");
-assert.equal(container.style.right, "802px");
-assert.equal(container.style.bottom, "62px");
+assert.equal(container.style.right, "12px");
+assert.equal(container.style.bottom, "24px");
 player.getBoundingClientRect = Element.prototype.getBoundingClientRect;
 host.refreshPlayer();
 flush();
@@ -340,12 +342,13 @@ reportRoot(frame);
 assert.equal(container.style.height, "412px");
 document.fullscreenElement = null;
 document.emit("fullscreenchange");
-assert.equal(container.parentNode, document.body);
+assert.equal(container.parentNode, player);
 window.emit("resize");
 window.emit("scroll");
 host.refreshPlayer();
 flush();
-assert.equal(container.style.right, "112px");
+assert.equal(container.style.right, "12px");
+assert.equal(container.style.bottom, "62px");
 const input = new Element("input");
 assert.equal(document.emit("keydown", { key: "Escape", target: input }).prevented, undefined);
 assert.equal(container.style.display, "block");
@@ -518,14 +521,30 @@ assert.deepEqual(flushTimers(), [70]);
 assert.equal(coldFrame.parentNode.style.visibility, "visible");
 assert.equal(coldFrame.parentNode.inert, false);
 
-// 5b. Scrolling player out of viewport closes panel and scrolling back does not reopen it.
+// 5b. Scrolling partially out of viewport keeps fixed relative position and height;
+// scrolling completely out of viewport closes panel and scrolling back does not reopen it.
 player.getBoundingClientRect = () => ({ left: 100, top: 50, right: 900, bottom: 650 });
 host.setOpen(false);
 host.setOpen(true);
 reportRoot(coldFrame);
+assert.equal(coldFrame.parentNode.parentNode, player);
+assert.equal(coldFrame.parentNode.style.position, "absolute");
 assert.equal(coldFrame.parentNode.style.display, "block");
 assert.equal(coldFrame.parentNode.style.visibility, "visible");
+assert.equal(coldFrame.parentNode.style.right, "12px");
+assert.equal(coldFrame.parentNode.style.bottom, "62px");
+assert.equal(coldFrame.parentNode.style.height, "412px");
 assert.equal(player.classList.contains("ytt-settings-panel-open"), true);
+// Partially scrolled out (even with only 68px of player remaining in viewport, below old 125px threshold)
+player.getBoundingClientRect = () => ({ left: 100, top: -532, right: 900, bottom: 68 });
+window.emit("scroll");
+flush();
+assert.equal(coldFrame.parentNode.style.display, "block");
+assert.equal(coldFrame.parentNode.style.visibility, "visible");
+assert.equal(coldFrame.parentNode.style.right, "12px");
+assert.equal(coldFrame.parentNode.style.bottom, "62px");
+assert.equal(coldFrame.parentNode.style.height, "412px");
+// Completely scrolled out of viewport -> auto-closes
 player.getBoundingClientRect = () => ({ left: 100, top: -700, right: 900, bottom: -100 });
 window.emit("scroll");
 flush();
@@ -533,15 +552,19 @@ assert.equal(coldFrame.parentNode.style.display, "none");
 assert.equal(coldFrame.parentNode.style.visibility, "hidden");
 assert.equal(coldFrame.parentNode.inert, true);
 assert.equal(player.classList.contains("ytt-settings-panel-open"), false);
+// Scrolling back into viewport does not auto-reopen
 player.getBoundingClientRect = () => ({ left: 100, top: 50, right: 900, bottom: 650 });
 window.emit("scroll");
 flush();
 assert.equal(coldFrame.parentNode.style.display, "none");
 assert.equal(coldFrame.parentNode.style.visibility, "hidden");
-player.getBoundingClientRect = () => ({ left: 100, top: -530, right: 900, bottom: 80 });
+// Fullscreen on #movie_player keeps panel mounted inside #movie_player
+document.fullscreenElement = player;
 host.setOpen(true);
-assert.equal(coldFrame.parentNode.style.display, "none");
-assert.equal(coldFrame.parentNode.style.visibility, "hidden");
+reportRoot(coldFrame);
+assert.equal(coldFrame.parentNode.parentNode, player);
+assert.equal(coldFrame.parentNode.style.position, "absolute");
+document.fullscreenElement = null;
 player.getBoundingClientRect = Element.prototype.getBoundingClientRect;
 
 // 6. Destroy during 70ms wait cancels timer cleanly.

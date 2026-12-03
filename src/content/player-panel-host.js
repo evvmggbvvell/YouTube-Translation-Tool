@@ -36,11 +36,36 @@
           (target.closest && target.closest("[contenteditable=true]")))
       );
     }
-    function panelParent() {
+    function panelParent(player) {
       var fullscreen = document.fullscreenElement;
+      if (
+        player &&
+        (!fullscreen ||
+          fullscreen.tagName === "VIDEO" ||
+          fullscreen === player ||
+          fullscreen.contains?.(player))
+      ) {
+        return player;
+      }
       return fullscreen && fullscreen.tagName !== "VIDEO"
         ? fullscreen
         : document.body || document.documentElement;
+    }
+    function attachPanelHost(parent) {
+      if (!parent || !panelHost) {
+        return;
+      }
+      if (typeof document.querySelectorAll === "function") {
+        var existing = document.querySelectorAll("#ytt-settings-panel-host");
+        for (var i = 0; i < existing.length; i++) {
+          if (existing[i] !== panelHost) {
+            existing[i].remove();
+          }
+        }
+      }
+      if (panelHost.parentNode !== parent) {
+        parent.appendChild(panelHost);
+      }
     }
     function panelFrame() {
       return panelHost && panelHost.firstElementChild;
@@ -146,43 +171,29 @@
         rect = player && player.getBoundingClientRect();
       var viewportWidth = document.documentElement.clientWidth,
         viewportHeight = window.innerHeight;
-      var right = rect ? Math.min(viewportWidth, rect.right) : viewportWidth;
-      var left = rect ? Math.max(0, rect.left) : 0;
-      var bottom = rect ? Math.min(viewportHeight, rect.bottom) : viewportHeight;
-      var top = rect ? Math.max(0, rect.top) : 0;
-      var usePlayerBounds = right - left >= 160 && bottom - top >= 125;
+      var playerWidth = rect ? rect.right - rect.left : 0;
+      var playerHeight = rect ? rect.bottom - rect.top : 0;
       var playerOutOfView =
         !rect ||
+        playerWidth <= 0 ||
+        playerHeight <= 0 ||
         rect.bottom <= 0 ||
         rect.top >= viewportHeight ||
         rect.right <= 0 ||
-        rect.left >= viewportWidth ||
-        (!usePlayerBounds &&
-          (rect.top < 0 ||
-            rect.bottom > viewportHeight ||
-            rect.left < 0 ||
-            rect.right > viewportWidth));
+        rect.left >= viewportWidth;
       if (playerOutOfView) {
         setPanelOpen(false);
         return;
       }
-      if (!usePlayerBounds) {
-        right = viewportWidth;
-        left = 0;
-        bottom = viewportHeight;
-        top = 0;
-      }
-      var rootBounds = YTT.Utils.playerRootMenuBounds(rect, viewportWidth);
-      if (rootBounds.width === 0 && !usePlayerBounds) {
-        rootBounds = YTT.Utils.playerRootMenuBounds(null, viewportWidth);
-      }
-      var gap = 12,
-        controls = usePlayerBounds ? player?.querySelector(".ytp-chrome-bottom") : null,
-        controlsRect = controls?.getBoundingClientRect();
-      var menuWidth = rootBounds.width;
-      var menuRight = rootBounds.right - rootBounds.gap;
-      var nativeMenu =
-        !rootView && usePlayerBounds ? player?.querySelector(".ytp-settings-menu") : null;
+      var parent = panelParent(player);
+      attachPanelHost(parent);
+      var mountedInPlayer = panelHost.parentNode === player;
+      var rootBounds = YTT.Utils.playerRootMenuBounds({ left: 0, right: playerWidth }, playerWidth);
+      var gap = rootBounds.gap;
+      var menuWidth = Math.max(1, rootBounds.width);
+      var rightOffset = gap;
+      var nativeMenu = player.querySelector(".ytp-settings-menu");
+      var nativeMenuStyle = nativeMenu ? getComputedStyle(nativeMenu) : null;
       if (!rootView) {
         // 子页沿用此前的原生内联尺寸参考，独立于一级菜单的样式覆盖。
         var nativeWidth =
@@ -192,29 +203,42 @@
           parseFloat(nativeMenu.style.width);
         menuWidth = Math.max(
           1,
-          Math.min(nativeWidth >= 220 ? Math.min(nativeWidth, 360) : 280, right - left - gap * 2)
+          Math.min(nativeWidth >= 220 ? Math.min(nativeWidth, 360) : 280, playerWidth - gap * 2)
         );
-        menuRight = right - gap;
       }
-      // 实测原生菜单底部比控制条高 3px。
+      var nativeBottom =
+        nativeMenuStyle &&
+        typeof nativeMenuStyle.bottom === "string" &&
+        nativeMenuStyle.bottom.endsWith("px")
+          ? parseFloat(nativeMenuStyle.bottom)
+          : NaN;
+      var controls = player.querySelector(".ytp-chrome-bottom"),
+        controlsRect = controls?.getBoundingClientRect();
+      // 优先与原生设置菜单底边距对齐，回退至控制条上沿 + 3px。
       var controlsGap =
-        controlsRect?.height > 0 && controlsRect.top < bottom
-          ? Math.min(96, Math.max(24, Math.round(bottom - controlsRect.top) + 3))
-          : Math.min(62, Math.max(24, (bottom - top) * 0.16));
-      var availableHeight = Math.max(
-        1,
-        Math.min(bottom - top - controlsGap - gap, viewportHeight * 0.83)
-      );
+        Number.isFinite(nativeBottom) && nativeBottom >= 0
+          ? Math.round(nativeBottom)
+          : controlsRect?.height > 0 && controlsRect.top < rect.bottom
+            ? Math.min(96, Math.max(24, Math.round(rect.bottom - controlsRect.top) + 3))
+            : Math.min(62, Math.max(24, playerHeight * 0.16));
+      var topGap = 12;
+      var availableHeight = Math.max(1, Math.floor(playerHeight - controlsGap - topGap));
       if (sourceView && nativeMenu) {
-        var nativeMaxHeight = getComputedStyle(nativeMenu).maxHeight;
-        if (nativeMaxHeight.endsWith("px") && parseFloat(nativeMaxHeight) > 0) {
+        var nativeMaxHeight = nativeMenuStyle?.maxHeight;
+        if (
+          typeof nativeMaxHeight === "string" &&
+          nativeMaxHeight.endsWith("px") &&
+          parseFloat(nativeMaxHeight) > 0
+        ) {
           availableHeight = Math.min(availableHeight, parseFloat(nativeMaxHeight));
         }
       }
       var measured = panelHeight !== null && Math.abs(measuredWidth - menuWidth) < 1;
       Object.assign(panelHost.style, {
-        right: viewportWidth - menuRight + "px",
-        bottom: viewportHeight - bottom + controlsGap + "px",
+        position: mountedInPlayer ? "absolute" : "fixed",
+        zIndex: mountedInPlayer ? "2300" : "2147483647",
+        right: (mountedInPlayer ? rightOffset : viewportWidth - (rect.right - rightOffset)) + "px",
+        bottom: (mountedInPlayer ? controlsGap : viewportHeight - rect.bottom + controlsGap) + "px",
         width: menuWidth + "px",
         height:
           Math.min(panelVisible || measured ? panelHeight : availableHeight, availableHeight) + "px"
@@ -268,6 +292,9 @@
       }
       syncPlayerMarker();
       var player = document.getElementById("movie_player");
+      if (panelHost) {
+        attachPanelHost(panelParent(player));
+      }
       if (player && panelOpen && typeof ResizeObserver === "function") {
         if (!panelResize) {
           panelResize = new ResizeObserver(schedulePanelLayout);
@@ -306,8 +333,8 @@
       panelHost = document.createElement("div");
       panelHost.id = "ytt-settings-panel-host";
       Object.assign(panelHost.style, {
-        position: "fixed",
-        zIndex: "2147483647",
+        position: "absolute",
+        zIndex: "2300",
         borderRadius: "12px",
         overflow: "hidden",
         display: "none",
@@ -360,10 +387,8 @@
           window.addEventListener("click", closePanelFromPage, options);
           window.addEventListener("pagehide", () => setPanelOpen(false), options);
         }
-        var parent = panelParent();
-        if (host.parentNode !== parent) {
-          parent.appendChild(host);
-        }
+        var player = document.getElementById("movie_player");
+        attachPanelHost(panelParent(player));
         watchPanelTheme();
         observePanelPlayer();
         // 打开时立即定位，并取消尺寸观察安排的同一帧，避免关闭后留下布局回调。
@@ -375,7 +400,6 @@
           return;
         }
         host.style.display = "block";
-        var player = document.getElementById("movie_player");
         var nativeMenu = player?.querySelector(".ytp-settings-menu");
         var switchingFromNative = YTT.Utils.playerSettingsMenuIsVisible(nativeMenu);
         if (dismissNativeSettings(player)) {
@@ -424,10 +448,7 @@
         return;
       }
       syncPlayerMarker();
-      var parent = panelParent();
-      if (panelHost.parentNode !== parent) {
-        parent.appendChild(panelHost);
-      }
+      attachPanelHost(panelParent(document.getElementById("movie_player")));
       schedulePanelLayout();
     }
     function handleShortcut(event) {
