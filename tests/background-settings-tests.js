@@ -8,7 +8,7 @@ require("../src/background/settings.js");
 const { normalizeSettings, getSettings } = YTT.BackgroundSettings;
 const { normalizeCoreSubtitleSettings } = YTT.Constants;
 const defaults = {
-  enabled: false,
+  enabled: true,
   tokenSaving: true,
   bilingual: false,
   modelId: "chrome-local-translator",
@@ -16,14 +16,19 @@ const defaults = {
 };
 
 assert.deepEqual(normalizeCoreSubtitleSettings({}), {
-  enabled: false,
+  enabled: true,
   tokenSaving: true,
   bilingual: false
 });
 assert.deepEqual(
   normalizeCoreSubtitleSettings({ enabled: "true", tokenSaving: "no", bilingual: 1 }),
-  { enabled: false, tokenSaving: true, bilingual: false }
+  { enabled: true, tokenSaving: true, bilingual: false }
 );
+assert.deepEqual(normalizeCoreSubtitleSettings({ enabled: false, tokenSaving: false, bilingual: true }), {
+  enabled: false,
+  tokenSaving: false,
+  bilingual: true
+});
 assert.deepEqual(normalizeCoreSubtitleSettings({ enabled: true, tokenSaving: false, bilingual: true }), {
   enabled: true,
   tokenSaving: false,
@@ -31,6 +36,8 @@ assert.deepEqual(normalizeCoreSubtitleSettings({ enabled: true, tokenSaving: fal
 });
 
 assert.deepEqual(normalizeSettings({}), defaults);
+assert.deepEqual(normalizeSettings({ enabled: false }), { ...defaults, enabled: false });
+assert.deepEqual(normalizeSettings({ enabled: true }), defaults);
 assert.deepEqual(
   normalizeSettings({
     enabled: "true",
@@ -93,6 +100,7 @@ assert.deepEqual(YTT.Constants.DEFAULT_TITLE_SETTINGS, {
 assert.equal(YTT.Constants.DEFAULT_COMMENT_SETTINGS.commentDisplayMode, "replace");
 assert.equal(YTT.Constants.DEFAULT_COMMENT_SETTINGS.hideNativeCommentTranslation, true);
 assert.equal(YTT.Constants.DEFAULT_POST_SETTINGS.postDisplayMode, "replace");
+assert.equal(YTT.Constants.DEFAULT_SETTINGS.enabled, true);
 assert.equal(YTT.Constants.DEFAULT_SETTINGS.bilingual, false);
 assert.equal(YTT.Constants.DEFAULT_COMMENT_COMPOSER_MODEL_ID, "chrome-local-translator");
 assert.equal(

@@ -179,7 +179,7 @@
   function normalizeCoreSubtitleSettings(stored) {
     const source = stored && typeof stored === "object" ? stored : {};
     return {
-      enabled: source.enabled === true,
+      enabled: source.enabled !== false,
       tokenSaving: source.tokenSaving !== false,
       bilingual: source.bilingual === true
     };
@@ -293,7 +293,7 @@
       hideYouTubeGuideShorts: false
     }),
     DEFAULT_SETTINGS: Object.freeze({
-      enabled: false,
+      enabled: true,
       tokenSaving: true,
       bilingual: false,
       modelId: CHROME_LOCAL_MODEL_ID,

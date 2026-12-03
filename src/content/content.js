@@ -8,7 +8,7 @@
     navigationUntil = 0,
     missingPlaybackSince = null;
   var settings = {
-      enabled: false,
+      enabled: true,
       tokenSaving: true,
       bilingual: false,
       modelId: YTT.Constants.CHROME_LOCAL_MODEL_ID,

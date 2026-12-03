@@ -119,7 +119,7 @@ const unknown = { ok: false, code: "UNKNOWN_ERROR" };
 const runtimeReply = {
   ok: true,
   settings: {
-    enabled: false,
+    enabled: true,
     tokenSaving: true,
     bilingual: false,
     modelId: "chrome-local-translator",
