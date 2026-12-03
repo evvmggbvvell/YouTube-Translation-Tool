@@ -1770,7 +1770,7 @@
         ? raw[0] === "#"
           ? "/hashtag/" + raw.slice(1)
           : "/" + raw
-        : /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(raw)
+        : !raw.includes("://") && /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(raw)
           ? "mailto:" + raw
           : raw;
     const expected = normalizedWatchLink(address);

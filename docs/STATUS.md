@@ -1,5 +1,7 @@
 # 当前状态
 
+2026-12-03 · 普通 Watch 简介富文本映射修复：[IVE OFF](https://www.youtube.com/watch?v=8XgLD4Rp0ms) 实页中六个原生社媒卡片将作者正文从 528 缩为 427 个 UTF-16 单元。首次失败位于 TikTok 卡片，含 `@` 的原 URL 误走邮箱补全路径。映射现继续使用重定向的实际目标核验，全文缓存和分片不变。
+
 2026-12-03 · 修复同语字幕显示：[字幕会话](../src/content/subtitle-session.js) 先判断同语再检查模型，[字幕层](../src/content/subtitle-overlay.js) 直接绘制当前原文，双语模式只显示一份。替代所选原生轨道的字幕仅在 Overlay 可见时隐藏。`bash scripts/verify-fast.sh` 与静音 Chrome `--player-subtitle-only` 通过。回归覆盖简中、英语、韩语零翻译批次、繁中／英语转简中、字幕来源与目标切换、字幕样式、原生回退及缓存写入期间的显示与导出。Prettier 3.9.10 仍报告基线已有的 50 个文件差异，本次改动未增加格式差异。真实 YouTube 验收待复验。
 
 2026-12-03 · 字幕翻译默认开启：将 [constants.js](../src/shared/constants.js) 中 `DEFAULT_SETTINGS.enabled` 由 `false` 改为 `true`，同步更新 `normalizeCoreSubtitleSettings` 为 `source.enabled !== false`（缺失或非布尔值时回退 `true`，已保存的 `false`/`true` 完整保留），并将 [content.js](../src/content/content.js) 初始 `settings.enabled` 设为 `true`（与后台及面板共享默认一致，原有 YouTube 原生 CC 启动条件不变，不自动开启原生 CC）。已验证：`bash scripts/verify-fast.sh` 全量通过（含 `tests/background-settings-tests.js` 与 `tests/message-routing-tests.js` 默认值、缺失键、已保存 `false`/`true` 保留回归）。Chrome 自动化套件与真实 YouTube 首次安装实测待用户人工验收。

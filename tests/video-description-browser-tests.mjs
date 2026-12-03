@@ -71,6 +71,7 @@ export async function testVideoDescription({
 
   await readWorker(`(async () => {
     globalThis.descriptionOriginalFetch = globalThis.fetch;
+    await chrome.storage.local.set({ modelId: "deepseek-flash" });
     await updateApiKey(crypto.randomUUID());
     globalThis.descriptionCalls = [];
     globalThis.descriptionFailure = "";
@@ -679,12 +680,16 @@ export async function testVideoDescription({
   // Replay the lengths and lifecycle from the real diagnostic with synthetic author text.
   const openingSentence =
     "Opening notes explain why this complete sentence must stay together across every preview cutoff.";
+  const tiktokUrl = "https://www.tiktok.com/@ive.official";
+  const redirectTo = (url) => "/redirect?q=" + encodeURIComponent(url);
+  const tiktokHref = redirectTo(tiktokUrl);
   const richHead =
     openingSentence +
     "\n\nResources:\nhttps://youtu.be/fixture0094\nhttps://example.com/resources\n" +
     "author@example.org · #demo · @fixture · 0:42 · 👩🏽‍💻\n\n日本語と中文. English and 한국어.\n\n" +
     "https://www.youtube.com/@Radio_Fixture\nhttps://www.youtube.com/@%EB%B0%B0%ED%85%90\n" +
-    "https://www.youtube.com/@Radio_Fixture\nhttps://www.youtube.com/channel/UC0123456789012345678901/join\n";
+    "https://www.youtube.com/@Radio_Fixture\nhttps://www.youtube.com/channel/UC0123456789012345678901/join\n" +
+    `IVE TikTok: ${tiktokUrl}\nAfter the social link.\n`;
   const channelCard = (href, announced, visible) =>
     `<a class="ytAttributedStringLink" href="${href}" force-new-state="true" aria-label="YouTube Channel Link: ${announced}">&nbsp;&nbsp;<span class="ytAttributedStringInlineBlockMod"><img class="ytAttributedStringImageElement" alt=""></span>&nbsp;/&nbsp;${visible}&nbsp;&nbsp;</a>`;
   const radioChannel = "/channel/UC0123456789012345678901";
@@ -723,6 +728,10 @@ export async function testVideoDescription({
     .replace(
       "https://www.youtube.com" + radioChannel + "/join",
       channelCard(radioChannel + "/join", "@Radio_Fixture", "@radio_fixture")
+    )
+    .replace(
+      tiktokUrl,
+      `<a class="ytAttributedStringLink" href="${tiktokHref}" aria-label="TikTok Channel Link: ive.official">&nbsp;<span class="ytAttributedStringInlineBlockMod"><img class="ytAttributedStringImageElement" alt=""></span>&nbsp;/&nbsp;ive.official&nbsp;&nbsp;</a>`
     )
     .replaceAll("\n", "<br>");
   const firstPreview = playerText.slice(0, 62) + "…";
@@ -884,7 +893,10 @@ export async function testVideoDescription({
       breaks: body.querySelectorAll("br").length,
       emoji: body.querySelector("img").alt,
       clicks: window.linkClicks,
-      multilingual: body.textContent.includes("译 日本語と中文. English and 한국어.")
+      multilingual: body.textContent.includes("译 日本語と中文. English and 한국어."),
+      tiktokIcon: anchors[10].querySelector("img")?.alt === "",
+      surroundingText: body.textContent.includes("译 IVE TikTok:") &&
+        body.textContent.includes("译 After the social link.")
     };
   })()`);
   assert.deepEqual(rich.links, [
@@ -897,7 +909,8 @@ export async function testVideoDescription({
     [radioChannel, "\u00a0\u00a0\u00a0/\u00a0@radio_fixture\u00a0\u00a0"],
     [koreanChannel, "\u00a0\u00a0\u00a0/\u00a0@배텐\u00a0\u00a0"],
     [radioChannel, "\u00a0\u00a0\u00a0/\u00a0@radio_fixture\u00a0\u00a0"],
-    [radioChannel + "/join", "\u00a0\u00a0\u00a0/\u00a0@radio_fixture\u00a0\u00a0"]
+    [radioChannel + "/join", "\u00a0\u00a0\u00a0/\u00a0@radio_fixture\u00a0\u00a0"],
+    [tiktokHref, "\u00a0\u00a0/\u00a0ive.official\u00a0\u00a0"]
   ]);
   assert.deepEqual(
     { ...rich, links: undefined, breaks: undefined },
@@ -907,15 +920,23 @@ export async function testVideoDescription({
       breaks: undefined,
       emoji: "👩🏽‍💻",
       clicks: 1,
-      multilingual: true
+      multilingual: true,
+      tiktokIcon: true,
+      surroundingText: true
     }
   );
   assert.equal(rich.breaks, (playerText.match(/\n/g) || []).length);
-  for (const [index, attribute, value] of [
-    [6, "aria-label", "YouTube Channel Link: @someone_else"],
-    [6, "force-new-state", "false"],
-    [6, "href", radioChannel + "/join"],
-    [8, "href", "/channel/UC0123456789012345678903"]
+  for (const [index, attribute, value, originalValue] of [
+    [
+      6,
+      "aria-label",
+      "YouTube Channel Link: @someone_else",
+      "YouTube Channel Link: @Radio_Fixture"
+    ],
+    [6, "force-new-state", "false", "true"],
+    [6, "href", radioChannel + "/join", radioChannel],
+    [8, "href", "/channel/UC0123456789012345678903", radioChannel],
+    [10, "href", redirectTo("https://www.tiktok.com/@other.official"), tiktokHref]
   ]) {
     // Reset the shared same-frame repair budget before each independent DOM mutation.
     await read("new Promise(requestAnimationFrame).then(() => true)");
@@ -927,7 +948,7 @@ export async function testVideoDescription({
     await until(() => read(`${toggle}.hidden && ${full}.textContent.startsWith("Opening notes")`));
     await read(`${full}.querySelectorAll("a")[${index}].setAttribute(
       ${JSON.stringify(attribute)},
-      ${JSON.stringify(attribute === "href" ? radioChannel : attribute === "aria-label" ? "YouTube Channel Link: @Radio_Fixture" : "true")}
+      ${JSON.stringify(originalValue)}
     ); true`);
     await until(() =>
       read(`!${toggle}.hidden && ${full}.textContent.includes("译 Canonical closing line")`)
