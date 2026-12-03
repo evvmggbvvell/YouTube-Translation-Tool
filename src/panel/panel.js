@@ -211,7 +211,10 @@ YTT.initializeSubtitlePanel = function ({ root = document, settingsPage = false,
     statusDisconnected = false,
     partialProgress = null,
     exportBusy = false,
-    keyRequest = 0;
+    keyRequest = 0,
+    runtimeModelId = YTT.Constants.CHROME_LOCAL_MODEL_ID,
+    runtimeTargetLanguage = YTT.Constants.TARGET_LANGUAGE,
+    localPackDownloads = new Map();
   var hostOrigin = "https://www.youtube.com";
   var t = YTT.UILanguage.text;
   var tab = settingsPage
@@ -433,10 +436,167 @@ YTT.initializeSubtitlePanel = function ({ root = document, settingsPage = false,
         return null;
       });
     if (request === keyRequest && runtime && runtime.ok) {
+      runtimeModelId = runtime.settings.modelId || YTT.Constants.CHROME_LOCAL_MODEL_ID;
+      runtimeTargetLanguage = runtime.settings.targetLanguage || YTT.Constants.TARGET_LANGUAGE;
       elements.keyHint.hidden =
         runtime.settings.apiKeyConfigured ||
         runtime.settings.modelId === YTT.Constants.CHROME_LOCAL_MODEL_ID;
     }
+  }
+  function canonicalLocalLanguage(code) {
+    var normalized = YTT.Utils.normalizeLanguageCode(code);
+    if (!normalized) {
+      return "";
+    }
+    if (
+      normalized === "zh" ||
+      normalized === "zh-cn" ||
+      normalized === "zh-hans" ||
+      normalized === "zh-sg" ||
+      normalized === "cmn-hans"
+    ) {
+      return "zh-CN";
+    }
+    if (
+      normalized === "zh-tw" ||
+      normalized === "zh-hant" ||
+      normalized === "zh-hk" ||
+      normalized === "zh-mo" ||
+      normalized === "cmn-hant"
+    ) {
+      return "zh-TW";
+    }
+    return normalized.split("-")[0];
+  }
+  function localLanguageCandidates(code) {
+    var canonical = canonicalLocalLanguage(code);
+    if (canonical === "zh-CN") {
+      return ["zh-CN", "zh-Hans", "zh"];
+    }
+    if (canonical === "zh-TW") {
+      return ["zh-TW", "zh-Hant"];
+    }
+    return canonical ? [canonical] : [];
+  }
+  function localTranslatorApi() {
+    if (
+      (typeof globalThis.Translator === "function" || typeof globalThis.Translator === "object") &&
+      globalThis.Translator &&
+      typeof globalThis.Translator.availability === "function" &&
+      typeof globalThis.Translator.create === "function"
+    ) {
+      return globalThis.Translator;
+    }
+    if (
+      typeof globalThis.ai?.translator?.availability === "function" &&
+      typeof globalThis.ai?.translator?.create === "function"
+    ) {
+      return globalThis.ai.translator;
+    }
+    return null;
+  }
+  async function resumeLocalSubtitleAfterPackReady(expectedVideoId) {
+    var status = await sendToPage({ type: YTT.Messages.GET_RUNTIME_STATUS });
+    if (
+      !status?.ok ||
+      status.extensionEnabled !== true ||
+      (expectedVideoId && status.videoId !== expectedVideoId)
+    ) {
+      return;
+    }
+    if (
+      status.code === YTT.Messages.LOCAL_LANGUAGE_PACK_REQUIRED ||
+      status.code === YTT.Messages.LOCAL_LANGUAGE_PACK_DOWNLOADING
+    ) {
+      await sendToPage({ type: YTT.Messages.RETRY_FAILED_SUBTITLES });
+      if (panelVisible) {
+        await refreshStatus();
+      }
+    }
+  }
+  function prepareLocalSubtitleLanguagePack(sourceLanguageHint) {
+    if (
+      settingsPage ||
+      runtimeModelId !== YTT.Constants.CHROME_LOCAL_MODEL_ID ||
+      globalThis.navigator?.userActivation?.isActive !== true
+    ) {
+      return null;
+    }
+    var api = localTranslatorApi();
+    if (!api) {
+      return null;
+    }
+    var source = canonicalLocalLanguage(
+      sourceLanguageHint ||
+        acceptedStatus?.sourceLanguage ||
+        playerPanelController?.getSourceLanguage?.() ||
+        ""
+    );
+    var target = canonicalLocalLanguage(
+      runtimeTargetLanguage || acceptedStatus?.targetLanguage || YTT.Constants.TARGET_LANGUAGE
+    );
+    if (
+      !source ||
+      source === "und" ||
+      !target ||
+      source === target ||
+      YTT.Utils.sourceMatchesTarget(source, target)
+    ) {
+      return null;
+    }
+    var pairKey = source + "->" + target;
+    if (localPackDownloads.has(pairKey)) {
+      return localPackDownloads.get(pairKey);
+    }
+    var expectedVideoId = acceptedStatus?.videoId || "";
+    var sourceCandidates = localLanguageCandidates(source);
+    var targetCandidates = localLanguageCandidates(target);
+    // 在用户点击面板控件的同一激活周期内按 Chrome Translator API 规范准备语言包，避免跨上下文失效。
+    var task = (async function () {
+      var downloadablePair = null;
+      for (var i = 0; i < sourceCandidates.length; i++) {
+        for (var j = 0; j < targetCandidates.length; j++) {
+          var src = sourceCandidates[i];
+          var tgt = targetCandidates[j];
+          if (!src || !tgt || src.toLowerCase() === tgt.toLowerCase()) {
+            continue;
+          }
+          try {
+            var raw = String((await api.availability({ sourceLanguage: src, targetLanguage: tgt })) || "")
+              .trim()
+              .toLowerCase();
+            if (raw === "available" || raw === "readily" || raw === "downloading") {
+              return { status: raw === "downloading" ? "downloading" : "available" };
+            }
+            if ((raw === "downloadable" || raw === "after-download") && !downloadablePair) {
+              downloadablePair = [src, tgt];
+            }
+          } catch (error) {}
+        }
+      }
+      if (!downloadablePair) {
+        return { status: "unavailable" };
+      }
+      try {
+        var instance = await api.create({
+          sourceLanguage: downloadablePair[0],
+          targetLanguage: downloadablePair[1]
+        });
+        try {
+          instance?.destroy?.();
+        } catch (error) {}
+        await resumeLocalSubtitleAfterPackReady(expectedVideoId);
+        return { status: "available" };
+      } catch (error) {
+        return { status: "error" };
+      }
+    })().finally(function () {
+      if (localPackDownloads.get(pairKey) === task) {
+        localPackDownloads.delete(pairKey);
+      }
+    });
+    localPackDownloads.set(pairKey, task);
+    return task;
   }
   var initialChanges = {};
   function storageChanged(changes, area) {
@@ -574,6 +734,12 @@ YTT.initializeSubtitlePanel = function ({ root = document, settingsPage = false,
       value.generation !== actionNotice.generation;
     statusDisconnected = false;
     acceptedStatus = value;
+    if (value.modelId) {
+      runtimeModelId = value.modelId;
+    }
+    if (value.targetLanguage) {
+      runtimeTargetLanguage = value.targetLanguage;
+    }
     if (
       actionNotice &&
       actionNotice.action !== "settings" &&
@@ -767,6 +933,9 @@ YTT.initializeSubtitlePanel = function ({ root = document, settingsPage = false,
   });
   Object.keys(coreDefaults).forEach(function (key) {
     elements[key].addEventListener("change", async function () {
+      if (!settingsPage && key === "enabled" && elements[key].checked) {
+        void prepareLocalSubtitleLanguagePack();
+      }
       try {
         await chrome.storage.local.set({ [key]: elements[key].checked });
         if (!settingsPage) {
@@ -779,6 +948,7 @@ YTT.initializeSubtitlePanel = function ({ root = document, settingsPage = false,
   });
   if (!settingsPage) {
     elements.retrySession.addEventListener("click", async function () {
+      void prepareLocalSubtitleLanguagePack();
       var result = await sendToPage({ type: YTT.Messages.RETRY_CURRENT_SESSION });
       showActionNotice(result?.ok ? "已开始重新翻译" : "无法重新翻译当前视频", !result?.ok, "retry");
       await refreshStatus();
@@ -1201,6 +1371,9 @@ YTT.initializeSubtitlePanel = function ({ root = document, settingsPage = false,
       if (!track || !panelVisible) {
         return;
       }
+      if (elements.enabled?.checked) {
+        void prepareLocalSubtitleLanguagePack(track.languageCode);
+      }
       var seq = ++sourceSelectSeq,
         expectedVideoId = sourceState.videoId || "";
       sourceState.errorNotice = "";
@@ -1512,6 +1685,11 @@ YTT.initializeSubtitlePanel = function ({ root = document, settingsPage = false,
       renderSourceTracks();
     });
     return {
+      getSourceLanguage: function () {
+        return (
+          sourceState.selectedTrack?.languageCode || sourceState.tracks[0]?.languageCode || ""
+        );
+      },
       onRuntimeStatus: function (status) {
         latestStatus = status || null;
         var nextVideoId = (status && status.videoId) || "";

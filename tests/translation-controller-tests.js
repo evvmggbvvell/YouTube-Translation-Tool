@@ -88,12 +88,15 @@ function controller(options) {
     sessionId: "session",
     videoId: "video01",
     generation: 1,
+    modelId: options.modelId,
     sourceLanguage: options.sourceLanguage || "en",
+    targetLanguage: options.targetLanguage,
     tokenSaving: options.tokenSaving !== false,
     playbackDemand: options.playbackDemand,
     trackKey: "track-en",
     trackFingerprint: "track-en",
     captionHash: "hash",
+    onUpdate: options.onUpdate,
     isCurrent:
       options.isCurrent ||
       function () {
@@ -426,6 +429,138 @@ function controller(options) {
     playing.stop();
   }
   chrome.runtime.sendMessage = originalSend;
+  // Chrome 本地语言包下载中 -> 就绪自动恢复，以及停止清理和不可用状态反馈。
+  {
+    const realSetTimeout = global.setTimeout;
+    const realClearTimeout = global.clearTimeout;
+    const realLocalTranslator = global.YTT.LocalTranslator;
+    try {
+      let scheduledWatch = null;
+      global.setTimeout = function (fn, delay) {
+        if (delay === 2500) {
+          scheduledWatch = fn;
+          return 999999;
+        }
+        return realSetTimeout(fn, delay);
+      };
+      global.clearTimeout = function (id) {
+        if (id === 999999) {
+          scheduledWatch = null;
+          return;
+        }
+        return realClearTimeout(id);
+      };
+      let availabilityStatus = "downloading";
+      let availabilityChecks = 0;
+      global.YTT.LocalTranslator = {
+        checkPairAvailability: async function () {
+          availabilityChecks += 1;
+          return { status: availabilityStatus };
+        }
+      };
+      const updates = [];
+      let batchCalls = 0;
+      chrome.runtime.sendMessage = async function (message) {
+        if (message.type === "TRANSLATE_SUBTITLE_BATCH") {
+          batchCalls += 1;
+          if (batchCalls === 1) {
+            return { ok: false, code: "LOCAL_LANGUAGE_PACK_DOWNLOADING" };
+          }
+          return {
+            ok: true,
+            data: {
+              translations: message.itemsToTranslate.map(({ id }) => ({
+                id,
+                translatedText: "本地译文-" + id
+              }))
+            }
+          };
+        }
+        return originalSend(message);
+      };
+      const localCtrl = controller({
+        cues: cues(2),
+        modelId: "chrome-local-translator",
+        sourceLanguage: "ja",
+        targetLanguage: "zh-CN",
+        onUpdate: function (patch) {
+          updates.push(patch);
+        }
+      });
+      await localCtrl.start();
+      await new Promise((r) => realSetTimeout(r, 20));
+      assert.strictEqual(batchCalls, 1);
+      assert.strictEqual(localCtrl.halted, true);
+      assert.strictEqual(updates[updates.length - 1].code, "LOCAL_LANGUAGE_PACK_DOWNLOADING");
+      assert.strictEqual(typeof scheduledWatch, "function");
+
+      // 仍在下载中时不重复发翻译请求，继续等待。
+      const firstWatch = scheduledWatch;
+      scheduledWatch = null;
+      await firstWatch();
+      assert.strictEqual(availabilityChecks, 1);
+      assert.strictEqual(batchCalls, 1);
+      assert.strictEqual(typeof scheduledWatch, "function");
+
+      // 语言包就绪后自动恢复并完成翻译。
+      availabilityStatus = "available";
+      const secondWatch = scheduledWatch;
+      scheduledWatch = null;
+      await secondWatch();
+      await new Promise((r) => realSetTimeout(r, 30));
+      assert.strictEqual(availabilityChecks, 2);
+      assert.strictEqual(localCtrl.halted, false);
+      assert.strictEqual(batchCalls, 2);
+      assert.strictEqual(localCtrl.getTranslation("cue-000001"), "本地译文-cue-000001");
+      assert.strictEqual(localCtrl.getTranslation("cue-000002"), "本地译文-cue-000002");
+      localCtrl.stop();
+
+      // 下载转为不可用时应停止等待并反馈 LOCAL_LANGUAGE_PAIR_UNAVAILABLE。
+      batchCalls = 0;
+      updates.length = 0;
+      availabilityStatus = "unavailable";
+      scheduledWatch = null;
+      const unavailableCtrl = controller({
+        cues: cues(1),
+        modelId: "chrome-local-translator",
+        sourceLanguage: "ja",
+        targetLanguage: "zh-CN",
+        onUpdate: function (patch) {
+          updates.push(patch);
+        }
+      });
+      await unavailableCtrl.start();
+      await new Promise((r) => realSetTimeout(r, 20));
+      assert.strictEqual(typeof scheduledWatch, "function");
+      const watchFn = scheduledWatch;
+      scheduledWatch = null;
+      await watchFn();
+      assert.strictEqual(scheduledWatch, null);
+      assert.strictEqual(unavailableCtrl.halted, true);
+      assert.strictEqual(updates[updates.length - 1].code, "LOCAL_LANGUAGE_PAIR_UNAVAILABLE");
+      unavailableCtrl.stop();
+
+      // stop() 清理挂起的语言包等待定时器。
+      batchCalls = 0;
+      scheduledWatch = null;
+      const stoppedCtrl = controller({
+        cues: cues(1),
+        modelId: "chrome-local-translator",
+        sourceLanguage: "ja",
+        targetLanguage: "zh-CN"
+      });
+      await stoppedCtrl.start();
+      await new Promise((r) => realSetTimeout(r, 20));
+      assert.strictEqual(typeof scheduledWatch, "function");
+      stoppedCtrl.stop();
+      assert.strictEqual(scheduledWatch, null);
+    } finally {
+      global.setTimeout = realSetTimeout;
+      global.clearTimeout = realClearTimeout;
+      global.YTT.LocalTranslator = realLocalTranslator;
+      chrome.runtime.sendMessage = originalSend;
+    }
+  }
   console.log("translation controller tests passed");
 })().catch(function (error) {
   console.error(error);

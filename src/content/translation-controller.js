@@ -93,6 +93,8 @@
     this.exportReject = null;
     this.localPreparePromise = null;
     this.localDetectAbortController = null;
+    this.localPackWatchTimer = null;
+    this.localPackWatchAttempts = 0;
     this.captionCachePersisted = false;
     this.cues.forEach(function (cue) {
       var translated = options.completedTranslations?.get(cue.id);
@@ -459,6 +461,7 @@
       this.localDetectAbortController = null;
     }
     this.localPreparePromise = null;
+    this.clearLocalPackWatch();
     this.stopped = true;
     clearTimeout(this.pumpTimer);
     this.pumpTimer = null;
@@ -616,6 +619,7 @@
         this.localDetectAbortController = null;
       }
       this.localPreparePromise = null;
+      this.clearLocalPackWatch();
       this.loadingCache = false;
       this.updateStatus();
     }
@@ -713,7 +717,76 @@
       offlineReady: this.getStats().offlineReady
     };
   };
+  TranslationController.prototype.clearLocalPackWatch = function () {
+    if (this.localPackWatchTimer !== null) {
+      clearTimeout(this.localPackWatchTimer);
+      this.localPackWatchTimer = null;
+    }
+    this.localPackWatchAttempts = 0;
+  };
+  TranslationController.prototype.scheduleLocalPackAvailabilityWatch = function () {
+    var self = this;
+    if (
+      !this.isAlive() ||
+      !this.halted ||
+      this.localPackWatchTimer !== null ||
+      this.modelId !== YTT.Constants.CHROME_LOCAL_MODEL_ID ||
+      !this.sourceLanguage ||
+      this.sourceLanguage === "und" ||
+      typeof YTT.LocalTranslator?.checkPairAvailability !== "function"
+    ) {
+      return;
+    }
+    if (this.localPackWatchAttempts >= 24) {
+      this.clearLocalPackWatch();
+      return;
+    }
+    this.localPackWatchAttempts += 1;
+    // 语言包正在下载时以有限低频检查可用性，就绪后自动恢复字幕翻译，不触发重复下载。
+    this.localPackWatchTimer = setTimeout(async function () {
+      self.localPackWatchTimer = null;
+      if (!self.isAlive() || !self.halted) {
+        self.clearLocalPackWatch();
+        return;
+      }
+      var availability;
+      try {
+        availability = await YTT.LocalTranslator.checkPairAvailability(
+          self.sourceLanguage,
+          self.targetLanguage
+        );
+      } catch (error) {
+        self.clearLocalPackWatch();
+        return;
+      }
+      if (!self.isAlive() || !self.halted) {
+        self.clearLocalPackWatch();
+        return;
+      }
+      if (availability?.status === "available") {
+        self.retryFailed();
+        return;
+      }
+      if (availability?.status === "downloading") {
+        self.scheduleLocalPackAvailabilityWatch();
+        return;
+      }
+      self.clearLocalPackWatch();
+      if (availability?.status === "unavailable") {
+        self.updateStatus(
+          YTT.Constants.SESSION_STATES.ERROR,
+          YTT.Messages.LOCAL_LANGUAGE_PAIR_UNAVAILABLE
+        );
+      } else if (availability?.status === "downloadable") {
+        self.updateStatus(
+          YTT.Constants.SESSION_STATES.ERROR,
+          YTT.Messages.LOCAL_LANGUAGE_PACK_REQUIRED
+        );
+      }
+    }, 2500);
+  };
   TranslationController.prototype.retryFailed = function () {
+    this.clearLocalPackWatch();
     this.prepareLocal = true;
     this.failedIds.forEach(function (id) {
       this.cueStates.set(id, CUE.UNTRANSLATED);
@@ -1206,6 +1279,9 @@
       this.halted ? YTT.Constants.SESSION_STATES.ERROR : null,
       this.halted ? validation.code : ""
     );
+    if (this.halted && validation.code === YTT.Messages.LOCAL_LANGUAGE_PACK_DOWNLOADING) {
+      this.scheduleLocalPackAvailabilityWatch();
+    }
     if (!this.halted) {
       this.schedulePump(
         response?.code === YTT.Messages.TRANSLATION_REQUEST_ABORTED && this.isMiniplayer?.()
