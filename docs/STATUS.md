@@ -1,5 +1,7 @@
 # 当前状态
 
+2026-12-03 · 字幕本地翻译语言包触发修复：在 [service-worker.js](../src/background/service-worker.js) `apiAttempt` 中为 `chrome-local-translator` 统一放行 `allowDownload: true`（由内容端 [chrome-local-executor.js](../src/content/chrome-local-executor.js) 继续以 `navigator.userActivation?.isActive` 保护实际下载），修复默认模型切换为本地翻译后未下载语言包时字幕自动翻译直接报 `LOCAL_LANGUAGE_PACK_REQUIRED` 的问题。已验证：`bash scripts/verify-fast.sh` 全量通过；真实 YouTube 观看页（`bQsYj3cHgag`）在无登录/无 PO Token 的临时 Chrome 档案中 `/api/timedtext` 返回空响应（`CAPTION_EMPTY_RESPONSE`），实站完整字幕翻译与本地语言包下载待用户在已登录真实 Chrome 中验收。
+
 2026-12-03 · 字幕面板滚动关闭回归修复：修复 [player-panel-host.js](../src/content/player-panel-host.js) 在播放器滚出可视区域时仍回退至视口右下角悬浮显示并遮挡页面悬浮翻译按钮的问题；现当 `#movie_player` 缺失或滚出可视区时自动关闭面板（滚动返回不自动重开，不影响运行中的字幕翻译）。已验证：`node tests/player-panel-host-tests.js`、`bash scripts/verify-fast.sh`、静音 Chrome `--player-subtitle-only` 及真实 YouTube 观看页（`bQsYj3cHgag`）滚动至评论区自动关闭与返回不重开。
 
 2026-11-19 · 主要模块化重构已完成，进入维护、UI 优化、Bug 修复与功能迭代阶段。后台场景处理器、共享请求协调器及字幕缓存适配器已独立，前端已分离播放器面板宿主和字幕会话；当前以实际代码和[接口约定](CONTRACTS.md) 为准，入口与测试见[项目地图](PROJECT_MAP.md)。

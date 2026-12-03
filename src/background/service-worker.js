@@ -1023,7 +1023,7 @@ async function apiAttempt(
       sourceLanguage: message.sourceLanguage,
       items: message.itemsToTranslate.map(({ id, text }) => ({ id, text })),
       allowPartial: Boolean(prompt && !validate),
-      allowDownload: Boolean(prompt) || message.prepareLocal === true,
+      allowDownload: true,
       signal: cancelSignal,
       onDispatch
     });
