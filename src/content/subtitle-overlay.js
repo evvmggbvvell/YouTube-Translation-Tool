@@ -409,7 +409,6 @@
       return;
     }
     var miniplayer = mode === "mini";
-    var awaitingLayout = element.style.visibility === "hidden";
     var typesettingFrame = picture || frame;
     var reference = miniplayer
       ? this.getMiniplayerReference(picture)
@@ -463,9 +462,6 @@
     }
     this.setNativeOffset(null);
     this.applyPosition();
-    if (awaitingLayout && !this.isPassthrough) {
-      this.player.classList.add("ytt-native-captions-hidden");
-    }
   };
   SubtitleOverlay.prototype.getMiniplayerLayout = function (frame, reference, picture, box, scale) {
     var appearance = this.appearance;
@@ -757,7 +753,7 @@
         .filter(Boolean)
         .join("\n"),
       translations = active.slice(0, 3).map(function (cue) {
-        return this.getTranslation(cue.id);
+        return this.isPassthrough ? cue.text : this.getTranslation(cue.id);
       }, this),
       ready =
         active.length > 0 &&
@@ -784,17 +780,7 @@
       this.originalElement.parentElement.hidden = !original;
       this.lastSignature = signature;
     }
-    var nativeSegment =
-      this.isPassthrough && !this.forceHideNative
-        ? this.player.querySelector(nativeSegmentSelector)
-        : null;
-    var nativePassthrough =
-      nativeSegment?.textContent.trim() &&
-      nativeSegment.checkVisibility({
-        visibilityProperty: true,
-        opacityProperty: true
-      });
-    var showReplacement = Boolean(translated && !nativePassthrough);
+    var showReplacement = Boolean(translated);
     var display = showReplacement ? "block" : "none";
     if (this.element.style.display !== display) {
       this.layout = null;
@@ -806,6 +792,9 @@
       this.handleLayout();
     }
     if (showReplacement && this.element.style.visibility === "hidden") {
+      if (!this.forceHideNative) {
+        this.player.classList.remove("ytt-native-captions-hidden");
+      }
       return;
     }
     if (
@@ -819,7 +808,7 @@
       this.renderNative(true);
       return;
     }
-    if ((showReplacement && !this.isPassthrough) || (this.forceHideNative && !this.stopped)) {
+    if (showReplacement || (this.forceHideNative && !this.stopped)) {
       this.player.classList.add("ytt-native-captions-hidden");
     } else {
       this.player.classList.remove("ytt-native-captions-hidden");
@@ -827,9 +816,9 @@
     if (!showReplacement && !this.forceHideNative) {
       this.applyNativePosition(true);
     }
-    if (ready && (showReplacement || nativePassthrough) && !this.hasRendered) {
+    if (ready && showReplacement && !this.hasRendered) {
       this.hasRendered = true;
-      this.log("success", "overlay-first-render", "译文字幕已开始显示", "", {});
+      this.log("success", "overlay-first-render", "YTT 字幕已开始显示", "", {});
       this.onFirstRender();
     }
   };

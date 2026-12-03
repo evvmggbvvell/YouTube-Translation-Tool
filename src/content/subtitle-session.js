@@ -406,7 +406,17 @@
         return;
       }
       value.captionData = data;
-      if (!YTT.Constants.isTranslationEngine(value.settings.modelId)) {
+      var isExternalSession = value.sourceType === "external";
+      var sourceLangForMode = data.sourceLanguage || value.selectedTrack.languageCode || "und";
+      value.translationMode =
+        (!isExternalSession || sourceLangForMode !== "und") &&
+        YTT.Utils.sourceMatchesTarget(sourceLangForMode, value.settings.targetLanguage)
+          ? YTT.Constants.TRANSLATION_MODES.PASSTHROUGH
+          : YTT.Constants.TRANSLATION_MODES.TRANSLATE;
+      if (
+        value.translationMode === YTT.Constants.TRANSLATION_MODES.TRANSLATE &&
+        !YTT.Constants.isTranslationEngine(value.settings.modelId)
+      ) {
         updateSession(value, {
           state: YTT.Constants.SESSION_STATES.ERROR,
           code: YTT.Messages.MODEL_UNAVAILABLE,
@@ -416,13 +426,6 @@
         startTrackWatcher(value);
         return;
       }
-      var isExternalSession = value.sourceType === "external";
-      var sourceLangForMode = data.sourceLanguage || value.selectedTrack.languageCode || "und";
-      value.translationMode =
-        (!isExternalSession || sourceLangForMode !== "und") &&
-        YTT.Utils.sourceMatchesTarget(sourceLangForMode, value.settings.targetLanguage)
-          ? YTT.Constants.TRANSLATION_MODES.PASSTHROUGH
-          : YTT.Constants.TRANSLATION_MODES.TRANSLATE;
       updateSession(value, {
         state: YTT.Constants.SESSION_STATES.CAPTIONS_READY,
         code: "",

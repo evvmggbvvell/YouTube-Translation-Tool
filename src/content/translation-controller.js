@@ -387,7 +387,7 @@
       this.log(
         "success",
         "passthrough-ready",
-        "Chinese caption track detected, using passthrough mode",
+        "Caption language matches the target, using passthrough mode",
         "",
         { cueCount: this.cues.length }
       );

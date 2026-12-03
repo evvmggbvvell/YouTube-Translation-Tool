@@ -772,7 +772,67 @@ const watchdog = setTimeout(() => {
     assert.equal((await env.status()).exportInProgress, false);
     await leave(env);
   });
-  await test("passthrough startup settles full exports received while persisting captions", async () => {
+  await test("matching tracks display offline and re-evaluate target and track changes", async () => {
+    const env = await setup({ cc: false });
+    const { Messages: M, Constants: C } = env.YTT;
+    for (const [index, [source, target, modelId, online]] of [
+      ["zh-Hans", "zh-CN", "invalid-model", false],
+      ["zh-Hans", "zh-CN", C.DEEPSEEK_MODEL_ID, true],
+      ["en-US", "en", C.DEFAULT_GEMINI_MODEL_ID, true],
+      ["ko-KR", "ko", C.CHROME_LOCAL_MODEL_ID, true]
+    ].entries()) {
+      env.context.navigator.onLine = online;
+      env.result = captionResult("track-" + index);
+      env.result.selectedTrack.languageCode = source;
+      env.result.captionData.sourceLanguage = source;
+      env.settings = {
+        enabled: true,
+        targetLanguage: target,
+        modelId,
+        bilingual: true
+      };
+      await env.message(M.SETTINGS_UPDATED);
+      await env.cc(true);
+      await env.advance(150);
+      env.paint();
+      const overlay = env.overlays.at(-1);
+      assert.equal(env.session.snapshot().translationMode, C.TRANSLATION_MODES.PASSTHROUGH);
+      assert.equal(overlay.translationElement.textContent, "source 0");
+      assert.equal(overlay.originalElement.textContent, "");
+      assert.equal(env.current.player.classList.contains("ytt-native-captions-hidden"), true);
+      await env.cc(false);
+      assert.equal(env.current.player.classList.contains("ytt-native-captions-hidden"), false);
+    }
+    assert.equal(env.requests.length, 0);
+    env.settings = { ...env.settings, modelId: C.DEEPSEEK_MODEL_ID, targetLanguage: "zh-CN" };
+    env.result = captionResult("traditional");
+    env.result.captionData.sourceLanguage = "zh-TW";
+    env.result.selectedTrack.languageCode = "zh-TW";
+    await env.message(M.SETTINGS_UPDATED);
+    await env.cc(true);
+    await env.advance(250);
+    assert.equal(env.session.snapshot().translationMode, C.TRANSLATION_MODES.TRANSLATE);
+    assert.equal(env.requests[0].message.sourceLanguage, "zh-TW");
+    await env.reply(undefined, "简体字幕");
+    env.paint();
+    assert.equal(env.overlays.at(-1).translationElement.textContent, "简体字幕");
+    env.result = captionResult("english");
+    env.trackListeners.forEach((listener) => listener());
+    await env.advance(500);
+    assert.equal(env.requests[0].message.sourceLanguage, "en");
+    await env.reply(undefined, "英文译文");
+    env.paint();
+    assert.equal(env.overlays.at(-1).translationElement.textContent, "英文译文");
+    env.settings = { ...env.settings, targetLanguage: "en" };
+    await env.message(M.SETTINGS_UPDATED);
+    await env.advance(250);
+    env.paint();
+    assert.equal(env.overlays.at(-1).translationElement.textContent, "source 0");
+    assert.equal(env.overlays.at(-1).originalElement.textContent, "");
+    assert.equal(env.requests.length, 0);
+    await leave(env);
+  });
+  await test("passthrough renders and settles full exports received while persisting captions", async () => {
     const env = await setup({ cc: false });
     const M = env.YTT.Messages;
     env.result.captionData.sourceLanguage = "zh-CN";
@@ -788,6 +848,8 @@ const watchdog = setTimeout(() => {
     await env.cc(true);
     const controller = env.controllers.at(-1);
     assert.equal(controller.loadingCache, true);
+    env.paint();
+    assert.equal(env.overlays.at(-1).translationElement.textContent, "source 0");
     const pending = env.message(M.EXPORT_TRANSLATED_SUBTITLES, { mode: "full" });
     let result;
     pending.then((value) => {

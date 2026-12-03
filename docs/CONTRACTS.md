@@ -260,6 +260,7 @@
 ## 会话和页面身份
 
 - 播放覆盖层跟随扩展开关和原生 CC，扩展不主动开启 CC。没能提供覆盖译文时恢复原生字幕。原生时间轴或文字稿可以单独产生字幕需求，章节单独请求标题翻译。
+- 已知轨道语言先按共享语言匹配规则与目标语言比较。同语会话直接用当前 Cue 的原文绘制一行，沿用字幕样式并跳过模型检查与翻译请求；控制器继续记录 Cue 完成态供状态及 SRT 导出使用。简体与繁体的匹配规则保持独立。
 - 字幕由视频、轨道、会话及 generation 区分。seek、切轨和导航时保留现有批次取消与迟返回检查。标题、帖子和评论在应用或还原时使用各自的路由、节点与原文检查。
 
 ### 字幕会话边界基线（2.2A）
@@ -276,7 +277,7 @@
 | 读取异步任务 | Reader 的 pending 桥接请求、captureWaiters；`SubtitleSession.waitForPlayer` 与 content 的 `bridgePing` | Reader 管自己的超时及捕获检查器；每个 await 后守卫会话。播放器等待属于编排器，桥探活属于页面入口。当前桥请求无主动取消接口，旧视频回复被忽略后等原超时释放，不能宣称停止即中止全部桥请求 |
 | 批次与控制器 | `TranslationController` 的队列、缓存恢复、在途/取消集合、pumpTimer、video/online/offline 监听 | 控制器负责调度与取消，编排器创建实例并调用 `start/stop`，不复制队列或缓存规则。取消只发送现有 requestId/sessionId 消息；在途表在响应结算后释放，迟到结果不能更新译文 |
 | 播放时间同步 | Controller 的 `currentTime`、seeking/seeked/timeupdate/loadedmetadata/ratechange 监听；Overlay 的 rAF 及索引重置监听 | 会话 `syncPlayback` 只协调播放需求和 Overlay 生命周期。Controller 更新翻译窗口，Overlay 读取 video 时间渲染；没有第二份会话播放时钟，不新增跨模块可写时间状态，各自 stop 释放监听/rAF |
-| Overlay 与原生字幕恢复 | 编排器持有 Overlay；`SubtitleOverlay` 管理 DOM、rAF、ResizeObserver、视频/窗口监听和临时隐藏标记 | 仅在当前会话的完整译文组可以显示且译文层位于当前播放器内时隐藏原生 CC。空译文、渲染失败、seek 与停止释放标记。原生直通优先使用原生字幕，CC 开关由 YouTube 控制 |
+| Overlay 与原生字幕恢复 | 编排器持有 Overlay；`SubtitleOverlay` 管理 DOM、rAF、ResizeObserver、视频/窗口监听和临时隐藏标记 | 当前会话的完整译文或同语原文实际可见，且 Overlay 位于当前播放器内时，才用 Overlay 替代所选原生轨道的字幕。内容为空、Overlay 不可见、渲染失败、seek 与停止时恢复原生字幕。CC 开关由 YouTube 控制，外部字幕仍遵守其独立来源互斥规则 |
 | 导出任务 | `SubtitleSession.exportOriginal/exportTranslated` 管导出资格、模式、文件名和异步归属；Controller 持有共享导出 Promise、完成标记及额外全量需求；Exporter 只生成 SRT | content 只转发参数和回复，Panel 负责交互和下载。完整导出补全由 Controller 调度，重复请求共享结算；停止清除 Promise、回调及 `exportInProgress`，致命翻译失败也结算并释放导出，直通轨启动完成会结算启动期间收到的导出。文件生成前复核会话身份，不能混用新旧视频或轨道 |
 | 原生面板字幕需求 | `NativePanelTranslation` 管面板发现、可见 Cue；content 保存 `panelSubtitleDemand` | 总需求为播放需求 **或** 面板需求。面板可在扩展开关/CC 关闭时独立读取及翻译；被动读取不打开文字稿面板，禁止将它并入 CC 开关。移除需求后允许已有面板批次结算，再停止无需求会话 |
 | 设置面板 UI 宿主 | `PlayerPanelHost` | 仅管理 iframe、显隐、布局和宿主监听；不保存视频/轨道/generation，不发起或停止字幕任务 |

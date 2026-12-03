@@ -1494,6 +1494,22 @@ async function testNativeCaptionFallback({ read, readContent, until }) {
     return true;
   })()`);
   await until(() => read(`${marker} && !${visible}`));
+  await readContent(`(() => {
+    const fallback = subtitleLifecycle.fallback;
+    subtitleLifecycle.testTranslation = null;
+    fallback.isBilingual = () => true;
+    fallback.setCaptionData({ cues: fallback.cues.slice(), sourceLanguage: "en" }, true);
+    return true;
+  })()`);
+  await until(() =>
+    read(`${marker} && !${visible} &&
+      ${overlay}.querySelector(".ytt-subtitle-translation").textContent === "Native CC" &&
+      ${overlay}.querySelector(".ytt-subtitle-original").textContent === ""`)
+  );
+  await read(`${overlay}.style.opacity = "0"; true`);
+  await until(() => read(`${visible} && !${marker}`));
+  await read(`${overlay}.style.opacity = ""; true`);
+  await until(() => read(`${marker} && !${visible}`));
   await read(`(() => {
     const player = document.getElementById("movie_player");
     player.replaceWith(player.cloneNode(true));
@@ -1610,7 +1626,7 @@ export async function testSubtitleSession({
     });
     await until(() =>
       read(
-        'document.querySelector("#ytt-subtitle-overlay")?.checkVisibility() && !document.querySelector("#movie_player").classList.contains("ytt-native-captions-hidden")'
+        'document.querySelector("#ytt-subtitle-overlay")?.checkVisibility() && document.querySelector("#movie_player").classList.contains("ytt-native-captions-hidden")'
       )
     );
     const initial = await status();

@@ -406,25 +406,45 @@ assert.strictEqual(overlay.translationElement.style.textShadow, "none");
 overlay.setAppearance(appearance.normalize({ positionVersion: 2, positionY: 50 }));
 assert.strictEqual(overlay.element.style.translate, "350px 195px");
 overlay.setAppearance(appearance.defaults);
-overlay.isPassthrough = true;
+overlay.setCaptionData({ cues: [currentCue], sourceLanguage: "en" }, true);
+translated = null;
 overlay.tick();
-assert.strictEqual(overlay.element.style.display, "none");
-assert.strictEqual(player.classList.contains("ytt-native-captions-hidden"), false);
+assert.strictEqual(overlay.element.style.display, "block");
+assert.strictEqual(player.classList.contains("ytt-native-captions-hidden"), true);
 overlay.setAppearance(
   appearance.normalize({
     enabled: true,
+    font: "serif",
+    size: 100,
+    color: "blue",
+    outline: "thick",
+    box: "medium",
+    shadow: false,
     positionVersion: 2,
     positionY: 50
   })
 );
 overlay.tick();
-assert.strictEqual(overlay.element.style.display, "none");
 assert.strictEqual(overlay.originalElement.textContent, "");
-assert.strictEqual(overlay.translationElement.textContent, "译文");
-overlay.setAppearance(appearance.normalize({ enabled: true }));
+assert.strictEqual(overlay.translationElement.textContent, "source");
+assert.strictEqual(overlay.translationElement.style.fontSize, "38px");
+assert.strictEqual(overlay.translationElement.style.color, "#82d5ff");
+assert.strictEqual(overlay.translationElement.style.backgroundColor, "rgba(0,0,0,0.45)");
+assert.strictEqual(overlay.translationElement.style.textShadow.split(",").length, 12);
+assert.strictEqual(overlay.element.style.translate, "350px 195px");
+overlay.element.style.visibility = "hidden";
+overlay.tick();
+assert.strictEqual(player.classList.contains("ytt-native-captions-hidden"), false);
+overlay.element.style.visibility = "";
+overlay.tick();
+assert.strictEqual(player.classList.contains("ytt-native-captions-hidden"), true);
+overlay.translationElement.style.visibility = "hidden";
 overlay.tick();
 assert.strictEqual(overlay.element.style.display, "none");
-overlay.isPassthrough = false;
+assert.strictEqual(player.classList.contains("ytt-native-captions-hidden"), false);
+overlay.translationElement.style.visibility = "visible";
+overlay.tick();
+assert.strictEqual(player.classList.contains("ytt-native-captions-hidden"), true);
 video.currentTime = 3;
 overlay.tick();
 assert.strictEqual(player.classList.contains("ytt-native-captions-hidden"), false);
