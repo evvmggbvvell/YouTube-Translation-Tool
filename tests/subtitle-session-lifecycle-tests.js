@@ -5,7 +5,7 @@ const { environment, captionResult } = require("./helpers/subtitle-lifecycle-har
 async function setup(options = {}) {
   const env = environment();
   const { YTT, window, document } = env;
-  env.settings = { enabled: options.enabled !== false };
+  env.settings = { enabled: options.enabled !== false, ...(options.modelId ? { modelId: options.modelId } : {}) };
   env.result = captionResult();
   env.trackListeners = new Set();
   env.reads = [];
@@ -350,7 +350,7 @@ const watchdog = setTimeout(() => {
     assert.equal(env.controllers.length, 2, "stale reader must not create a controller");
   });
   await test("seek cancels playback batch; pause retains session; offline/online resumes", async () => {
-    const env = await setup();
+    const env = await setup({ modelId: "deepseek-flash" });
     const current = env.controllers.at(-1);
     const first = await env.status();
     const batch = env.requests.shift();
@@ -1071,7 +1071,7 @@ const watchdog = setTimeout(() => {
     assert.equal(env.session.snapshot().sourceType, "external");
 
     // 开启翻译后显示外部译文，关闭翻译回退外部原文且不改变显示状态
-    env.settings = { enabled: true };
+    env.settings = { enabled: true, modelId: "deepseek-flash" };
     await env.message(env.YTT.Messages.SETTINGS_UPDATED);
     await env.advance(120);
     await env.reply(env.requests.shift(), "外部译文");
@@ -1320,7 +1320,7 @@ const watchdog = setTimeout(() => {
     await leave(env);
   });
   await test("historical manual sourceLanguage is ignored on restore and Cloud translates with und", async () => {
-    const env = await setup({ enabled: true });
+    const env = await setup({ enabled: true, modelId: "deepseek-flash" });
     env.YTT.ExternalSubtitleParser = {
       parseStoredText: (_raw, _name, format) => ({
         format: format || "srt",

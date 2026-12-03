@@ -111,7 +111,7 @@ const lookupPost = {
   type: "LOOKUP_COMMUNITY_POSTS",
   texts: ["Fixture post"],
   targetLanguage: "zh-CN",
-  modelId: "deepseek-flash",
+  modelId: "chrome-local-translator",
   routeKey: "post:fixture"
 };
 const invalid = { ok: false, code: "TRANSLATION_REQUEST_FAILED" };
@@ -122,7 +122,7 @@ const runtimeReply = {
     enabled: false,
     tokenSaving: true,
     bilingual: false,
-    modelId: "deepseek-flash",
+    modelId: "chrome-local-translator",
     targetLanguage: "zh-CN",
     autoDimPageTranslationButton: false,
     uiLanguage: "zh-CN",
@@ -212,7 +212,9 @@ test("miniplayer subtitle reads and batches require a current, document-bound pl
     providerCalls++;
     return translate();
   };
+  const previousModelId = values.modelId;
   values.apiKey = randomUUID();
+  values.modelId = YTT.Constants.DEEPSEEK_MODEL_ID;
   const caption = {
     type: "FETCH_YOUTUBE_CAPTIONS",
     captionUrl: youtube + "/api/timedtext?v=" + videoId + "&lang=ja",
@@ -339,6 +341,11 @@ test("miniplayer subtitle reads and batches require a current, document-bound pl
     } else {
       values.apiKey = previousKey;
     }
+    if (previousModelId === undefined) {
+      delete values.modelId;
+    } else {
+      values.modelId = previousModelId;
+    }
   }
 });
 
@@ -355,14 +362,14 @@ test("settings, panel, embedded chat and YouTube senders keep distinct permissio
     enabled: true,
     targetLanguage: "en",
     uiLanguage: "zh-CN",
-    engine: "deepseek-flash"
+    engine: "chrome-local-translator"
   });
   await answered(chatLanguage, popout, {
     ok: true,
     enabled: true,
     targetLanguage: "en",
     uiLanguage: "zh-CN",
-    engine: "deepseek-flash"
+    engine: "chrome-local-translator"
   });
   await answered(runtime, popout, runtimeReply);
   for (const [message, sender] of [
@@ -491,7 +498,7 @@ test("Shorts authorizes only current-video comments, description, and single-tit
   // Shorts 说明设置与当前视频说明查询/翻译授权，及非法身份拒绝
   await answered({ type: "GET_VIDEO_DESCRIPTION_SETTINGS" }, shortsPage, {
     enabled: true,
-    modelId: YTT.Constants.DEEPSEEK_MODEL_ID,
+    modelId: YTT.Constants.CHROME_LOCAL_MODEL_ID,
     targetLanguage: "zh-CN"
   });
   await answered(
@@ -505,7 +512,7 @@ test("Shorts authorizes only current-video comments, description, and single-tit
     videoId,
     source: JSON.stringify([["Fixture Shorts body", null]]),
     parts: ["Fixture Shorts body"],
-    modelId: YTT.Constants.DEEPSEEK_MODEL_ID,
+    modelId: YTT.Constants.CHROME_LOCAL_MODEL_ID,
     targetLanguage: "zh-CN"
   };
   await answered(shortsDescLookup, shortsPage, { ok: true, translations: null });
@@ -544,17 +551,27 @@ test("Shorts authorizes only current-video comments, description, and single-tit
     shortsPage,
     invalid
   );
-  await answered(
-    { ...shortsDescLookup, type: "TRANSLATE_VIDEO_DESCRIPTION", requestId: "shorts-desc-req" },
-    shortsPage,
-    { ok: false, code: "EMPTY_API_KEY", retryable: false }
-  );
+  values.modelId = YTT.Constants.DEEPSEEK_MODEL_ID;
+  try {
+    await answered(
+      {
+        ...shortsDescLookup,
+        modelId: YTT.Constants.DEEPSEEK_MODEL_ID,
+        type: "TRANSLATE_VIDEO_DESCRIPTION",
+        requestId: "shorts-desc-req"
+      },
+      shortsPage,
+      { ok: false, code: "EMPTY_API_KEY", retryable: false }
+    );
+  } finally {
+    delete values.modelId;
+  }
 
   // Shorts 单条当前视频标题查询授权，禁止批量、跨视频或播放列表
   await answered({ type: "LOOKUP_VIDEO_TITLES" }, shortsPage, invalid);
   const shortsTitleLookup = {
     type: "LOOKUP_VIDEO_TITLES",
-    modelId: YTT.Constants.DEEPSEEK_MODEL_ID,
+    modelId: YTT.Constants.CHROME_LOCAL_MODEL_ID,
     targetLanguage: "zh-CN",
     itemsToTranslate: [{ id: "title-0", text: "Fixture Short Title", videoId }]
   };
@@ -740,13 +757,13 @@ test("description messages require a matching top-level watch route and plain fi
     videoId,
     source: '[["Line",null]]',
     parts: ["Line"],
-    modelId: "deepseek-flash",
+    modelId: "chrome-local-translator",
     targetLanguage: "zh-CN"
   };
   const preferences = { type: "GET_VIDEO_DESCRIPTION_SETTINGS" };
   await answered(preferences, page, {
     enabled: true,
-    modelId: "deepseek-flash",
+    modelId: "chrome-local-translator",
     targetLanguage: "zh-CN"
   });
   await answered(lookup, page, { ok: true, translations: null });
@@ -831,34 +848,39 @@ test("channel name requests require the current channel route and preserve top-l
     requestId: "request-1"
   };
   const missingKey = { ok: false, code: "EMPTY_API_KEY" };
-  await answered(request, channel, missingKey);
-  await answered({ ...request, channelId: "" }, channel, missingKey);
-  await answered({ ...request, channelId: "Nondurable" }, channel, invalid);
-  await answered({ ...request, channelId: undefined }, channel, invalid);
-  await answered({ ...request, sourceName: "line\nbreak" }, channel, invalid);
-  await answered({ ...request, requestId: "" }, channel, invalid);
-  await answered({ ...request, modelId: "other" }, channel, invalid);
-  await answered({ ...request, routeKey: "/@fixture/videos" }, channel, invalid);
-  await answered(request, page, invalid);
-  await answered(
-    request,
-    { ...channel, tab: { id: 7, url: youtube + routeKey + "?lb=post" } },
-    invalid
-  );
-  await ignored(request, { ...channel, frameId: 7 });
-  await ignored(request, { ...channel, id: "other-extension" });
-  await ignored(request, settings);
-  await ignored(request, panel);
+  values.modelId = YTT.Constants.DEEPSEEK_MODEL_ID;
+  try {
+    await answered(request, channel, missingKey);
+    await answered({ ...request, channelId: "" }, channel, missingKey);
+    await answered({ ...request, channelId: "Nondurable" }, channel, invalid);
+    await answered({ ...request, channelId: undefined }, channel, invalid);
+    await answered({ ...request, sourceName: "line\nbreak" }, channel, invalid);
+    await answered({ ...request, requestId: "" }, channel, invalid);
+    await answered({ ...request, modelId: "other" }, channel, invalid);
+    await answered({ ...request, routeKey: "/@fixture/videos" }, channel, invalid);
+    await answered(request, page, invalid);
+    await answered(
+      request,
+      { ...channel, tab: { id: 7, url: youtube + routeKey + "?lb=post" } },
+      invalid
+    );
+    await ignored(request, { ...channel, frameId: 7 });
+    await ignored(request, { ...channel, id: "other-extension" });
+    await ignored(request, settings);
+    await ignored(request, panel);
 
-  const direct = "/channel/" + channelId;
-  const directSender = { ...channel, tab: { id: 7, url: youtube + direct } };
-  await answered({ ...request, routeKey: direct }, directSender, missingKey);
-  await answered(
-    { ...request, routeKey: direct, channelId: "UC" + "b".repeat(22) },
-    directSender,
-    invalid
-  );
-  await answered({ ...request, routeKey: direct, channelId: "" }, directSender, invalid);
+    const direct = "/channel/" + channelId;
+    const directSender = { ...channel, tab: { id: 7, url: youtube + direct } };
+    await answered({ ...request, routeKey: direct }, directSender, missingKey);
+    await answered(
+      { ...request, routeKey: direct, channelId: "UC" + "b".repeat(22) },
+      directSender,
+      invalid
+    );
+    await answered({ ...request, routeKey: direct, channelId: "" }, directSender, invalid);
+  } finally {
+    delete values.modelId;
+  }
 });
 
 test("playlist descriptions accept only their own detail route or a channel Home route", async () => {
@@ -871,7 +893,7 @@ test("playlist descriptions accept only their own detail route or a channel Home
     playlistId: "PLfixture",
     source: "A description preview",
     parts: ["A description preview"],
-    modelId: "deepseek-flash",
+    modelId: "chrome-local-translator",
     targetLanguage: "zh-CN",
     preview: true
   };
@@ -903,11 +925,20 @@ test("playlist descriptions accept only their own detail route or a channel Home
   }
   const translate = { ...request, type: "TRANSLATE_VIDEO_DESCRIPTION" };
   await answered(translate, senderFor(detail), invalid);
-  await answered({ ...translate, requestId: "playlist-request" }, senderFor(detail), {
-    ok: false,
-    code: "EMPTY_API_KEY",
-    retryable: false
-  });
+  values.modelId = YTT.Constants.DEEPSEEK_MODEL_ID;
+  try {
+    await answered(
+      { ...translate, modelId: YTT.Constants.DEEPSEEK_MODEL_ID, requestId: "playlist-request" },
+      senderFor(detail),
+      {
+        ok: false,
+        code: "EMPTY_API_KEY",
+        retryable: false
+      }
+    );
+  } finally {
+    delete values.modelId;
+  }
   await ignored(request, { ...senderFor(detail), frameId: 1 });
 });
 
@@ -923,15 +954,20 @@ test("channel description requests require a stable channel ID and the current c
   };
   const senderFor = (path) => ({ ...page, tab: { ...page.tab, url: youtube + path } });
   const missingKey = { ok: false, code: "EMPTY_API_KEY" };
-  for (const path of [
-    "/@fixture",
-    "/@fixture/videos",
-    "/@fixture/shorts",
-    "/@fixture/streams",
-    "/@fixture/playlists",
-    "/channel/" + channelId + "/featured"
-  ]) {
-    await answered({ ...request, routeKey: path }, senderFor(path), missingKey);
+  values.modelId = YTT.Constants.DEEPSEEK_MODEL_ID;
+  try {
+    for (const path of [
+      "/@fixture",
+      "/@fixture/videos",
+      "/@fixture/shorts",
+      "/@fixture/streams",
+      "/@fixture/playlists",
+      "/channel/" + channelId + "/featured"
+    ]) {
+      await answered({ ...request, routeKey: path }, senderFor(path), missingKey);
+    }
+  } finally {
+    delete values.modelId;
   }
   const channel = senderFor(request.routeKey);
   for (const change of [
@@ -1197,7 +1233,7 @@ test("search results route authorizes title lookup and distinguishes query and f
   const titleLookup = {
     type: "LOOKUP_VIDEO_TITLES",
     targetLanguage: "zh-CN",
-    modelId: "deepseek-flash",
+    modelId: "chrome-local-translator",
     itemsToTranslate: [{ id: "title-0", text: "aespa Live", videoId: "fixture0001" }]
   };
   await answered(titleLookup, searchPage, { ok: true, data: { translations: [] } });
@@ -1216,7 +1252,7 @@ test("search results route authorizes title lookup and distinguishes query and f
     type: "LOOKUP_COMMUNITY_POSTS",
     texts: ["aespa latest post"],
     targetLanguage: "zh-CN",
-    modelId: "deepseek-flash",
+    modelId: "chrome-local-translator",
     routeKey: "/results?search_query=aespa"
   };
   await answered(postLookup, searchPage, { ok: true, translations: [null] });
@@ -1327,7 +1363,7 @@ test("search results route authorizes title lookup and distinguishes query and f
   // 搜索页视频简介预览设置与查找授权校验
   await answered({ type: "GET_VIDEO_DESCRIPTION_SETTINGS" }, searchPage, {
     enabled: true,
-    modelId: "deepseek-flash",
+    modelId: "chrome-local-translator",
     targetLanguage: "zh-CN"
   });
   const previewLookup = {
@@ -1335,7 +1371,7 @@ test("search results route authorizes title lookup and distinguishes query and f
     videoId: "fixture0001",
     source: JSON.stringify([["Short preview...", null]]),
     parts: ["Short preview..."],
-    modelId: "deepseek-flash",
+    modelId: "chrome-local-translator",
     targetLanguage: "zh-CN",
     preview: true
   };
@@ -1476,4 +1512,113 @@ test("search results route authorizes title lookup and distinguishes query and f
     commentComposerModelId: "deepseek-flash",
     composerCustomPrompt: ""
   });
+});
+
+test("default config uses Chrome local, replace mode, and hides native comment translate without API key", async () => {
+  const snapshot = { ...values };
+  const sendMessage = chrome.tabs.sendMessage;
+  const getTab = chrome.tabs.get;
+  const localDispatches = [];
+  for (const key of Object.keys(values)) {
+    delete values[key];
+  }
+  chrome.tabs.get = async (tabId) => ({ id: tabId, url: watch });
+  chrome.tabs.sendMessage = async (_tabId, message) => {
+    localDispatches.push(message);
+    if (message.type === YTT.Messages.RUN_CHROME_LOCAL_TRANSLATION) {
+      return {
+        ok: true,
+        taskId: message.taskId,
+        route: message.route,
+        results: message.items.map((item) => ({
+          id: item.id,
+          ok: true,
+          translation: "本地译文:" + item.text,
+          outcome: "translated"
+        }))
+      };
+    }
+    return undefined;
+  };
+  try {
+    const runtimeRes = await dispatch({ type: "GET_RUNTIME_SETTINGS" }, page).reply;
+    assert.equal(runtimeRes.settings.modelId, "chrome-local-translator");
+    assert.equal(runtimeRes.settings.bilingual, false);
+    assert.equal(runtimeRes.settings.apiKeyConfigured, false);
+
+    const commentRes = await dispatch({ type: "GET_COMMENT_SETTINGS" }, page).reply;
+    assert.equal(commentRes.ok, true);
+    assert.equal(commentRes.settings.modelId, "chrome-local-translator");
+    assert.equal(commentRes.settings.commentDisplayMode, "replace");
+    assert.equal(commentRes.settings.hideNativeCommentTranslation, true);
+
+    const postRes = await dispatch({ type: "GET_POST_SETTINGS" }, page).reply;
+    assert.equal(postRes.ok, true);
+    assert.equal(postRes.modelId, "chrome-local-translator");
+    assert.equal(postRes.displayMode, "replace");
+
+    const titleRes = await dispatch({ type: "GET_VIDEO_TITLE_SETTINGS" }, page).reply;
+    assert.equal(titleRes.ok, true);
+    assert.equal(titleRes.modelId, "chrome-local-translator");
+
+    const descRes = await dispatch({ type: "GET_VIDEO_DESCRIPTION_SETTINGS" }, page).reply;
+    assert.equal(descRes.modelId, "chrome-local-translator");
+
+    const composerRes = await dispatch({ type: "GET_COMMENT_COMPOSER_LANGUAGE" }, page).reply;
+    assert.equal(composerRes.engine, "chrome-local-translator");
+
+    const chatComposerRes = await dispatch({ type: "GET_CHAT_COMPOSER_LANGUAGE" }, chat).reply;
+    assert.equal(chatComposerRes.engine, "chrome-local-translator");
+
+    const liveChatRes = await dispatch({ type: "GET_LIVE_CHAT_TRANSLATION_SETTINGS" }, chat).reply;
+    assert.equal(liveChatRes.selection, "chrome-local-translator");
+    assert.equal(liveChatRes.engine, "chrome-local-translator");
+
+    // 无 API Key 时，本地翻译不被云端凭据校验阻断
+    const localDraft = await dispatch(
+      { type: "TRANSLATE_COMMENT_DRAFT", text: "Hello", targetLanguage: "zh-CN", videoId },
+      { ...page, documentId: "doc-local-default" }
+    ).reply;
+    assert.deepEqual(localDraft, { ok: true, translation: "本地译文:Hello", cacheable: true });
+    assert.equal(localDispatches.length, 1);
+
+    // 用户显式保存的配置不被新默认值覆盖
+    await chrome.storage.local.set({
+      modelId: "deepseek-flash",
+      commentComposerModelId: "gemini-3.5-flash-lite",
+      bilingual: true,
+      commentDisplayMode: "below",
+      postDisplayMode: "below",
+      hideNativeCommentTranslation: false
+    });
+    const customRuntime = await dispatch({ type: "GET_RUNTIME_SETTINGS" }, page).reply;
+    assert.equal(customRuntime.settings.modelId, "deepseek-flash");
+    assert.equal(customRuntime.settings.bilingual, true);
+    const customComment = await dispatch({ type: "GET_COMMENT_SETTINGS" }, page).reply;
+    assert.equal(customComment.settings.commentDisplayMode, "below");
+    assert.equal(customComment.settings.hideNativeCommentTranslation, false);
+    const customPost = await dispatch({ type: "GET_POST_SETTINGS" }, page).reply;
+    assert.equal(customPost.displayMode, "below");
+    const customComposer = await dispatch({ type: "GET_COMMENT_COMPOSER_LANGUAGE" }, page).reply;
+    assert.equal(customComposer.engine, "gemini-3.5-flash-lite");
+
+    // 非法值回退到新默认值
+    await chrome.storage.local.set({
+      modelId: "invalid-model",
+      commentDisplayMode: "invalid-mode",
+      postDisplayMode: "invalid-mode"
+    });
+    const fallbackComment = await dispatch({ type: "GET_COMMENT_SETTINGS" }, page).reply;
+    assert.equal(fallbackComment.settings.modelId, "chrome-local-translator");
+    assert.equal(fallbackComment.settings.commentDisplayMode, "replace");
+    const fallbackPost = await dispatch({ type: "GET_POST_SETTINGS" }, page).reply;
+    assert.equal(fallbackPost.displayMode, "replace");
+  } finally {
+    chrome.tabs.get = getTab;
+    chrome.tabs.sendMessage = sendMessage;
+    for (const key of Object.keys(values)) {
+      delete values[key];
+    }
+    Object.assign(values, snapshot);
+  }
 });

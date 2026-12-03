@@ -207,7 +207,7 @@
     return selection === FOLLOW_GLOBAL_MODEL_ID
       ? Object.hasOwn(YTT.Constants.TRANSLATION_MODELS, globalModel)
         ? globalModel
-        : DEEPSEEK_MODEL_ID
+        : CHROME_LOCAL_MODEL_ID
       : selection;
   }
 
@@ -296,23 +296,23 @@
       enabled: false,
       tokenSaving: true,
       bilingual: false,
-      modelId: DEEPSEEK_MODEL_ID,
+      modelId: CHROME_LOCAL_MODEL_ID,
       targetLanguage: "zh-CN"
     }),
     DEFAULT_COMMENT_SETTINGS: Object.freeze({
       commentTargetLanguage: "zh-CN",
       commentBatchSize: 20,
-      commentDisplayMode: "below",
-      hideNativeCommentTranslation: false
+      commentDisplayMode: "replace",
+      hideNativeCommentTranslation: true
     }),
     DEFAULT_POST_SETTINGS: Object.freeze({
-      postDisplayMode: "below",
+      postDisplayMode: "replace",
       postBatchSize: 20
     }),
     POST_BATCH_SIZES: Object.freeze([10, 20, 50, 100]),
     POST_PROMPT_VERSION: "v1",
     DEFAULT_COMMENT_COMPOSER_LANGUAGE: "en",
-    DEFAULT_COMMENT_COMPOSER_MODEL_ID: DEEPSEEK_MODEL_ID,
+    DEFAULT_COMMENT_COMPOSER_MODEL_ID: CHROME_LOCAL_MODEL_ID,
     DEFAULT_COMPOSER_CUSTOM_PROMPT: "",
     COMPOSER_CUSTOM_PROMPT_LIMIT,
     normalizeComposerCustomPrompt,

@@ -109,7 +109,7 @@ test("model registry distinguishes registered, protocolReady, scenario support a
   loadModules(mock);
   const c = YTT.Constants;
 
-  assert.equal(c.DEFAULT_SETTINGS.modelId, "deepseek-flash");
+  assert.equal(c.DEFAULT_SETTINGS.modelId, "chrome-local-translator");
   assert.equal(c.DEFAULT_GEMINI_MODEL_ID, "gemini-3.5-flash-lite");
 
   const geminiModels = c.modelsForProvider(c.PROVIDERS.GEMINI);

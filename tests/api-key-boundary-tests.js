@@ -66,7 +66,10 @@ globalThis.chrome = {
     }
   },
   storage: {
-    local: makeStorage({ enabled: true }, "local"),
+    local: makeStorage(
+      { enabled: true, modelId: "deepseek-flash", commentComposerModelId: "deepseek-flash" },
+      "local"
+    ),
     sync: makeStorage({ apiKey: initialKey, bilingual: true }),
     session: makeStorage()
   }
@@ -365,7 +368,11 @@ function output(data, finishReason = "stop") {
   };
   assert.deepEqual(await send(chatDraft, chatFrame), { ok: true, translation: "頑張れ @Kai 😊" });
 
-  await chrome.storage.local.set({ commentComposerModelId: "openai" });
+  assert.equal(
+    YTT.ComposerDraft.resolveEngine("openai", "deepseek-flash"),
+    YTT.Constants.CHROME_LOCAL_MODEL_ID
+  );
+  await chrome.storage.local.set({ commentComposerModelId: "deepseek-flash" });
   for (const [message, sender, field, prompt] of [
     [draft, content, "comment", /评论.*Français.*可直接发布/],
     [chatDraft, chatFrame, "chat", /直播聊天消息.*日本語.*@提及/]
@@ -609,6 +616,7 @@ function output(data, finishReason = "stop") {
     YTT.TranslationCache = originalCache;
   }
 
+  await chrome.storage.local.set({ commentComposerModelId: "deepseek-flash" });
   await chrome.storage.session.set({
     [deepSeekBudgetKey]: { tabs: { [content.tab.id]: { tokens: 0, at: Date.now() } } }
   });

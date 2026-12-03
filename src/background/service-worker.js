@@ -322,7 +322,7 @@ if (chrome.storage.onChanged) {
     if ("geminiApiKey" in changes) {
       chrome.storage.local
         .get({
-          modelId: YTT.Constants.DEEPSEEK_MODEL_ID,
+          modelId: YTT.Constants.CHROME_LOCAL_MODEL_ID,
           commentComposerModelId: YTT.Constants.DEFAULT_COMMENT_COMPOSER_MODEL_ID,
           liveChatReceiveModelId: YTT.Constants.DEFAULT_LIVE_CHAT_TRANSLATION_SETTINGS.liveChatReceiveModelId
         })
@@ -384,7 +384,7 @@ async function getCommentSettings() {
   const defaults = constants.DEFAULT_COMMENT_SETTINGS;
   const stored = await chrome.storage.local.get({
     ...defaults,
-    modelId: constants.DEEPSEEK_MODEL_ID
+    modelId: constants.CHROME_LOCAL_MODEL_ID
   });
   return {
     modelId: normalizeSettings(stored).modelId,
@@ -394,8 +394,8 @@ async function getCommentSettings() {
     commentBatchSize: constants.COMMENT_BATCH_SIZES.includes(stored.commentBatchSize)
       ? stored.commentBatchSize
       : defaults.commentBatchSize,
-    commentDisplayMode: stored.commentDisplayMode === "replace" ? "replace" : "below",
-    hideNativeCommentTranslation: stored.hideNativeCommentTranslation === true
+    commentDisplayMode: stored.commentDisplayMode === "below" ? "below" : "replace",
+    hideNativeCommentTranslation: stored.hideNativeCommentTranslation !== false
   };
 }
 
@@ -407,7 +407,7 @@ async function getPostSettings() {
     ok: true,
     modelId,
     targetLanguage,
-    displayMode: stored.postDisplayMode === "replace" ? "replace" : "below",
+    displayMode: stored.postDisplayMode === "below" ? "below" : "replace",
     count: POST_BATCH_SIZES.includes(stored.postBatchSize)
       ? stored.postBatchSize
       : DEFAULT_POST_SETTINGS.postBatchSize
@@ -1513,7 +1513,7 @@ async function getVideoTitleSettings() {
   const stored = await chrome.storage.local.get({
     ...YTT.Constants.DEFAULT_TITLE_SETTINGS,
     targetLanguage: YTT.Constants.TARGET_LANGUAGE,
-    modelId: YTT.Constants.DEEPSEEK_MODEL_ID,
+    modelId: YTT.Constants.CHROME_LOCAL_MODEL_ID,
     cacheEnabled: true,
     cacheTitles: true
   });

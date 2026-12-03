@@ -6,6 +6,13 @@
 
 长期开发规则及提交前文档影响检查见根目录 `AGENTS.md`，专项检查范围见[文档一致性检查](PROJECT_MAP.md#文档一致性检查)。新需求按授权范围进入迭代，不自动启动下一轮重构。
 
+## 默认配置统一优化（2026-12-03）
+
+- **默认模型统一**：将全局 `modelId`、发送前 `commentComposerModelId`、`liveChatEffectiveModel` 缺省回退及前后台默认常量（[constants.js](../src/shared/constants.js)、[settings.js](../src/background/settings.js)、[service-worker.js](../src/background/service-worker.js)、[settings.js](../src/settings/settings.js)、[legacy-settings.js](../src/settings/legacy-settings.js)、[content.js](../src/content/content.js)、[translation-controller.js](../src/content/translation-controller.js)）统一设为 `chrome-local-translator`（`liveChatReceiveModelId` 原即默认 `chrome-local-translator`）。无云端 API Key 时本地翻译不被凭据校验阻断，且保留已有用户配置与云端凭据校验。
+- **默认显示模式与原生按钮**：将 `DEFAULT_COMMENT_SETTINGS.commentDisplayMode` 与 `DEFAULT_POST_SETTINGS.postDisplayMode` 默认改为 `"replace"`，将 `DEFAULT_COMMENT_SETTINGS.hideNativeCommentTranslation` 默认改为 `true`；同步修复后台 `getCommentSettings` / `getPostSettings` 的缺省/非法值回退以及新旧设置页 `storage.onChanged` 中 `"below"` 广播被误覆盖为默认值的逻辑。字幕 `bilingual` 保持默认 `false`（仅显示译文）；其余场景（标题、简介、频道名称/说明、直播接收、原生面板）均已采用原位替换/覆盖，发送前草稿保留现有预览与替换流程。
+- **设置页下拉选项保护**：修复新旧设置页 `commentComposerModel` 直接复用 `defaults.commentComposerModelId` 导致切换默认值后丢失 DeepSeek 选项并重复添加 Chrome 本地翻译的问题，改回显式添加 `DEEPSEEK_MODEL_ID`。
+- **已验证**：`bash scripts/verify-fast.sh` 全量通过（含 `tests/background-settings-tests.js` 与 `tests/message-routing-tests.js` 新增的无 API Key 本地默认、覆盖模式、隐藏原生按钮、用户配置保留及非法值回退回归）。Chrome 模拟套件未运行；全新安装加载及真实 YouTube 各场景视觉与本地语言包翻译待人工实站验收。
+
 ## 独立源码发布准备（2026-12-03）
 
 - 独立源码的维护导航改为指向现有合同与状态文档。README 描述当前设置入口、开发检查、安全扫描与打包方式。

@@ -11,7 +11,7 @@ const defaults = {
   enabled: false,
   tokenSaving: true,
   bilingual: false,
-  modelId: "deepseek-flash",
+  modelId: "chrome-local-translator",
   targetLanguage: "zh-CN"
 };
 
@@ -90,9 +90,23 @@ assert.deepEqual(YTT.Constants.DEFAULT_TITLE_SETTINGS, {
   titleTranslateSidebar: true,
   titleBatchSize: 30
 });
-assert.equal(YTT.Constants.DEFAULT_COMMENT_SETTINGS.commentDisplayMode, "below");
-assert.equal(YTT.Constants.DEFAULT_POST_SETTINGS.postDisplayMode, "below");
+assert.equal(YTT.Constants.DEFAULT_COMMENT_SETTINGS.commentDisplayMode, "replace");
+assert.equal(YTT.Constants.DEFAULT_COMMENT_SETTINGS.hideNativeCommentTranslation, true);
+assert.equal(YTT.Constants.DEFAULT_POST_SETTINGS.postDisplayMode, "replace");
 assert.equal(YTT.Constants.DEFAULT_SETTINGS.bilingual, false);
+assert.equal(YTT.Constants.DEFAULT_COMMENT_COMPOSER_MODEL_ID, "chrome-local-translator");
+assert.equal(
+  YTT.Constants.DEFAULT_LIVE_CHAT_TRANSLATION_SETTINGS.liveChatReceiveModelId,
+  "chrome-local-translator"
+);
+assert.equal(
+  YTT.Constants.liveChatEffectiveModel("follow-global", undefined),
+  "chrome-local-translator"
+);
+assert.equal(
+  YTT.Constants.liveChatEffectiveModel("follow-global", "deepseek-flash"),
+  "deepseek-flash"
+);
 
 (async () => {
   assert.deepEqual(await getSettings(), selected);

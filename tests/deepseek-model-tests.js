@@ -104,10 +104,11 @@ vm.runInThisContext(fs.readFileSync(root + "src/background/service-worker.js", "
 
 getSettings()
   .then(function (settings) {
-    assert.strictEqual(settings.modelId, "deepseek-flash");
+    assert.strictEqual(settings.modelId, "chrome-local-translator");
     assert.strictEqual(settings.targetLanguage, "en");
     assert.strictEqual(localStore.targetLanguage, "en");
     assert.strictEqual(Object.prototype.hasOwnProperty.call(localStore, "model"), false);
+    localStore.modelId = "deepseek-flash";
     return apiAttempt(
       {},
       {

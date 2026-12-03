@@ -3,7 +3,7 @@
   var locale = YTT.UILanguage;
   var constants = YTT.Constants;
   var defaults = {
-    modelId: constants.DEEPSEEK_MODEL_ID,
+    modelId: constants.CHROME_LOCAL_MODEL_ID,
     targetLanguage: constants.TARGET_LANGUAGE,
     commentComposerModelId: constants.DEFAULT_COMMENT_COMPOSER_MODEL_ID,
     ...constants.DEFAULT_BUTTON_SETTINGS,
@@ -140,7 +140,7 @@
     geminiTestModel.add(new Option(entry.displayName, entry.id));
   }
   geminiTestModel.value = constants.DEFAULT_GEMINI_MODEL_ID;
-  commentComposerModel.add(new Option("DeepSeek", defaults.commentComposerModelId));
+  commentComposerModel.add(new Option("DeepSeek", constants.DEEPSEEK_MODEL_ID));
   for (const entry of constants.modelsForProvider(constants.PROVIDERS.GEMINI)) {
     commentComposerModel.add(new Option(entry.displayName, entry.id));
   }
@@ -746,14 +746,17 @@
       const name = control.id;
       if (changes[name] && !pendingDisplays.has(name)) {
         const value = changes[name].newValue;
-        const mode = value === "replace" ? value : defaults[name];
+        const mode = value === "replace" || value === "below" ? value : defaults[name];
         for (const input of control.querySelectorAll("input")) {
           input.checked = input.value === mode;
         }
       }
     }
     if (changes.hideNativeCommentTranslation) {
-      hideNative.checked = changes.hideNativeCommentTranslation.newValue === true;
+      hideNative.checked =
+        typeof changes.hideNativeCommentTranslation.newValue === "boolean"
+          ? changes.hideNativeCommentTranslation.newValue
+          : defaults.hideNativeCommentTranslation;
     }
     if (changes[autoDim.id]) {
       autoDim.checked = changes[autoDim.id].newValue === true;

@@ -33,7 +33,7 @@
     this.sessionId = options.sessionId;
     this.videoId = options.videoId;
     this.generation = options.generation;
-    this.modelId = options.modelId || YTT.Constants.DEEPSEEK_MODEL_ID;
+    this.modelId = options.modelId || YTT.Constants.CHROME_LOCAL_MODEL_ID;
     this.prepareLocal = options.prepareLocal === true;
     this.sourceLanguage = options.sourceLanguage || "und";
     this.targetLanguage = options.targetLanguage || YTT.Constants.TARGET_LANGUAGE;

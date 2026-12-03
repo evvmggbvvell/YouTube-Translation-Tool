@@ -7,7 +7,7 @@
       ...YTT.Constants.normalizeCoreSubtitleSettings(source),
       modelId: Object.hasOwn(YTT.Constants.TRANSLATION_MODELS, source.modelId)
         ? source.modelId
-        : YTT.Constants.DEEPSEEK_MODEL_ID,
+        : YTT.Constants.CHROME_LOCAL_MODEL_ID,
       targetLanguage: YTT.Constants.TARGET_LANGUAGES.includes(source.targetLanguage)
         ? source.targetLanguage
         : YTT.Constants.TARGET_LANGUAGE
@@ -30,7 +30,7 @@
     const defaults = constants.DEFAULT_LIVE_CHAT_TRANSLATION_SETTINGS;
     const stored = await chrome.storage.local.get({
       ...defaults,
-      modelId: constants.DEEPSEEK_MODEL_ID,
+      modelId: constants.CHROME_LOCAL_MODEL_ID,
       uiLanguage: "zh-CN"
     });
     const selection = constants.liveChatReceiveModel(stored.liveChatReceiveModelId);

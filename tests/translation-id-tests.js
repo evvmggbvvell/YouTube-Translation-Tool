@@ -33,7 +33,7 @@ globalThis.chrome = {
     local: {
       setAccessLevel: async function () {},
       get: async function () {
-        return { apiKey: fixture };
+        return { apiKey: fixture, modelId: "deepseek-flash" };
       },
       set: async function () {},
       remove: async function () {}

@@ -11,7 +11,7 @@
       enabled: false,
       tokenSaving: true,
       bilingual: false,
-      modelId: YTT.Constants.DEEPSEEK_MODEL_ID,
+      modelId: YTT.Constants.CHROME_LOCAL_MODEL_ID,
       targetLanguage: YTT.Constants.TARGET_LANGUAGE
     },
     bridgeAlive = false,
