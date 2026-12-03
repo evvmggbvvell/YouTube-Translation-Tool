@@ -1,5 +1,7 @@
 # 当前状态
 
+2026-12-03 · 字幕面板滚动关闭回归修复：修复 [player-panel-host.js](../src/content/player-panel-host.js) 在播放器滚出可视区域时仍回退至视口右下角悬浮显示并遮挡页面悬浮翻译按钮的问题；现当 `#movie_player` 缺失或滚出可视区时自动关闭面板（滚动返回不自动重开，不影响运行中的字幕翻译）。已验证：`node tests/player-panel-host-tests.js`、`bash scripts/verify-fast.sh`、静音 Chrome `--player-subtitle-only` 及真实 YouTube 观看页（`bQsYj3cHgag`）滚动至评论区自动关闭与返回不重开。
+
 2026-11-19 · 主要模块化重构已完成，进入维护、UI 优化、Bug 修复与功能迭代阶段。后台场景处理器、共享请求协调器及字幕缓存适配器已独立，前端已分离播放器面板宿主和字幕会话；当前以实际代码和[接口约定](CONTRACTS.md) 为准，入口与测试见[项目地图](PROJECT_MAP.md)。
 
 此前完成的 2.2B-2 将 SRT 资格、模式、文件命名与异步归属收口到 `SubtitleSession.exportOriginal/exportTranslated`；content 仅转发消息，Controller 负责导出补齐，Exporter 负责 SRT 编码。播放同步仍由 Controller/Overlay 各自负责，会话仅协调需求和生命周期。未改变既有 CC、时间轴、Cue ID、缓存身份及消息协议；详细接口不在本页重复维护。

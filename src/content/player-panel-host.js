@@ -151,8 +151,22 @@
       var bottom = rect ? Math.min(viewportHeight, rect.bottom) : viewportHeight;
       var top = rect ? Math.max(0, rect.top) : 0;
       var usePlayerBounds = right - left >= 160 && bottom - top >= 125;
+      var playerOutOfView =
+        !rect ||
+        rect.bottom <= 0 ||
+        rect.top >= viewportHeight ||
+        rect.right <= 0 ||
+        rect.left >= viewportWidth ||
+        (!usePlayerBounds &&
+          (rect.top < 0 ||
+            rect.bottom > viewportHeight ||
+            rect.left < 0 ||
+            rect.right > viewportWidth));
+      if (playerOutOfView) {
+        setPanelOpen(false);
+        return;
+      }
       if (!usePlayerBounds) {
-        // The toolbar shortcut can still be used when the player is scrolled away.
         right = viewportWidth;
         left = 0;
         bottom = viewportHeight;
@@ -357,6 +371,9 @@
           cancelAnimationFrame(panelLayoutFrame);
         }
         layoutPanel();
+        if (!panelOpen) {
+          return;
+        }
         host.style.display = "block";
         var player = document.getElementById("movie_player");
         var nativeMenu = player?.querySelector(".ytp-settings-menu");

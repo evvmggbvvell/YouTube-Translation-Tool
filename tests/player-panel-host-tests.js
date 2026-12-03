@@ -518,6 +518,32 @@ assert.deepEqual(flushTimers(), [70]);
 assert.equal(coldFrame.parentNode.style.visibility, "visible");
 assert.equal(coldFrame.parentNode.inert, false);
 
+// 5b. Scrolling player out of viewport closes panel and scrolling back does not reopen it.
+player.getBoundingClientRect = () => ({ left: 100, top: 50, right: 900, bottom: 650 });
+host.setOpen(false);
+host.setOpen(true);
+reportRoot(coldFrame);
+assert.equal(coldFrame.parentNode.style.display, "block");
+assert.equal(coldFrame.parentNode.style.visibility, "visible");
+assert.equal(player.classList.contains("ytt-settings-panel-open"), true);
+player.getBoundingClientRect = () => ({ left: 100, top: -700, right: 900, bottom: -100 });
+window.emit("scroll");
+flush();
+assert.equal(coldFrame.parentNode.style.display, "none");
+assert.equal(coldFrame.parentNode.style.visibility, "hidden");
+assert.equal(coldFrame.parentNode.inert, true);
+assert.equal(player.classList.contains("ytt-settings-panel-open"), false);
+player.getBoundingClientRect = () => ({ left: 100, top: 50, right: 900, bottom: 650 });
+window.emit("scroll");
+flush();
+assert.equal(coldFrame.parentNode.style.display, "none");
+assert.equal(coldFrame.parentNode.style.visibility, "hidden");
+player.getBoundingClientRect = () => ({ left: 100, top: -530, right: 900, bottom: 80 });
+host.setOpen(true);
+assert.equal(coldFrame.parentNode.style.display, "none");
+assert.equal(coldFrame.parentNode.style.visibility, "hidden");
+player.getBoundingClientRect = Element.prototype.getBoundingClientRect;
+
 // 6. Destroy during 70ms wait cancels timer cleanly.
 host.setOpen(false);
 nativeVisible = true;
