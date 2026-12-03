@@ -1,0 +1,72 @@
+#movie_player.ytt-native-captions-hidden:has(> #ytt-subtitle-overlay)
+  .ytp-caption-window-container {
+  visibility: hidden !important;
+}
+#movie_player.ytt-external-captions-active .ytp-caption-window-container {
+  visibility: hidden !important;
+}
+#movie_player.ytt-positioned-native-captions .ytp-caption-window-container {
+  translate: var(--ytt-native-caption-position);
+}
+#movie_player.ytt-custom-captions .ytp-caption-window-container .caption-window,
+#movie_player.ytt-custom-captions .ytp-caption-window-container .captions-text {
+  background: transparent !important;
+}
+#movie_player.ytt-custom-captions .ytp-caption-window-container .ytp-caption-segment {
+  font-family: var(--ytt-cc-family) !important;
+  font-size: var(--ytt-cc-size) !important;
+  font-weight: var(--ytt-cc-weight) !important;
+  color: var(--ytt-cc-color) !important;
+  text-shadow: var(--ytt-cc-shadow) !important;
+  background: var(--ytt-cc-box) !important;
+  padding: var(--ytt-cc-padding) !important;
+  border-radius: var(--ytt-cc-radius) !important;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+#ytt-player-tooltip {
+  position: fixed;
+  z-index: 2147483646;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  translate: -50% -100%;
+  pointer-events: none;
+  white-space: nowrap;
+  background: rgba(0, 0, 0, 0.3);
+  color: #eee;
+  font:
+    400 13px/15px "YouTube Noto",
+    Roboto,
+    Arial,
+    Helvetica,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+#ytt-player-tooltip kbd {
+  box-sizing: content-box;
+  min-width: 11px;
+  padding: 0 2px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 4px;
+  background: transparent;
+  color: #fff;
+  text-align: center;
+  font: inherit;
+}
+#ytt-external-captions-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+#ytt-external-captions-button::after {
+  display: none !important;
+  content: none !important;
+}
+#movie_player.ytt-settings-panel-open .ytp-fullscreen-quick-actions,
+#movie_player.ytt-settings-panel-open yt-player-quick-action-buttons {
+  display: none !important;
+  pointer-events: none !important;
+}

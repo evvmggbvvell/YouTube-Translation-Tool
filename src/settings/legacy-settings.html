@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>YTT.Settings · YouTube Translation Tool 旧版设置</title>
+    <link rel="stylesheet" href="../panel/panel.css" />
+    <link rel="stylesheet" href="legacy-settings.css" />
+  </head>
+  <body class="settings-page">
+    <main class="settings-shell">
+      <header class="legacy-settings-header">
+        <h1>YouTube Translation Tool 设置</h1>
+        <button id="switchToNewSettings" class="text-button" type="button">返回新版设置</button>
+      </header>
+      <section class="settings-group" aria-labelledby="generalHeading">
+        <h2 id="generalHeading">通用设置</h2>
+        <div class="card general-settings">
+          <div class="settings-field">
+            <label class="language-label" for="uiLanguage"
+              ><svg class="language-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path
+                  d="M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9Z"
+                ></path></svg
+              ><span>界面语言</span></label
+            >
+            <select id="uiLanguage" disabled></select>
+          </div>
+          <div class="settings-field">
+            <label for="modelId">翻译引擎</label>
+            <select id="modelId" aria-describedby="modelStatus" disabled></select>
+            <p id="modelStatus" class="model-status" role="status" hidden></p>
+          </div>
+          <div class="settings-field">
+            <div class="switch-row">
+              <div class="switch-summary">
+                <span>Chrome 本地语言包</span>
+                <span id="chromeLanguagePacksDescription">管理 Chrome 本地翻译语言包。</span>
+              </div>
+              <button
+                id="openChromeLanguagePacks"
+                class="text-button"
+                type="button"
+                aria-describedby="chromeLanguagePacksDescription"
+              >
+                管理语言包 ↗
+              </button>
+            </div>
+            <p id="chromeLanguagePacksError" class="feedback is-error" role="status" hidden></p>
+          </div>
+          <div class="settings-field">
+            <label for="apiKey">DeepSeek API Key</label>
+            <div class="key-row">
+              <input
+                id="apiKey"
+                type="password"
+                autocomplete="off"
+                spellcheck="false"
+                maxlength="256"
+                aria-describedby="keyStatus"
+                placeholder="请输入 API Key"
+                disabled
+              />
+              <button id="saveApiKey" class="text-button" type="button" disabled>保存</button>
+              <button id="deleteApiKey" class="text-button" type="button" disabled>删除</button>
+            </div>
+            <p id="keyStatus" class="feedback" role="status"></p>
+            <p id="keyError" class="feedback is-error" role="alert" hidden></p>
+          </div>
+          <div class="settings-field">
+            <div class="switch-row">
+              <label for="geminiKeyInput">Gemini API Key</label>
+              <a
+                id="getGeminiApiKeyLink"
+                class="text-link"
+                href="https://aistudio.google.com/apikey"
+                target="_blank"
+                rel="noopener noreferrer"
+                >获取 API Key ↗</a
+              >
+            </div>
+            <div class="key-row">
+              <input
+                id="geminiKeyInput"
+                type="password"
+                autocomplete="off"
+                spellcheck="false"
+                maxlength="256"
+                aria-describedby="geminiKeyStatus"
+                placeholder="请输入 API Key"
+                disabled
+              />
+              <button id="saveGeminiKey" class="text-button" type="button" disabled>保存</button>
+              <button id="deleteGeminiKey" class="text-button" type="button" disabled>删除</button>
+            </div>
+            <p id="geminiKeyStatus" class="feedback" role="status"></p>
+            <p id="geminiKeyError" class="feedback is-error" role="alert" hidden></p>
+            <div class="key-row gemini-test-row">
+              <select id="geminiTestModel" aria-label="测试模型" disabled></select>
+              <button id="testGeminiConnection" class="text-button" type="button" disabled>
+                检查连接
+              </button>
+              <button id="testGeminiGeneration" class="text-button" type="button" disabled>
+                测试生成
+              </button>
+            </div>
+            <p id="geminiTestResult" class="feedback" role="status" hidden></p>
+            <p id="geminiTestHint" class="feedback gemini-hint">
+              测试连接仅检查凭据与模型可访问性；点击「测试生成」会发送极短文本并可能产生少量 API 费用。
+            </p>
+            <p id="geminiPrivacyHint" class="feedback gemini-hint">
+              Gemini 翻译会将必要文本发送至 Google 服务器处理，并按您的 API 账户产生费用。
+            </p>
+          </div>
+        </div>
+      </section>
+      <p id="settingsFeedback" class="feedback is-error" role="status"></p>
+      <div class="settings-columns">
+        <div class="settings-left">
+          <section class="settings-group" aria-labelledby="youtubeInterfaceHeading">
+            <h2 id="youtubeInterfaceHeading">YouTube 界面</h2>
+            <div class="card">
+              <label class="switch-row">
+                <span class="switch-summary">
+                  <span id="homeShortsLabel">隐藏首页 Shorts</span>
+                  <span id="homeShortsDescription">隐藏首页的 Shorts 推荐区域及短视频卡片。</span>
+                </span>
+                <input
+                  id="hideYouTubeHomeShorts"
+                  type="checkbox"
+                  role="switch"
+                  aria-labelledby="homeShortsLabel"
+                  aria-describedby="homeShortsDescription"
+                  disabled
+                />
+              </label>
+              <label class="switch-row">
+                <span class="switch-summary">
+                  <span id="guideShortsLabel">隐藏侧边栏 Shorts</span>
+                  <span id="guideShortsDescription">隐藏左侧导航栏中的 Shorts 入口。</span>
+                </span>
+                <input
+                  id="hideYouTubeGuideShorts"
+                  type="checkbox"
+                  role="switch"
+                  aria-labelledby="guideShortsLabel"
+                  aria-describedby="guideShortsDescription"
+                  disabled
+                />
+              </label>
+            </div>
+          </section>
+          <section class="settings-group" aria-labelledby="floatingButtonHeading">
+            <h2 id="floatingButtonHeading">悬浮翻译按钮</h2>
+            <div class="card">
+              <label class="switch-row">
+                <span>自动淡化悬浮按钮</span>
+                <input id="autoDimPageTranslationButton" type="checkbox" role="switch" disabled />
+              </label>
+            </div>
+          </section>
+          <section class="settings-group" aria-labelledby="titlesHeading">
+            <h2 id="titlesHeading">标题翻译设置</h2>
+            <div class="card">
+              <p id="legacyTitleMasterNotice" class="settings-note" hidden>
+                标题翻译总开关已在新版设置中关闭，开启下方任一开关即可恢复。
+              </p>
+              <label class="switch-row">
+                <span>翻译播放页主标题</span>
+                <input id="titleTranslateMain" type="checkbox" role="switch" disabled />
+              </label>
+              <label class="switch-row">
+                <span>翻译右侧推荐标题</span>
+                <input id="titleTranslateSidebar" type="checkbox" role="switch" disabled />
+              </label>
+              <label class="switch-row">
+                <span>视频简介翻译</span>
+                <input
+                  id="translateVideoDescription"
+                  type="checkbox"
+                  role="switch"
+                  aria-describedby="descriptionTranslationHint"
+                  disabled
+                />
+              </label>
+              <p class="settings-note" id="descriptionTranslationHint"
+                >点击悬浮按钮时同时翻译视频简介</p
+              >
+              <div class="settings-field">
+                <label for="titleBatchSize">每次翻译标题数量上限</label>
+                <select id="titleBatchSize" disabled></select>
+              </div>
+            </div>
+          </section>
+          <section class="settings-group" aria-labelledby="commentsHeading">
+            <h2 id="commentsHeading">评论翻译设置</h2>
+            <div class="card">
+              <div class="settings-field">
+                <label for="commentTargetLanguage">翻译目标语言</label>
+                <select id="commentTargetLanguage" disabled></select>
+              </div>
+              <div class="settings-field">
+                <label for="commentBatchSize">每次翻译评论数量</label>
+                <select id="commentBatchSize" disabled></select>
+              </div>
+              <fieldset class="choice-row comment-display" id="commentDisplayMode" disabled>
+                <legend>翻译显示方式</legend>
+                <div class="segments">
+                  <label>
+                    <input name="commentDisplayMode" type="radio" value="replace" />
+                    <span>直接覆盖原评论</span>
+                  </label>
+                  <label>
+                    <input name="commentDisplayMode" type="radio" value="below" />
+                    <span>在原评论下方显示翻译</span>
+                  </label>
+                </div>
+              </fieldset>
+              <div class="native-translation-setting">
+                <label class="switch-row">
+                  <span>隐藏 YouTube 自带翻译按钮</span>
+                  <input id="hideNativeCommentTranslation" type="checkbox" role="switch" disabled />
+                </label>
+              </div>
+            </div>
+          </section>
+          <section class="settings-group" aria-labelledby="commentComposerHeading">
+            <h2 id="commentComposerHeading">评论发布翻译</h2>
+            <div class="card">
+              <div class="settings-field">
+                <label for="commentComposerModelId">翻译引擎</label>
+                <select id="commentComposerModelId" disabled></select>
+              </div>
+              <div id="legacyComposerDisabledNotice" class="settings-field" hidden>
+                <span id="legacyComposerDisabledText" class="settings-note">
+                  发送前翻译已在新版设置中关闭。
+                </span>
+                <button id="legacyRestoreComposers" class="text-button" type="button">
+                  恢复开启
+                </button>
+              </div>
+            </div>
+          </section>
+          <section class="settings-group" aria-labelledby="liveChatHeading">
+            <h2 id="liveChatHeading">直播实时聊天翻译</h2>
+            <div class="card">
+              <label class="switch-row">
+                <span class="switch-summary">
+                  <span id="liveChatTranslateLabel">默认开启实时聊天翻译</span>
+                  <span id="liveChatTranslateDescription">在设备端翻译，不消耗云端 API 额度。</span>
+                </span>
+                <input
+                  id="liveChatTranslateEnabled"
+                  type="checkbox"
+                  role="switch"
+                  aria-labelledby="liveChatTranslateLabel"
+                  aria-describedby="liveChatTranslateDescription"
+                  disabled
+                />
+              </label>
+              <div class="settings-field">
+                <label for="liveChatAutoTranslateIntervalMs">自动翻译间隔</label>
+                <select
+                  id="liveChatAutoTranslateIntervalMs"
+                  aria-describedby="liveChatAutoIntervalDescription"
+                  disabled
+                ></select>
+                <small id="liveChatAutoIntervalDescription"
+                  >检查新聊天消息的时间间隔，仅翻译尚未处理的消息。</small
+                >
+              </div>
+              <div class="settings-field">
+                <label for="liveChatReceiveModelId">翻译引擎</label>
+                <select
+                  id="liveChatReceiveModelId"
+                  aria-describedby="liveChatTranslateDescription"
+                  disabled
+                ></select>
+              </div>
+              <div class="settings-field">
+                <label for="liveChatTargetLanguage">翻译目标语言</label>
+                <select id="liveChatTargetLanguage" disabled></select>
+              </div>
+            </div>
+          </section>
+          <section class="settings-group" aria-labelledby="cacheHeading">
+            <h2 id="cacheHeading">翻译缓存</h2>
+            <div class="card">
+              <label class="switch-row">
+                <span>启用翻译缓存</span>
+                <input id="cacheEnabled" type="checkbox" role="switch" disabled />
+              </label>
+              <div class="settings-field">
+                <label for="cacheCapacityMB">最大缓存容量</label>
+                <select id="cacheCapacityMB" disabled></select>
+              </div>
+              <label class="switch-row">
+                <span>缓存标题</span>
+                <input id="cacheTitles" type="checkbox" role="switch" disabled />
+              </label>
+              <label class="switch-row">
+                <span>缓存评论</span>
+                <input id="cacheComments" type="checkbox" role="switch" disabled />
+              </label>
+              <label class="switch-row">
+                <span>缓存字幕</span>
+                <input id="cacheSubtitles" type="checkbox" role="switch" disabled />
+              </label>
+              <div
+                class="settings-field cache-field"
+                role="radiogroup"
+                aria-labelledby="cacheStrategyLabel"
+              >
+                <span id="cacheStrategyLabel" class="cache-label">自动清理策略</span>
+                <div class="cache-strategy-options">
+                  <label>
+                    <input type="radio" name="cacheStrategy" value="lru" disabled />
+                    <span>
+                      <span>最近最少使用（LRU）</span>
+                      <span class="cache-strategy-description">—— 优先删除最久没查看的译文</span>
+                    </span>
+                  </label>
+                  <label>
+                    <input type="radio" name="cacheStrategy" value="fifo" disabled />
+                    <span>
+                      <span>先进先出（FIFO）</span>
+                      <span class="cache-strategy-description">—— 优先删除最早保存的译文</span>
+                    </span>
+                  </label>
+                </div>
+              </div>
+              <section
+                class="settings-field cache-field cache-usage"
+                aria-labelledby="cacheUsageHeading"
+              >
+                <h3 id="cacheUsageHeading" class="cache-label">缓存使用情况</h3>
+                <span id="cacheUsage" class="cache-value" role="status"></span>
+                <div
+                  id="cacheProgress"
+                  class="cache-progress"
+                  role="progressbar"
+                  aria-labelledby="cacheUsageHeading"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  aria-hidden="true"
+                >
+                  <div id="cacheProgressFill" class="cache-progress-fill"></div>
+                </div>
+                <span id="cachePercent" class="cache-detail"></span>
+                <span id="cacheRemaining" class="cache-detail cache-value"></span>
+              </section>
+              <div class="settings-field cache-field">
+                <span class="cache-label">已启用缓存类型</span>
+                <span id="cacheTypes" class="cache-value"></span>
+              </div>
+              <div class="settings-field cache-field">
+                <span class="cache-detail">清除所有已保存的译文</span>
+                <button
+                  id="clearTranslationCache"
+                  class="secondary cache-clear"
+                  type="button"
+                  disabled
+                  >清空缓存</button
+                >
+              </div>
+            </div>
+          </section>
+          <section class="settings-group" aria-labelledby="postsHeading">
+            <h2 id="postsHeading">社区帖子翻译</h2>
+            <div class="card">
+              <fieldset class="choice-row comment-display" id="postDisplayMode" disabled>
+                <legend>翻译显示方式</legend>
+                <div class="segments">
+                  <label>
+                    <input name="postDisplayMode" type="radio" value="replace" />
+                    <span>直接覆盖原文</span>
+                  </label>
+                  <label>
+                    <input name="postDisplayMode" type="radio" value="below" />
+                    <span>在原文下方显示译文</span>
+                  </label>
+                </div>
+              </fieldset>
+              <div class="settings-field">
+                <label for="postBatchSize">每次翻译帖子数量</label>
+                <select id="postBatchSize" disabled></select>
+              </div>
+            </div>
+          </section>
+        </div>
+        <section class="panel settings-group" aria-labelledby="subtitlesHeading">
+          <h2 id="subtitlesHeading">字幕翻译设置</h2>
+          <div class="card">
+            <div class="settings-field">
+              <label for="targetLanguage">翻译目标语言</label>
+              <select id="targetLanguage" disabled></select>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+    <template id="subtitlePreviewTemplate">
+      <div id="subtitlePreview" class="preview" data-scene="kyoto" aria-label="四语字幕效果预览">
+        <div class="preview-label">字幕效果预览 · 中 / 韩 / 英 / 日</div>
+        <div id="previewCaptions" class="preview-captions">
+          <div><span lang="ko">오늘 날씨가 정말 좋네요</span></div>
+          <div><span lang="zh-CN">今天的天气真的很好</span></div>
+          <div><span lang="en">The weather is really nice today.</span></div>
+          <div><span lang="ja">今日はとてもいい天気ですね。</span></div>
+        </div>
+      </div>
+      <fieldset class="choice-row preview-scene">
+        <legend>预览背景</legend>
+        <div class="segments">
+          <label><input type="radio" name="scene" value="kyoto" /><span>日本街景</span></label>
+          <label><input type="radio" name="scene" value="coast" /><span>海岸风景</span></label>
+        </div>
+      </fieldset>
+    </template>
+    <script src="../shared/constants.js"></script>
+    <script src="../shared/messages.js"></script>
+    <script src="../shared/utils.js"></script>
+    <script src="../shared/debug-context.js"></script>
+    <script src="../shared/subtitle-fonts.js"></script>
+    <script src="../shared/subtitle-font-store.js"></script>
+    <script src="../shared/subtitle-appearance.js"></script>
+    <script src="../shared/ui-language.js"></script>
+    <script src="subtitle-font-manager.js"></script>
+    <script src="../panel/panel.js"></script>
+    <script src="legacy-settings.js"></script>
+  </body>
+</html>

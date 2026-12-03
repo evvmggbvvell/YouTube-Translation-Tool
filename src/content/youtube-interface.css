@@ -1,0 +1,310 @@
+@scope (html[data-ytt-hide-home-shorts] ytd-browse[page-subtype="home"]:not([hidden])) {
+  /* 只收起整个 Shorts 区域，混排区保留相邻渲染单元。 */
+  ytd-rich-grid-renderer :is(ytd-reel-shelf-renderer, ytd-rich-shelf-renderer[is-shorts]),
+  ytd-rich-grid-renderer
+    ytd-rich-section-renderer:has(
+      > #content > :is(ytd-reel-shelf-renderer, ytd-rich-shelf-renderer[is-shorts])
+    ):not(:has(> #content > :not(ytd-reel-shelf-renderer, ytd-rich-shelf-renderer[is-shorts]))) {
+    display: none !important;
+  }
+
+  ytd-rich-grid-renderer
+    ytd-rich-item-renderer:has(
+      > #content > :is(ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2)
+    ),
+  ytd-rich-grid-renderer
+    ytd-rich-item-renderer:has(
+      > #content
+        > :is(ytd-rich-grid-media, ytd-rich-grid-slim-media, yt-lockup-view-model)
+        :is(
+          a#video-title,
+          a#video-title-link,
+          a#thumbnail,
+          a.yt-lockup-metadata-view-model__title,
+          a.ytLockupMetadataViewModelTitle,
+          a.yt-lockup-view-model__content-image,
+          a.ytLockupViewModelContentImage
+        )[href^="/shorts/"]:not([href="/shorts/"])
+    ) {
+    display: none !important;
+  }
+}
+
+@scope (html[data-ytt-hide-guide-shorts]) {
+  ytd-guide-renderer ytd-guide-entry-renderer[data-ytt-guide-shorts-entry],
+  ytd-guide-renderer
+    ytd-guide-entry-renderer:has(> a#endpoint:is([href="/shorts/"], [href="/shorts"])),
+  ytd-mini-guide-renderer
+    ytd-mini-guide-entry-renderer:has(> a#endpoint:is([href="/shorts/"], [href="/shorts"])) {
+    display: none !important;
+  }
+}
+
+#movie_player .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"] {
+  height: var(--ytt-settings-menu-height) !important;
+  max-height: var(--ytt-settings-menu-max-height) !important;
+  overflow: hidden !important;
+}
+
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"]
+  .ytp-panel-header
+  .ytp-panel-options,
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"]
+  .ytp-panel-header
+  .ytp-panel-options:hover,
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"]
+  .ytp-panel-header
+  .ytp-panel-options:active,
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"]
+  .ytp-panel-header
+  .ytp-panel-options:focus,
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"]
+  .ytp-panel-header
+  .ytp-panel-options
+  * {
+  text-decoration: none !important;
+}
+
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"]:not(
+    [data-ytt-settings-scroll="true"]
+  )
+  .ytp-panel[data-ytt-settings-panel="active"] {
+  display: block !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  overflow: hidden !important;
+}
+
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"]:not(
+    [data-ytt-settings-scroll="true"]
+  )
+  .ytp-panel[data-ytt-settings-panel="active"]
+  > .ytp-panel-menu {
+  height: auto !important;
+  min-height: 0 !important;
+}
+
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"][data-ytt-settings-scroll="true"]
+  .ytp-panel[data-ytt-settings-panel="active"] {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  overflow: hidden !important;
+}
+
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"][data-ytt-settings-scroll="true"]
+  .ytp-panel[data-ytt-settings-panel="active"]
+  > .ytp-panel-header {
+  flex: 0 0 auto !important;
+  position: static !important;
+  background: transparent !important;
+}
+
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"][data-ytt-settings-scroll="true"]
+  .ytp-panel[data-ytt-settings-panel="active"]
+  > .ytp-panel-footer {
+  flex: 0 0 auto !important;
+}
+
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"][data-ytt-settings-scroll="true"]
+  .ytp-panel[data-ytt-settings-panel="active"]
+  > .ytp-panel-menu {
+  display: block !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: auto !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  overscroll-behavior: contain !important;
+  scrollbar-width: none !important;
+}
+
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"][data-ytt-settings-scroll="true"]
+  .ytp-panel[data-ytt-settings-panel="active"]
+  > .ytp-panel-menu::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"][data-ytt-settings-scroll="true"]
+  .ytp-panel[data-ytt-settings-panel="active"]
+  > .ytp-panel-menu
+  > .ytp-menuitem {
+  display: flex !important;
+  align-items: center !important;
+  width: auto !important;
+  box-sizing: border-box !important;
+}
+
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"][data-ytt-settings-scroll="true"]
+  .ytp-panel[data-ytt-settings-panel="active"]
+  > .ytp-panel-menu
+  > .ytp-menuitem
+  > .ytp-menuitem-icon {
+  flex: 0 0 auto !important;
+  min-width: var(--ytt-settings-icon-width, auto);
+  box-sizing: border-box !important;
+}
+
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"][data-ytt-settings-scroll="true"]
+  .ytp-panel[data-ytt-settings-panel="active"]
+  > .ytp-panel-menu
+  > .ytp-menuitem
+  > .ytp-menuitem-label {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"][data-ytt-settings-scroll="true"]
+  .ytp-panel[data-ytt-settings-panel="active"]
+  > .ytp-panel-menu
+  > .ytp-menuitem
+  > .ytp-menuitem-content {
+  flex: 0 0 auto !important;
+  margin-left: auto !important;
+}
+
+#movie_player .ytp-popup.ytp-settings-menu[data-ytt-settings-root] {
+  box-sizing: border-box !important;
+  width: var(--ytt-root-menu-width) !important;
+  min-width: 0 !important;
+  max-width: var(--ytt-root-menu-width) !important;
+}
+
+#movie_player
+  .ytp-settings-menu[data-ytt-settings-root]
+  .ytp-panel[data-ytt-settings-panel="active"],
+#movie_player
+  .ytp-settings-menu[data-ytt-settings-root]
+  .ytp-panel[data-ytt-settings-panel="active"]
+  > .ytp-panel-menu {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"][data-ytt-settings-root]
+  .ytp-panel[data-ytt-settings-panel="active"]
+  > .ytp-panel-menu {
+  display: block !important;
+}
+
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"][data-ytt-settings-root]
+  .ytp-panel[data-ytt-settings-panel="active"]
+  > .ytp-panel-menu
+  > .ytp-menuitem {
+  display: flex !important;
+  align-items: center;
+  width: 100% !important;
+  margin-inline: 0;
+  box-sizing: border-box;
+}
+
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"][data-ytt-settings-root]
+  .ytp-panel[data-ytt-settings-panel="active"]
+  > .ytp-panel-menu
+  > .ytp-menuitem
+  > .ytp-menuitem-icon {
+  flex: 0 0 var(--ytt-root-menu-icon-width) !important;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"][data-ytt-settings-root]
+  .ytp-panel[data-ytt-settings-panel="active"]
+  > .ytp-panel-menu
+  > .ytp-menuitem
+  > .ytp-menuitem-label {
+  flex: 0 1 auto !important;
+}
+
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"][data-ytt-settings-root]
+  .ytp-panel[data-ytt-settings-panel="active"]
+  > .ytp-panel-menu
+  > .ytp-menuitem
+  > :is(.ytp-menuitem-label, .ytp-menuitem-content) {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"][data-ytt-settings-root]
+  .ytp-panel[data-ytt-settings-panel="active"]
+  > .ytp-panel-menu
+  > .ytp-menuitem
+  > .ytp-menuitem-content {
+  /* 保留原生箭头的背景和右侧内边距，让省略号停在箭头之前。 */
+  flex: 1 1 0 !important;
+  text-align: right;
+}
+
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"][data-ytt-settings-root]
+  .ytp-panel[data-ytt-settings-panel="active"]
+  > .ytp-panel-menu
+  > .ytp-menuitem
+  > .ytp-menuitem-content:has(> .ytp-menuitem-toggle-checkbox) {
+  flex: 0 0 auto !important;
+  margin-left: auto;
+}
+
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-menu="active"][data-ytt-settings-root]
+  .ytp-panel[data-ytt-settings-panel="active"]
+  > .ytp-panel-menu
+  > .ytp-menuitem
+  > .ytp-menuitem-content
+  > .ytp-menuitem-content-text {
+  display: inline-block;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+#movie_player
+  .ytp-popup.ytp-settings-menu[data-ytt-settings-root][style*="--ytt-root-menu-right:"] {
+  right: var(--ytt-root-menu-right) !important;
+}
+
+#movie_player .ytp-popup.ytp-settings-menu[data-ytt-settings-preparing] {
+  clip-path: inset(50%) !important;
+  pointer-events: none !important;
+}
+
+#movie_player .ytp-popup.ytp-settings-menu[data-ytt-settings-closing] {
+  width: var(--ytt-settings-closing-width) !important;
+  max-width: var(--ytt-settings-closing-width) !important;
+}

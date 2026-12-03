@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>YTT 字幕解析器测试</title>
+    <style>
+      body {
+        max-width: 900px;
+        margin: 32px auto;
+        padding: 0 20px;
+        font:
+          15px/1.6 system-ui,
+          sans-serif;
+        color: #202124;
+      }
+      h1 {
+        font-size: 24px;
+      }
+      #summary {
+        padding: 12px;
+        border-radius: 8px;
+        background: #f1f3f4;
+        font-weight: 700;
+      }
+      li {
+        margin: 5px 0;
+      }
+      .pass {
+        color: #137333;
+      }
+      .fail {
+        color: #b3261e;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>YTT 字幕解析器测试</h1>
+    <p id="summary">正在运行…</p>
+    <ol id="results"></ol>
+    <script src="../src/shared/constants.js"></script>
+    <script src="../src/shared/messages.js"></script>
+    <script src="../src/shared/utils.js"></script>
+    <script src="../src/content/subtitle-parser.js"></script>
+    <script src="fixtures.js"></script>
+    <script src="parser-tests.js"></script>
+  </body>
+</html>

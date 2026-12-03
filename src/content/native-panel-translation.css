@@ -1,0 +1,59 @@
+chip-bar-view-model.ytt-native-translation-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ytt-native-translation-bar > .ytChipBarViewModelChipBarScrollContainer {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.ytt-native-translation-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  margin-inline-start: auto;
+  margin-inline-end: 12px;
+  padding-inline: 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--yt-spec-badge-chip-background, #f2f2f2);
+  color: var(--yt-spec-text-primary, #0f0f0f);
+  font:
+    500 14px / 20px Roboto,
+    Arial,
+    sans-serif;
+  cursor: pointer;
+}
+
+.ytt-native-translation-toggle[aria-pressed="true"] {
+  background: var(--yt-spec-text-primary, #0f0f0f);
+  color: var(--yt-spec-base-background, #fff);
+}
+
+html[dark] .ytt-native-translation-toggle {
+  background: var(--yt-spec-badge-chip-background, #363636);
+  color: var(--yt-spec-text-primary, #f1f1f1);
+}
+
+html[dark] .ytt-native-translation-toggle[aria-pressed="true"] {
+  background: var(--yt-spec-text-primary, #f1f1f1);
+  color: var(--yt-spec-base-background, #0f0f0f);
+}
+
+.ytt-native-translation-toggle:focus-visible {
+  outline: 2px solid var(--yt-spec-call-to-action, #065fd4);
+  outline-offset: 2px;
+}
+
+.ytt-native-translation-toggle::before {
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  mask: var(--ytt-native-translate-icon) center / contain no-repeat;
+  content: "";
+}

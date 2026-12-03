@@ -1,0 +1,2 @@
+# Keep the upstream license text byte-for-byte.
+*.txt -text -whitespace

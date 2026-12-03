@@ -1,0 +1,133 @@
+:is(#description-inner, #description-inline-expander):has(> .ytt-description-actions) {
+  position: relative;
+}
+
+#description-inner:has(> .ytt-description-actions) > ytd-watch-info-text {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding-inline-end: var(--ytt-description-actions-reserve, 0px);
+}
+
+#description-inner:has(> .ytt-description-actions) > ytd-watch-info-text > #info-container {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ytt-description-actions {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  max-width: 100%;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.ytt-description-actions > button {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  color: var(--yt-spec-text-primary, inherit);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 500;
+  line-height: inherit;
+  padding: 0;
+  text-decoration: none;
+}
+
+.ytt-description-actions > button.ytt-description-collapse {
+  --ytt-collapse-color: light-dark(#0f0f0f, #f1f1f1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  color: var(
+    --ytd-text-inline-expander-button-color,
+    var(--yt-spec-text-primary, var(--ytt-collapse-color))
+  );
+  background: transparent;
+  border: 0;
+  border-radius: var(--ytt-collapse-border-radius, 3px);
+  box-shadow: none;
+  cursor: pointer;
+  font-family: var(--ytt-collapse-font-family, Roboto, Arial, sans-serif);
+  font-size: var(--ytt-collapse-font-size, 14px);
+  font-weight: var(--ytt-collapse-font-weight, 500);
+  letter-spacing: var(--ytt-collapse-letter-spacing, normal);
+  line-height: var(--ytt-collapse-line-height, 20px);
+  min-width: var(--ytt-collapse-min-width, 40px);
+  min-height: var(--ytt-collapse-min-height, 0px);
+  padding-block: var(--ytt-collapse-padding-block-start, 0px)
+    var(--ytt-collapse-padding-block-end, 0px);
+  padding-inline: var(--ytt-collapse-padding-inline-start, 0px)
+    var(--ytt-collapse-padding-inline-end, 0px);
+  text-decoration: none;
+  text-shadow: none;
+  text-transform: none;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+  white-space: nowrap;
+}
+
+:is(html[dark], ytd-app[dark]) .ytt-description-actions > button.ytt-description-collapse {
+  --ytt-collapse-color: #f1f1f1;
+}
+
+.ytt-description-actions > button.ytt-description-collapse:hover,
+.ytt-description-actions > button.ytt-description-collapse:active {
+  background: transparent;
+  box-shadow: none;
+  text-decoration: none;
+}
+
+.ytt-description-actions > button.ytt-description-collapse:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  text-decoration: none;
+}
+
+.ytt-description-actions > button.ytt-description-toggle {
+  --ytt-description-toggle-color: light-dark(#606060, #aaa);
+  --ytt-description-toggle-hover-color: light-dark(#0f0f0f, #f1f1f1);
+  color: var(--yt-spec-text-secondary, var(--ytt-description-toggle-color));
+  font-size: 12px;
+  font-weight: 400;
+  line-height: var(--ytt-collapse-line-height, 20px);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+:is(html[dark], ytd-app[dark]) .ytt-description-actions > button.ytt-description-toggle {
+  --ytt-description-toggle-color: #aaa;
+  --ytt-description-toggle-hover-color: #f1f1f1;
+}
+
+.ytt-description-actions > button.ytt-description-toggle:hover {
+  color: var(--yt-spec-text-primary, var(--ytt-description-toggle-hover-color));
+  text-decoration: none;
+}
+
+.ytt-description-actions > button[hidden] {
+  display: none;
+}
+
+ytd-structured-description-content-renderer
+  ytd-expandable-video-description-body-renderer:has(
+    + button.ytt-shorts-description-toggle:not([hidden])
+  ) {
+  margin-block-end: 0;
+}
+
+button.ytt-video-title-original-toggle.ytt-shorts-description-toggle {
+  margin-block: var(--ytt-shorts-toggle-gap-top, 4px) 8px;
+  margin-inline-start: var(--ytt-shorts-toggle-inset-start, 0px);
+  line-height: 18px;
+}
+
+button.ytt-video-title-original-toggle.ytt-shorts-description-toggle[hidden] {
+  display: none;
+}

@@ -1,0 +1,526 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const test = require("node:test");
+
+function createMemoryIndexedDB() {
+  const databases = new Map();
+
+  function keyTuple(val) {
+    return JSON.stringify(val);
+  }
+  function extractKey(record, keyPath) {
+    if (Array.isArray(keyPath)) {
+      return keyPath.map((k) => record[k]);
+    }
+    return record[keyPath];
+  }
+  function compareKeys(a, b) {
+    const ka = keyTuple(a);
+    const kb = keyTuple(b);
+    return ka < kb ? -1 : ka > kb ? 1 : 0;
+  }
+
+  class MemoryDB {
+    constructor(name, version) {
+      this.name = name;
+      this.version = version;
+      this.stores = new Map();
+      this.onversionchange = null;
+      this.onclose = null;
+    }
+    get objectStoreNames() {
+      const names = Array.from(this.stores.keys());
+      names.contains = (n) => this.stores.has(n);
+      return names;
+    }
+    createObjectStore(name, opts = {}) {
+      const store = {
+        name,
+        keyPath: opts.keyPath || null,
+        records: new Map(),
+        indexes: new Map(),
+        createIndex(idxName, keyPath) {
+          store.indexes.set(idxName, { name: idxName, keyPath });
+        }
+      };
+      this.stores.set(name, store);
+      return {
+        createIndex: (idxName, keyPath) => store.indexes.set(idxName, { name: idxName, keyPath })
+      };
+    }
+    transaction(storeNames) {
+      const tx = {
+        oncomplete: null,
+        onabort: null,
+        error: null,
+        aborted: false,
+        objectStore: (name) => makeStoreHandle(this.stores.get(name), tx),
+        abort: () => {
+          tx.aborted = true;
+          if (tx.onabort) {
+            queueMicrotask(() => tx.onabort());
+          }
+        }
+      };
+      queueMicrotask(() => {
+        if (!tx.aborted && tx.oncomplete) {
+          tx.oncomplete();
+        }
+      });
+      return tx;
+    }
+    close() {}
+  }
+
+  function makeReq(fn) {
+    const req = { onsuccess: null, onerror: null, result: undefined, error: null };
+    queueMicrotask(() => {
+      try {
+        req.result = fn();
+        if (req.onsuccess) {
+          req.onsuccess();
+        }
+      } catch (err) {
+        req.error = err;
+        if (req.onerror) {
+          req.onerror();
+        }
+      }
+    });
+    return req;
+  }
+
+  function makeStoreHandle(store) {
+    function matchRange(k, range) {
+      if (!range) {
+        return true;
+      }
+      if (range.type === "only") {
+        return compareKeys(k, range.val) === 0;
+      }
+      if (range.type === "bound") {
+        return compareKeys(k, range.lower) >= 0 && compareKeys(k, range.upper) <= 0;
+      }
+      return true;
+    }
+    return {
+      get: (key) => makeReq(() => store.records.get(keyTuple(key))),
+      getAll: () => makeReq(() => Array.from(store.records.values())),
+      count: () => makeReq(() => store.records.size),
+      put: (val, explicitKey) =>
+        makeReq(() => {
+          const k = store.keyPath ? extractKey(val, store.keyPath) : explicitKey;
+          store.records.set(keyTuple(k), structuredClone(val));
+          return k;
+        }),
+      delete: (key) =>
+        makeReq(() => {
+          store.records.delete(keyTuple(key));
+        }),
+      clear: () =>
+        makeReq(() => {
+          store.records.clear();
+        }),
+      index: (idxName) => {
+        const idx = store.indexes.get(idxName);
+        return {
+          getAllKeys: (range) =>
+            makeReq(() => {
+              const out = [];
+              for (const rec of store.records.values()) {
+                const idxKey = extractKey(rec, idx.keyPath);
+                if (matchRange(idxKey, range)) {
+                  out.push(extractKey(rec, store.keyPath));
+                }
+              }
+              return out;
+            }),
+          count: (range) =>
+            makeReq(() => {
+              let count = 0;
+              for (const rec of store.records.values()) {
+                const idxKey = extractKey(rec, idx.keyPath);
+                if (matchRange(idxKey, range)) {
+                  count++;
+                }
+              }
+              return count;
+            }),
+          openCursor: (range, dir) => {
+            const req = { onsuccess: null, onerror: null, result: null };
+            queueMicrotask(() => {
+              const items = [];
+              for (const [tk, rec] of store.records.entries()) {
+                const idxKey = extractKey(rec, idx.keyPath);
+                if (matchRange(idxKey, range)) {
+                  items.push({ tk, idxKey, rec });
+                }
+              }
+              items.sort((a, b) =>
+                dir === "prev" ? compareKeys(b.idxKey, a.idxKey) : compareKeys(a.idxKey, b.idxKey)
+              );
+              let pos = 0;
+              function advance() {
+                if (pos >= items.length) {
+                  req.result = null;
+                  if (req.onsuccess) {
+                    req.onsuccess();
+                  }
+                  return;
+                }
+                const current = items[pos++];
+                req.result = {
+                  value: structuredClone(current.rec),
+                  update: (next) => store.records.set(current.tk, structuredClone(next)),
+                  continue: () => queueMicrotask(advance)
+                };
+                if (req.onsuccess) {
+                  req.onsuccess();
+                }
+              }
+              advance();
+            });
+            return req;
+          }
+        };
+      }
+    };
+  }
+
+  return {
+    IDBKeyRange: {
+      only: (val) => ({ type: "only", val }),
+      bound: (lower, upper) => ({ type: "bound", lower, upper })
+    },
+    indexedDB: {
+      open(name, version = 1) {
+        const req = { onupgradeneeded: null, onsuccess: null, onerror: null, onblocked: null };
+        queueMicrotask(() => {
+          let db = databases.get(name);
+          const oldVersion = db ? db.version : 0;
+          if (!db) {
+            db = new MemoryDB(name, version);
+            databases.set(name, db);
+          }
+          req.result = db;
+          if (version > oldVersion) {
+            db.version = version;
+            if (req.onupgradeneeded) {
+              req.onupgradeneeded({ oldVersion, newVersion: version });
+            }
+          }
+          if (req.onsuccess) {
+            req.onsuccess();
+          }
+        });
+        return req;
+      }
+    }
+  };
+}
+
+function createEnv() {
+  const idb = createMemoryIndexedDB();
+  const storageData = {
+    cacheEnabled: true,
+    cacheCapacityMB: 10,
+    cacheStrategy: "lru",
+    cacheTitles: true,
+    cacheComments: true,
+    cacheSubtitles: true
+  };
+  const context = {
+    console,
+    setTimeout,
+    clearTimeout,
+    TextEncoder,
+    TextDecoder,
+    ArrayBuffer,
+    Uint8Array,
+    crypto: globalThis.crypto,
+    indexedDB: idb.indexedDB,
+    IDBKeyRange: idb.IDBKeyRange,
+    chrome: {
+      storage: {
+        local: {
+          get: async (defaults) => {
+            if (typeof defaults === "string") {
+              return { [defaults]: storageData[defaults] };
+            }
+            const out = {};
+            for (const [k, v] of Object.entries(defaults || {})) {
+              out[k] = k in storageData ? storageData[k] : v;
+            }
+            return out;
+          },
+          set: async (patch) => Object.assign(storageData, patch),
+          remove: async (keys) => {
+            for (const k of [].concat(keys)) {
+              delete storageData[k];
+            }
+          }
+        }
+      }
+    }
+  };
+  context.globalThis = context;
+  vm.createContext(context);
+  for (const file of [
+    "src/shared/constants.js",
+    "src/shared/messages.js",
+    "src/shared/utils.js",
+    "src/content/subtitle-parser.js",
+    "src/content/external-subtitle-parser.js",
+    "src/background/translation-cache.js",
+    "src/background/external-subtitle-store.js",
+    "src/background/subtitle-cache.js",
+    "src/background/subtitle-translation.js"
+  ]) {
+    vm.runInContext(fs.readFileSync(file, "utf8"), context, { filename: file });
+  }
+  return { context, idb, storageData };
+}
+
+test("ExternalSubtitleParser decodes BOM/UTF-16, parses SRT/VTT, sanitizes HTML and rejects invalid input", async () => {
+  const { context } = createEnv();
+  const Parser = context.YTT.ExternalSubtitleParser;
+  const M = context.YTT.Messages;
+
+  // UTF-8 BOM + CRLF + 多行 + HTML/ASS 清洗
+  const srtText =
+    "\uFEFF1\r\n00:00:01,500 --> 00:00:04,000\r\n<b>Hello</b> {\\an8}World\r\nSecond line\r\n\r\n2\r\n00:00:05,000 --> 00:00:07,250\r\n你好 <script>alert(1)</script> 世界\r\n";
+  const utf8Buf = new TextEncoder().encode(srtText).buffer;
+  const parsedSrt = await Parser.parseFile({ fileName: "demo.srt", buffer: utf8Buf });
+  assert.equal(parsedSrt.format, "srt");
+  assert.equal(parsedSrt.cueCount, 2);
+  assert.equal(parsedSrt.cues[0].startMs, 1500);
+  assert.equal(parsedSrt.cues[0].endMs, 4000);
+  assert.equal(parsedSrt.cues[0].text, "Hello World\nSecond line");
+  assert.equal(parsedSrt.cues[1].text, "你好 alert(1) 世界");
+  assert.ok(parsedSrt.fileHash.startsWith("sha256-"));
+
+  // UTF-16 LE BOM
+  const vttStr = "WEBVTT\n\n00:00:01.000 --> 00:00:02.500\n한국어 자막";
+  const leBytes = new Uint8Array(2 + vttStr.length * 2);
+  leBytes[0] = 0xff;
+  leBytes[1] = 0xfe;
+  for (let i = 0; i < vttStr.length; i++) {
+    const code = vttStr.charCodeAt(i);
+    leBytes[2 + i * 2] = code & 0xff;
+    leBytes[2 + i * 2 + 1] = code >> 8;
+  }
+  const parsedVtt = await Parser.parseFile({ fileName: "ko.vtt", buffer: leBytes.buffer });
+  assert.equal(parsedVtt.format, "vtt");
+  assert.equal(parsedVtt.cues[0].text, "한국어 자막");
+
+  // 非法 UTF-8 字节拒绝解码
+  const badUtf8 = new Uint8Array([0xff, 0xfe, 0x00]).buffer; // 奇数长度 UTF-16LE
+  await assert.rejects(() => Parser.parseFile({ fileName: "bad.srt", buffer: badUtf8 }), (e) => e.code === M.EXTERNAL_SUBTITLE_DECODE_FAILED);
+
+  // 超限文件拒绝
+  const huge = new Uint8Array(Parser.MAX_FILE_BYTES + 1).buffer;
+  await assert.rejects(() => Parser.parseFile({ fileName: "huge.srt", buffer: huge }), (e) => e.code === M.EXTERNAL_SUBTITLE_TOO_LARGE);
+});
+
+test("IndexedDB v1->v2 upgrade preserves legacy data and isolates A/B/C domains with ref-counted removal", async () => {
+  const { context, idb } = createEnv();
+
+  // 先模拟 v1 数据库并写入 A 类普通缓存数据
+  await new Promise((resolve) => {
+    const req = idb.indexedDB.open("yst-translation-cache", 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      const entries = db.createObjectStore("entries", { keyPath: "key" });
+      entries.createIndex("lastUsed", "lastUsed");
+      entries.createIndex("video", ["videoId", "lastUsed"]);
+      db.createObjectStore("metadata");
+    };
+    req.onsuccess = () => {
+      const tx = req.result.transaction(["entries", "metadata"], "readwrite");
+      tx.objectStore("entries").put({
+        key: "ytt-sub:v2:legacyVid",
+        videoId: "legacyVid",
+        value: { translations: { "cue-000001": "旧普通译文" } },
+        bytes: 100,
+        lastUsed: 1
+      });
+      tx.objectStore("metadata").put({ bytes: 100, clock: 1 }, "usage");
+      tx.oncomplete = resolve;
+    };
+  });
+
+  const store = context.YTT.ExternalSubtitleStore.createStore();
+  const cache = context.YTT.TranslationCache;
+
+  // 确认 v1 原有数据在 v2 升级后完整保留
+  const legacyMap = await cache.read(["ytt-sub:v2:legacyVid"]);
+  assert.equal(legacyMap.get("ytt-sub:v2:legacyVid").translations["cue-000001"], "旧普通译文");
+
+  // 两个视频绑定同一个 fileHash（去重存储 C 类）
+  const sharedHash = "sha256-shared001";
+  await store.saveBinding({
+    videoId: "vidA",
+    fileHash: sharedHash,
+    fileName: "shared.srt",
+    format: "srt",
+    rawText: "1\n00:00:01,000 --> 00:00:02,000\nHello",
+    bytes: 40,
+    sourceLanguage: "en",
+    offsetMs: 500
+  });
+  await store.saveBinding({
+    videoId: "vidB",
+    fileHash: sharedHash,
+    fileName: "shared.srt",
+    format: "srt",
+    rawText: "1\n00:00:01,000 --> 00:00:02,000\nHello",
+    bytes: 40,
+    sourceLanguage: "en",
+    offsetMs: -200
+  });
+
+  // 为 vidA 与 vidB 写入 B 类外部译文
+  await store.writeTranslations({
+    key: "ytt-ext-sub:v1:vidA:" + sharedHash,
+    videoId: "vidA",
+    fileHash: sharedHash,
+    epoch: store.externalGeneration(),
+    filesEpoch: store.externalFilesGeneration(),
+    revision: store.externalRevision("ytt-ext-sub:v1:vidA:" + sharedHash),
+    update: () => ({ translations: { "cue-000001": "你好A" } })
+  });
+  await store.writeTranslations({
+    key: "ytt-ext-sub:v1:vidB:" + sharedHash,
+    videoId: "vidB",
+    fileHash: sharedHash,
+    epoch: store.externalGeneration(),
+    filesEpoch: store.externalFilesGeneration(),
+    revision: store.externalRevision("ytt-ext-sub:v1:vidB:" + sharedHash),
+    update: () => ({ translations: { "cue-000001": "你好B" } })
+  });
+
+  // 清除 A 类普通缓存不影响 B/C 类
+  await cache.clear();
+  assert.ok(await store.getBinding("vidA"));
+  assert.equal((await store.readTranslations("ytt-ext-sub:v1:vidA:" + sharedHash)).translations["cue-000001"], "你好A");
+
+  // 移除 vidA：必删 vidA binding 与 vidA 专属译文，但保留 sharedHash 文件与 vidB
+  const staleEpoch = store.externalGeneration();
+  const staleFilesEpoch = store.externalFilesGeneration();
+  const staleRev = store.externalRevision("ytt-ext-sub:v1:vidA:" + sharedHash);
+  await store.removeBinding("vidA");
+  assert.equal(await store.getBinding("vidA"), null);
+  assert.equal(await store.readTranslations("ytt-ext-sub:v1:vidA:" + sharedHash), null);
+  assert.ok(await store.getBinding("vidB"));
+  assert.equal((await store.readTranslations("ytt-ext-sub:v1:vidB:" + sharedHash)).translations["cue-000001"], "你好B");
+
+  // 已删除 vidA 的旧请求不得复活数据
+  const revived = await store.writeTranslations({
+    key: "ytt-ext-sub:v1:vidA:" + sharedHash,
+    videoId: "vidA",
+    fileHash: sharedHash,
+    epoch: staleEpoch,
+    filesEpoch: staleFilesEpoch,
+    revision: staleRev,
+    update: () => ({ translations: { "cue-000001": "复活" } })
+  });
+  assert.equal(revived, false);
+  assert.equal(await store.readTranslations("ytt-ext-sub:v1:vidA:" + sharedHash), null);
+
+  // 清除 B 类外部译文，保留 C 类 vidB 文件与偏移
+  await store.clearTranslations();
+  assert.equal(await store.readTranslations("ytt-ext-sub:v1:vidB:" + sharedHash), null);
+  assert.equal((await store.getBinding("vidB")).offsetMs, -200);
+
+  // 删除全部外部文件，统计归零
+  await store.clearAllFiles();
+  assert.deepStrictEqual({ ...(await store.getStats()) }, {
+    bindingCount: 0,
+    fileCount: 0,
+    fileBytes: 0,
+    translationCount: 0,
+    translationBytes: 0
+  });
+});
+
+test("SubtitleTranslation translates external subtitles with DeepSeek and Gemini automatically without consent", async () => {
+  const { context } = createEnv();
+  assert.equal(context.YTT.Messages.EXTERNAL_CLOUD_CONSENT_GET, undefined);
+  assert.equal(context.YTT.Messages.EXTERNAL_CLOUD_CONSENT_SET, undefined);
+  assert.equal(context.YTT.Messages.EXTERNAL_CLOUD_CONSENT_REQUIRED, undefined);
+
+  const store = context.YTT.ExternalSubtitleStore.createStore();
+  const adapter = context.YTT.SubtitleCache.createAdapter({
+    isTranslation: (v) => typeof v === "string" && v.length > 0,
+    externalStore: store
+  });
+  let currentModelId = "deepseek-flash";
+  let apiCalls = 0;
+  let simulateMissingKey = false;
+  const handler = context.YTT.SubtitleTranslation.createHandler({
+    hasOnlyFields: (obj, allowed) => Object.keys(obj).every((k) => allowed.includes(k)),
+    validTranslationText: (t) => typeof t === "string" && t.length > 0,
+    getSettings: async () => ({
+      modelId: currentModelId,
+      targetLanguage: "zh-CN"
+    }),
+    descriptorKey: context.YTT.SubtitleCache.descriptorKey,
+    matchesDescriptor: context.YTT.SubtitleCache.matchesDescriptor,
+    cacheGet: adapter.cacheGet,
+    mergeSubtitleEntry: adapter.mergeSubtitleEntry,
+    isTranslation: (v) => typeof v === "string" && v.length > 0,
+    shareTranslations: async (items, epoch, fn) => fn(items.map(([, item]) => item), new AbortController().signal),
+    apiAttempt: async () => {
+      apiCalls++;
+      if (simulateMissingKey) {
+        return { ok: false, code: context.YTT.Messages.EMPTY_API_KEY };
+      }
+      return { ok: true, data: { translations: [{ id: "cue-000001", translatedText: "你好" }] } };
+    },
+    serviceLog: async () => {},
+    sharedTranslationRequests: {
+      register: () => ({ signal: new AbortController().signal, release: () => {} })
+    },
+    externalStore: store
+  });
+
+  const makeMsg = (modelId, videoId) => ({
+    videoId,
+    sessionId: "s1",
+    generation: 1,
+    requestId: "r-" + modelId,
+    sourceLanguage: "en",
+    targetLanguage: "zh-CN",
+    descriptor: {
+      sourceType: "external",
+      videoId,
+      fileHash: "sha256-abc",
+      sourceLanguage: "en",
+      modelId,
+      targetLanguage: "zh-CN",
+      parserVersion: context.YTT.Constants.PARSER_VERSION,
+      promptVersion: context.YTT.Constants.PROMPT_VERSION
+    },
+    itemsToTranslate: [{ id: "cue-000001", text: "Hello" }]
+  });
+
+  // DeepSeek 无需授权直接翻译
+  const deepseekResult = await handler(makeMsg("deepseek-flash", "vidExt01"), { tab: { id: 1 } });
+  assert.equal(deepseekResult.ok, true);
+  assert.equal(apiCalls, 1);
+
+  // Gemini 无需授权直接翻译
+  currentModelId = "gemini-3.1-flash-lite";
+  const geminiResult = await handler(makeMsg("gemini-3.1-flash-lite", "vidExt02"), { tab: { id: 1 } });
+  assert.equal(geminiResult.ok, true);
+  assert.equal(apiCalls, 2);
+
+  // API Key 缺失等真实错误仍正常返回
+  simulateMissingKey = true;
+  const keyError = await handler(makeMsg("gemini-3.1-flash-lite", "vidExt03"), { tab: { id: 1 } });
+  assert.equal(keyError.ok, false);
+  assert.equal(keyError.code, context.YTT.Messages.EMPTY_API_KEY);
+});

@@ -1,0 +1,54 @@
+.ytt-channel-name-button,
+.ytt-channel-name-status {
+  color: var(--yt-spec-text-secondary, var(--yt-sys-color-baseline--text-secondary, currentColor));
+  font: inherit;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+}
+
+.ytt-channel-name-button {
+  --ytt-channel-name-color: light-dark(#606060, #aaa);
+  --ytt-channel-name-hover-color: light-dark(#0f0f0f, #f1f1f1);
+  color: var(--yt-spec-text-secondary, var(--ytt-channel-name-color));
+  align-self: flex-start;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 400;
+  text-decoration: none;
+  margin-block-start: 4px;
+  padding: 2px 0;
+}
+
+.ytt-channel-name-button[data-ytt-inline] {
+  position: absolute;
+  margin-block-start: 0;
+}
+
+:is(html[dark], ytd-app[dark]) .ytt-channel-name-button {
+  --ytt-channel-name-color: #aaa;
+  --ytt-channel-name-hover-color: #f1f1f1;
+}
+
+.ytt-channel-name-button:hover:not(:disabled) {
+  color: var(--yt-spec-text-primary, var(--ytt-channel-name-hover-color));
+  text-decoration: none;
+}
+
+.ytt-channel-name-button:disabled {
+  cursor: wait;
+}
+
+.ytt-channel-name-button:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 2px;
+}
+
+.ytt-channel-name-status {
+  font-size: 14px;
+  margin-block: 2px 4px;
+  unicode-bidi: plaintext;
+}

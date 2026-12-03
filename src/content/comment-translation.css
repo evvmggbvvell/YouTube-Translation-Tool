@@ -1,0 +1,153 @@
+html[data-ytt-hide-native-comment-translation]
+  ytd-comment-view-model
+  ytd-tri-state-button-view-model.translate-button {
+  display: none !important;
+}
+
+[data-ytt-comment-replaced=""] {
+  display: none !important;
+}
+
+/* 保留原生折叠组件测量正文所需的高度，让原生按钮继续工作。 */
+[data-ytt-comment-covered-content] {
+  visibility: hidden !important;
+  margin-block-end: calc(-1 * var(--ytt-comment-covered-height, 0px)) !important;
+}
+
+.ytt-comment-translation:not([data-ytt-comment-preview]) > .ytt-comment-translation-preview,
+.ytt-comment-translation[data-ytt-comment-preview]
+  > .ytt-comment-translation-text:not(.ytt-comment-translation-preview) {
+  display: none;
+}
+
+html {
+  --ytt-comment-fallback: #0f0f0f;
+}
+
+html[dark] {
+  --ytt-comment-fallback: #f1f1f1;
+}
+
+.ytt-comment-translation,
+.ytt-comment-translation > .ytt-comment-translation-text {
+  color: var(
+    --yt-spec-text-primary,
+    var(--yt-primary-text-color, var(--ytt-comment-fallback))
+  ) !important;
+}
+
+.ytt-comment-translation {
+  margin-top: 6px;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ytt-comment-translation[data-phase="pending"] {
+  color: var(--yt-spec-text-secondary, inherit);
+}
+
+.ytt-comment-translation[data-phase="pending"]::before {
+  content: "";
+  display: inline-block;
+  width: 0.65em;
+  height: 0.65em;
+  margin-inline-end: 0.45em;
+  border: 1px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: ytt-comment-loading 0.8s linear infinite;
+}
+
+.ytt-comment-translation button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--yt-spec-call-to-action, inherit);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@keyframes ytt-comment-loading {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ytt-comment-translation[data-phase="pending"]::before {
+    animation: none;
+  }
+}
+
+.ytt-comment-translation[data-ytt-comment-show-original] > .ytt-comment-translation-text {
+  display: none;
+}
+
+.ytt-comment-translation[data-phase="done"] > button,
+.ytt-post-translation {
+  --ytt-comment-post-toggle-color: light-dark(#606060, #aaa);
+  --ytt-comment-post-toggle-hover-color: light-dark(#0f0f0f, #f1f1f1);
+}
+
+:is(html[dark], ytd-app[dark]) .ytt-comment-translation[data-phase="done"] > button,
+:is(html[dark], ytd-app[dark]) .ytt-post-translation {
+  --ytt-comment-post-toggle-color: #aaa;
+  --ytt-comment-post-toggle-hover-color: #f1f1f1;
+}
+
+.ytt-post-translation {
+  margin-block-start: 4px;
+}
+
+.ytt-post-translation [hidden] {
+  display: none !important;
+}
+
+.ytt-post-translation > div {
+  max-inline-size: var(--ytt-post-content-width, none);
+}
+
+.ytt-post-translation > [data-preview] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--ytt-post-preview-lines);
+  overflow: hidden;
+}
+
+.ytt-post-translation a {
+  color: var(--yt-spec-call-to-action, #065fd4);
+  text-decoration: none;
+}
+
+.ytt-post-translation > button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--yt-spec-call-to-action, inherit);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.ytt-comment-translation[data-phase="done"] > button,
+.ytt-post-translation > button:not([aria-expanded]) {
+  color: var(--yt-spec-text-secondary, var(--ytt-comment-post-toggle-color));
+  font-size: 12px;
+  font-weight: 400;
+  text-decoration: none;
+}
+
+.ytt-comment-translation[data-phase="done"] > button:hover,
+.ytt-post-translation > button:not([aria-expanded]):hover {
+  color: var(--yt-spec-text-primary, var(--ytt-comment-post-toggle-hover-color));
+  text-decoration: none;
+}
+
+[data-ytt-post-expanded] {
+  -webkit-line-clamp: unset !important;
+  block-size: auto !important;
+  max-block-size: none !important;
+  overflow: visible !important;
+}

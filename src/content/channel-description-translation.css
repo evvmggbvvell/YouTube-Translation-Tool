@@ -1,0 +1,58 @@
+.ytt-channel-description-heading {
+  display: flex;
+  align-items: flex-end;
+  column-gap: 0.75em;
+}
+
+#about-container > .ytt-channel-description-heading > h2.subheadline {
+  margin-block: 0;
+}
+
+.ytt-channel-description-button,
+.ytt-channel-description-status {
+  color: var(--yt-spec-text-secondary, var(--yt-sys-color-baseline--text-secondary, currentColor));
+  font-family: inherit;
+  font-size: 0.857em;
+  font-weight: 400;
+  line-height: 1.33;
+  text-align: start;
+}
+
+.ytt-channel-description-button {
+  --ytt-channel-description-color: light-dark(#606060, #aaa);
+  --ytt-channel-description-hover-color: light-dark(#0f0f0f, #f1f1f1);
+  color: var(--yt-spec-text-secondary, var(--ytt-channel-description-color));
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 400;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  translate: 0 var(--ytt-channel-description-label-offset, 0px);
+}
+
+:is(html[dark], ytd-app[dark]) .ytt-channel-description-button {
+  --ytt-channel-description-color: #aaa;
+  --ytt-channel-description-hover-color: #f1f1f1;
+}
+
+.ytt-channel-description-button:hover:not([aria-disabled="true"]) {
+  color: var(--yt-spec-text-primary, var(--ytt-channel-description-hover-color));
+  text-decoration: none;
+}
+
+.ytt-channel-description-button[aria-disabled="true"] {
+  cursor: progress;
+}
+
+.ytt-channel-description-button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.ytt-channel-description-status:empty {
+  display: none;
+}

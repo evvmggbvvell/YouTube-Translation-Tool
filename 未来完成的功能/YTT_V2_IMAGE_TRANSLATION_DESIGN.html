@@ -1,0 +1,747 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>YTT 第二版 · 图像文字翻译设计</title><style>
+:root{color-scheme:light dark;--bg:#f5f6f8;--paper:#fff;--text:#18232f;--muted:#617080;--line:#dce2e8;--soft:#f0f4f7;--accent:#276e79;--accent2:#16775f}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font:16px/1.85 -apple-system,BlinkMacSystemFont,"Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text)}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}header{background:#173641;color:#fff;padding:56px clamp(24px,5vw,72px) 42px}header .eyebrow{letter-spacing:.13em;font-size:12px;color:#c2dcdf}header h1{font-size:clamp(28px,4vw,44px);line-height:1.35;max-width:980px;margin:14px 0}header p{max-width:850px;color:#d4e4e7;margin:0}header .actions{margin-top:24px;display:flex;gap:12px;flex-wrap:wrap}header button,header a{background:#fff;color:#173641;border:none;padding:8px 16px;border-radius:6px;font-size:14px;font-weight:600}main{display:grid;grid-template-columns:250px minmax(0,1fr);max-width:1420px;margin:auto;gap:34px;padding:32px}aside{position:sticky;top:18px;align-self:start;max-height:calc(100vh - 36px);overflow:auto;font-size:13px;line-height:1.45}aside b{display:block;padding:8px 12px;color:var(--muted);letter-spacing:.08em}aside a{display:block;padding:8px 12px;border-left:2px solid transparent;color:var(--muted)}aside a:hover,aside a.active{border-left-color:var(--accent);background:var(--soft);color:var(--accent);text-decoration:none}article{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:clamp(20px,4vw,50px);min-width:0;max-width:1060px}article>p:first-child{color:var(--muted);font-size:14px}h2{font-size:26px;line-height:1.4;margin:54px 0 20px;padding-top:24px;border-top:1px solid var(--line);scroll-margin-top:22px;letter-spacing:-.02em}h3{font-size:19px;margin:30px 0 12px}h4{font-size:17px;margin:0 0 12px}h5{font-size:14px;margin:22px 0 8px;color:var(--muted)}p{margin:12px 0}li{padding:3px 0}strong{font-weight:700}blockquote{background:var(--soft);border-left:3px solid var(--accent);margin:20px 0;padding:12px 18px}blockquote p{margin:0}table{border-collapse:collapse;width:100%;font-size:14px;margin:18px 0;line-height:1.6;overflow-wrap:anywhere}th,td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}th{background:var(--soft);font-weight:650}code{font-family:ui-monospace,Menlo,monospace;font-size:.86em;overflow-wrap:anywhere}p code,td code{background:var(--soft);padding:2px 4px;border-radius:4px}pre{background:#182b36;color:#e6eef4;padding:18px;border-radius:8px;overflow:auto;line-height:1.6}pre code{overflow-wrap:normal}figure{margin:24px 0}figure.visual{padding:20px;background:var(--soft);border-radius:9px}figcaption{color:var(--muted);font-size:12px;margin-top:12px;line-height:1.6}svg{display:block;width:100%;height:auto;border-radius:6px}small{display:block;font-size:12px;color:var(--muted);line-height:1.6}svg text{font-family:-apple-system,"Noto Sans CJK SC","PingFang SC",sans-serif}.pair,.triple{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.triple{grid-template-columns:repeat(3,minmax(0,1fr))}.pair>div>b,.triple>div>b{display:block;margin-top:6px}.flow{max-width:620px;margin:auto}.node{background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:10px 12px;text-align:center;font-size:14px;line-height:1.5}.node small{margin-top:4px}.arrow{text-align:center;color:var(--muted);line-height:1.4;font-size:20px}.runtime{padding:14px;border:1px solid #759caa;border-radius:9px}.sample{height:68px;background:#576d82;display:grid;place-items:center;border-radius:5px;margin:auto;color:#ffdf53;overflow:hidden;white-space:nowrap;font-weight:800;font-size:12px}.sample span{border:1px dashed #6fe3ad;padding:2px}.mini,.batch{text-align:center}.comparebounds b{font-size:14px}.demo{margin-top:18px;padding:16px;background:var(--paper);border-radius:8px}.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}.controls label{font-size:14px}.controls output{float:right;font-variant-numeric:tabular-nums}.controls input[type=range],.controls select{display:block;width:100%;margin-top:8px}input[type=range],input[type=checkbox],progress{accent-color:var(--accent2)}button,select{font:inherit;font-size:13px;background:var(--paper);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px 12px}button{cursor:pointer}button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}button:disabled{opacity:.45;cursor:not-allowed}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.buttonrow,.metrics{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0}.metrics>div{flex:1;min-width:100px}.metrics strong{font-size:24px;font-variant-numeric:tabular-nums;line-height:1.4}.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:10px}.legend span:before,.swatch{display:inline-block;width:10px;height:10px;background:var(--dot);border-radius:2px;margin-right:5px;content:''}.colorblock{background:#353943;color:#fff;text-align:center;display:flex;flex-direction:column;gap:8px;padding:20px;border-radius:6px}.inlinecolor{margin-top:12px}.preview{position:relative;overflow:hidden;border-radius:6px}.preview svg[hidden], [hidden]{display:none!important}.sched{display:grid;grid-template-columns:1.2fr 1fr;gap:16px}.sched .node{margin-bottom:8px}.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:55px;border-radius:5px;background:#9fa9b533;border:1px solid #8996a5}.tile.p1{background:#64a78944;border-color:#429b72}.tile.p2{background:#d4a14033;border-color:#c29743}.tile i{display:block;height:4px;width:65%;margin-top:4px;background:var(--muted);opacity:.5;border-radius:3px}.batch>div{height:100px;margin:0 auto 8px;max-width:120px;position:relative}.batch i{display:grid;place-items:center;background:#6489ba40;border:1px solid #6489ba;font-style:normal;border-radius:4px;color:var(--text)}.bseq{display:grid;gap:5px}.bstack i{position:absolute;inset:5px 22px 22px 5px}.bstack i:nth-child(2){transform:translate(6px,6px)}.bstack i:nth-child(3){transform:translate(12px,12px)}.bstack i:nth-child(4){transform:translate(18px,18px)}.bgrid{display:grid;grid-template-columns:1fr 1fr;gap:3px}.settings{max-width:540px;margin:0 auto}.settingrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}.settingrow input[role=switch]{appearance:none;width:38px;height:22px;background:#8c969f;border-radius:20px;position:relative;cursor:pointer;flex-shrink:0}.settingrow input[role=switch]:before{content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;background:#fff;border-radius:50%;transition:transform .12s}.settingrow input[role=switch]:checked{background:#3478d4}.settingrow input[role=switch]:checked:before{transform:translateX(16px)}.hint{color:var(--muted);font-size:12px}.drop{display:block;border:1px dashed var(--muted);padding:18px;text-align:center;border-radius:6px;font-size:14px}.drop input{display:block;width:100%;margin-top:10px}.demo img{max-width:100%;display:block;border-radius:5px}.roadmap{display:grid;grid-template-columns:1fr 1fr;gap:9px}.roadmap div{display:flex;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);font-size:14px}.roadmap span{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:700}.review label{display:block;padding:5px 0;font-size:14px}.review progress{width:100%;height:8px;margin:4px 0 12px}.review .metrics button{font-size:12px}footer{color:var(--muted);font-size:13px;text-align:center;padding:12px 24px 36px}
+@media(max-width:850px){main{grid-template-columns:1fr;padding:16px;gap:14px}aside{position:static;max-height:none;display:grid;grid-template-columns:1fr 1fr}aside b{grid-column:1/-1}aside a{padding:5px 8px}article{padding:22px}h2{font-size:23px}}@media(max-width:520px){.pair,.triple,.controls,.sched,.roadmap{grid-template-columns:1fr}figure.visual{padding:12px}header{padding:32px 20px}th,td{padding:7px 5px;font-size:12px}}@media(prefers-color-scheme:dark){:root{--bg:#10171c;--paper:#19232b;--text:#e7edf2;--muted:#aebdca;--line:#34434d;--soft:#212f38;--accent:#91c8d2;--accent2:#6ad6b0}}@media print{body{background:white;color:#111;font-size:10pt}header{background:white;color:#111;padding:0 0 15px}header p,header .eyebrow{color:#444}header .actions,aside,button{display:none!important}main{display:block;padding:0}article{border:0;padding:0;max-width:none}h2,h3{break-after:avoid}figure,pre,tr{break-inside:avoid}figure.visual{background:#f1f3f5}footer{padding:12px}a{color:#111}}
+</style></head><body><header><div class="eyebrow">YTT / DESIGN ARCHIVE / 2026.11.24</div><h1>第二版 · 图像文字翻译系统</h1><p>暂停画面手动翻译 × 视频封面自动翻译。产品设计已确认，技术实验与部分 UI 细节待验证；第一版发布前不引入 OCR。</p><div class="actions"><a href="#s01">开始阅读</a><a href="YTT_V2_IMAGE_TRANSLATION_DESIGN.md" download>Markdown 技术基线</a><button onclick="window.print()">打印 / 保存 PDF</button></div></header><main><aside aria-label="章节导航"><b>目录 / CONTENTS</b><a href="#s01">01 产品定位与边界</a><a href="#s02">02 整体系统架构</a><a href="#s03">03 共享本地 OCR 服务</a><a href="#s04">04 OCR 模型选型</a><a href="#s05">05 图像获取与预处理</a><a href="#s06">06 最小矩形边界与局部模糊（核心视觉合同）</a><a href="#s07">07 文字颜色与视觉属性</a><a href="#s08">08 文本翻译与排版</a><a href="#s09">09 功能一：暂停视频画面翻译</a><a href="#s10">10 功能二：视频封面自动翻译</a><a href="#s11">11 自动调度与性能控制</a><a href="#s12">12 缓存与数据合同</a><a href="#s13">13 设置界面</a><a href="#s14">14 OCR Lab 与自主测试</a><a href="#s15">15 性能和质量验收</a><a href="#s16">16 工程整合与安全边界</a><a href="#s17">17 第二版开发顺序</a><a href="#s18">18 决策清单与待验证事项</a></aside><article><p><strong>技术设计储备文档 · 修订 1.0 · 2026-11-24</strong><br />
+状态：产品方案已确认（含 9.4 修订）；具体模型、算法参数及部分交互细节待验证。<br />
+适用对象：未来项目维护者、ChatGPT、Codex、Gemini 等开发代理。</p>
+<p>阅读提示：本 Markdown 是可供 Agent 直接读取的完整技术基线；同目录 <code>YTT_V2_IMAGE_TRANSLATION_DESIGN.html</code> 为离线交互阅读版，包含架构图、封面示意、模糊框调节器、设置原型、OCR Lab 原型和复核清单。图示均为概念示意，不是真实 OCR 推理输出。</p>
+<blockquote>
+<p>当前仅归档，不启动开发。第一版先完成搜索、Shorts、本地文本翻译、直播、设置重构、图标更新、质量验证及 GitHub 发布。第二版再引入图像识别。本文不是立即执行的 Codex 指令，不能据此在第一版提前增加依赖、权限、空设置或未使用的模块。第一版、第二版为产品世代，实际版本号遵循发布时的工程基线。</p>
+</blockquote>
+<h2 id="s01">01 产品定位与边界</h2>
+<p>在 YTT 第一版完整文本翻译能力基础上，增加两个功能：</p>
+<ul>
+<li><strong>暂停视频画面翻译</strong>：用户先暂停视频，再点击专门的画面翻译按钮，对当前一帧执行本地 OCR，翻译内嵌文字并原位显示。暂停本身绝不触发 OCR。</li>
+<li><strong>视频封面自动翻译</strong>：用户开启功能后，自动识别当前可见封面文字，保留原始构图、文字颜色和位置，鼠标进入封面立即显示原图，离开恢复译文。</li>
+</ul>
+<figure class="visual"><div class="pair"><div><svg  viewBox="0 0 640 360" role="img" aria-label="翻译画面示意"><defs><linearGradient id="t1bg" x2="1" y2="1"><stop stop-color="#789ca4"/><stop offset=".55" stop-color="#b4adbe"/><stop offset="1" stop-color="#8e818f"/></linearGradient><filter id="t1blur"><feGaussianBlur stdDeviation="7"/></filter><clipPath id="t1clip"><rect x="23" y="22" width="194" height="34" rx="2"/><rect x="132" y="245" width="376" height="49" rx="2"/></clipPath></defs><rect width="640" height="360" fill="url(#t1bg)"/><rect x="28" y="20" width="260" height="183" rx="8" fill="#bdc9ba" opacity=".38"/><rect x="320" y="19" width="292" height="185" rx="8" fill="#e3bdc6" opacity=".25"/><g transform="translate(167 0)"><path d="M-142 360 Q-139 208 0 197 Q139 208 142 360" fill="#394854"/><ellipse cx="0" cy="129" rx="63" ry="76" fill="#e9c2aa"/><path d="M-58 143 Q-86 26 -5 35 Q85 23 64 155 L45 76 Q7 110 -45 82Z" fill="#362c30"/><ellipse cx="-21" cy="127" rx="5" ry="4" fill="#453331"/><ellipse cx="22" cy="127" rx="5" ry="4" fill="#453331"/><path d="M-16 162 Q0 177 17 162" stroke="#a96460" stroke-width="3" fill="none"/><path d="M-99 248 L-48 360 M96 248 L52 360" stroke="#a9a2a9" opacity=".4" stroke-width="3"/></g><g transform="translate(465 0)"><path d="M-142 360 Q-139 208 0 197 Q139 208 142 360" fill="#d3bbc9"/><ellipse cx="0" cy="129" rx="63" ry="76" fill="#e9c2aa"/><path d="M-58 143 Q-86 26 -5 35 Q85 23 64 155 L45 76 Q7 110 -45 82Z" fill="#65463c"/><ellipse cx="-21" cy="127" rx="5" ry="4" fill="#453331"/><ellipse cx="22" cy="127" rx="5" ry="4" fill="#453331"/><path d="M-16 162 Q0 177 17 162" stroke="#a96460" stroke-width="3" fill="none"/><path d="M-99 248 L-48 360 M96 248 L52 360" stroke="#a9a2a9" opacity=".4" stroke-width="3"/></g><text x="120" y="49" text-anchor="middle" font-size="24" font-weight="850" fill="#fff" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="186" lengthAdjust="spacingAndGlyphs">비하인드 스토리</text><text x="320" y="285" text-anchor="middle" font-size="39" font-weight="850" fill="#ffdf53" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="368" lengthAdjust="spacingAndGlyphs">오늘 정말 행복해!</text><g clip-path="url(#t1clip)"><g filter="url(#t1blur)"><rect width="640" height="360" fill="url(#t1bg)"/><rect x="28" y="20" width="260" height="183" rx="8" fill="#bdc9ba" opacity=".38"/><rect x="320" y="19" width="292" height="185" rx="8" fill="#e3bdc6" opacity=".25"/><g transform="translate(167 0)"><path d="M-142 360 Q-139 208 0 197 Q139 208 142 360" fill="#394854"/><ellipse cx="0" cy="129" rx="63" ry="76" fill="#e9c2aa"/><path d="M-58 143 Q-86 26 -5 35 Q85 23 64 155 L45 76 Q7 110 -45 82Z" fill="#362c30"/><ellipse cx="-21" cy="127" rx="5" ry="4" fill="#453331"/><ellipse cx="22" cy="127" rx="5" ry="4" fill="#453331"/><path d="M-16 162 Q0 177 17 162" stroke="#a96460" stroke-width="3" fill="none"/><path d="M-99 248 L-48 360 M96 248 L52 360" stroke="#a9a2a9" opacity=".4" stroke-width="3"/></g><g transform="translate(465 0)"><path d="M-142 360 Q-139 208 0 197 Q139 208 142 360" fill="#d3bbc9"/><ellipse cx="0" cy="129" rx="63" ry="76" fill="#e9c2aa"/><path d="M-58 143 Q-86 26 -5 35 Q85 23 64 155 L45 76 Q7 110 -45 82Z" fill="#65463c"/><ellipse cx="-21" cy="127" rx="5" ry="4" fill="#453331"/><ellipse cx="22" cy="127" rx="5" ry="4" fill="#453331"/><path d="M-16 162 Q0 177 17 162" stroke="#a96460" stroke-width="3" fill="none"/><path d="M-99 248 L-48 360 M96 248 L52 360" stroke="#a9a2a9" opacity=".4" stroke-width="3"/></g><text x="120" y="49" text-anchor="middle" font-size="24" font-weight="850" fill="#fff" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="186" lengthAdjust="spacingAndGlyphs">비하인드 스토리</text><text x="320" y="285" text-anchor="middle" font-size="39" font-weight="850" fill="#ffdf53" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="368" lengthAdjust="spacingAndGlyphs">오늘 정말 행복해!</text></g><rect width="640" height="360" fill="#30343e" opacity=".53"/></g><text x="120" y="49" text-anchor="middle" font-size="24" font-weight="850" fill="#fff" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="186" lengthAdjust="spacingAndGlyphs">幕后故事</text><text x="320" y="285" text-anchor="middle" font-size="39" font-weight="850" fill="#ffdf53" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="368" lengthAdjust="spacingAndGlyphs">今天真的很开心！</text><rect y="339" width="640" height="21" fill="#161616" opacity=".8"/><path d="M15 338 H625" stroke="#ccc" stroke-width="2"/><path d="M15 338 H241" stroke="#ff4545" stroke-width="3"/><path d="M16 343 V356 L27 349Z" fill="white"/><text x="35" y="353" fill="white" font-size="12">03:25 / 12:46</text></svg><b>暂停视频画面翻译</b><small>专用按钮 · 单帧 · 用户主动触发</small></div><div><svg  viewBox="0 0 640 360" role="img" aria-label="翻译画面示意"><defs><linearGradient id="t2bg" x2="1" y2="1"><stop stop-color="#789ca4"/><stop offset=".55" stop-color="#b4adbe"/><stop offset="1" stop-color="#8e818f"/></linearGradient><filter id="t2blur"><feGaussianBlur stdDeviation="7"/></filter><clipPath id="t2clip"><rect x="16" y="22" width="160" height="34" rx="2"/><rect x="114" y="245" width="412" height="49" rx="2"/><rect x="218" y="307" width="204" height="29" rx="2"/></clipPath></defs><rect width="640" height="360" fill="url(#t2bg)"/><rect x="28" y="20" width="260" height="183" rx="8" fill="#bdc9ba" opacity=".38"/><rect x="320" y="19" width="292" height="185" rx="8" fill="#e3bdc6" opacity=".25"/><g transform="translate(167 0)"><path d="M-142 360 Q-139 208 0 197 Q139 208 142 360" fill="#394854"/><ellipse cx="0" cy="129" rx="63" ry="76" fill="#e9c2aa"/><path d="M-58 143 Q-86 26 -5 35 Q85 23 64 155 L45 76 Q7 110 -45 82Z" fill="#362c30"/><ellipse cx="-21" cy="127" rx="5" ry="4" fill="#453331"/><ellipse cx="22" cy="127" rx="5" ry="4" fill="#453331"/><path d="M-16 162 Q0 177 17 162" stroke="#a96460" stroke-width="3" fill="none"/><path d="M-99 248 L-48 360 M96 248 L52 360" stroke="#a9a2a9" opacity=".4" stroke-width="3"/></g><g transform="translate(465 0)"><path d="M-142 360 Q-139 208 0 197 Q139 208 142 360" fill="#d3bbc9"/><ellipse cx="0" cy="129" rx="63" ry="76" fill="#e9c2aa"/><path d="M-58 143 Q-86 26 -5 35 Q85 23 64 155 L45 76 Q7 110 -45 82Z" fill="#65463c"/><ellipse cx="-21" cy="127" rx="5" ry="4" fill="#453331"/><ellipse cx="22" cy="127" rx="5" ry="4" fill="#453331"/><path d="M-16 162 Q0 177 17 162" stroke="#a96460" stroke-width="3" fill="none"/><path d="M-99 248 L-48 360 M96 248 L52 360" stroke="#a9a2a9" opacity=".4" stroke-width="3"/></g><text x="96" y="49" text-anchor="middle" font-size="24" font-weight="850" fill="#fff" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="152" lengthAdjust="spacingAndGlyphs">최초 공개!</text><text x="320" y="285" text-anchor="middle" font-size="42" font-weight="850" fill="#ffdf53" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="404" lengthAdjust="spacingAndGlyphs">오늘의 특별한 무대</text><text x="320" y="329" text-anchor="middle" font-size="24" font-weight="850" fill="#ff8db8" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="196" lengthAdjust="spacingAndGlyphs">절대 놓치지 마!</text><g clip-path="url(#t2clip)"><g filter="url(#t2blur)"><rect width="640" height="360" fill="url(#t2bg)"/><rect x="28" y="20" width="260" height="183" rx="8" fill="#bdc9ba" opacity=".38"/><rect x="320" y="19" width="292" height="185" rx="8" fill="#e3bdc6" opacity=".25"/><g transform="translate(167 0)"><path d="M-142 360 Q-139 208 0 197 Q139 208 142 360" fill="#394854"/><ellipse cx="0" cy="129" rx="63" ry="76" fill="#e9c2aa"/><path d="M-58 143 Q-86 26 -5 35 Q85 23 64 155 L45 76 Q7 110 -45 82Z" fill="#362c30"/><ellipse cx="-21" cy="127" rx="5" ry="4" fill="#453331"/><ellipse cx="22" cy="127" rx="5" ry="4" fill="#453331"/><path d="M-16 162 Q0 177 17 162" stroke="#a96460" stroke-width="3" fill="none"/><path d="M-99 248 L-48 360 M96 248 L52 360" stroke="#a9a2a9" opacity=".4" stroke-width="3"/></g><g transform="translate(465 0)"><path d="M-142 360 Q-139 208 0 197 Q139 208 142 360" fill="#d3bbc9"/><ellipse cx="0" cy="129" rx="63" ry="76" fill="#e9c2aa"/><path d="M-58 143 Q-86 26 -5 35 Q85 23 64 155 L45 76 Q7 110 -45 82Z" fill="#65463c"/><ellipse cx="-21" cy="127" rx="5" ry="4" fill="#453331"/><ellipse cx="22" cy="127" rx="5" ry="4" fill="#453331"/><path d="M-16 162 Q0 177 17 162" stroke="#a96460" stroke-width="3" fill="none"/><path d="M-99 248 L-48 360 M96 248 L52 360" stroke="#a9a2a9" opacity=".4" stroke-width="3"/></g><text x="96" y="49" text-anchor="middle" font-size="24" font-weight="850" fill="#fff" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="152" lengthAdjust="spacingAndGlyphs">최초 공개!</text><text x="320" y="285" text-anchor="middle" font-size="42" font-weight="850" fill="#ffdf53" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="404" lengthAdjust="spacingAndGlyphs">오늘의 특별한 무대</text><text x="320" y="329" text-anchor="middle" font-size="24" font-weight="850" fill="#ff8db8" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="196" lengthAdjust="spacingAndGlyphs">절대 놓치지 마!</text></g><rect width="640" height="360" fill="#30343e" opacity=".53"/></g><text x="96" y="49" text-anchor="middle" font-size="24" font-weight="850" fill="#fff" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="152" lengthAdjust="spacingAndGlyphs">首次公开！</text><text x="320" y="285" text-anchor="middle" font-size="42" font-weight="850" fill="#ffdf53" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="404" lengthAdjust="spacingAndGlyphs">今天的特别舞台</text><text x="320" y="329" text-anchor="middle" font-size="24" font-weight="850" fill="#ff8db8" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="196" lengthAdjust="spacingAndGlyphs">千万别错过！</text><rect x="579" y="333" width="53" height="20" rx="3" fill="#181818" opacity=".9"/><text x="605" y="347" text-anchor="middle" font-size="12" fill="white">12:35</text></svg><b>封面自动翻译</b><small>视口优先 · 多区域配色 · 悬停恢复</small></div></div><figcaption>概念示意 · 非实际 OCR 推理结果</figcaption></figure>
+
+<p>两个功能共享 OCR、图像预处理、边界精修、颜色提取、文本翻译和视觉排版能力，独立处理图像来源、页面生命周期及用户交互。暂停画面先于封面开发，以单帧场景验证质量后再解决批量性能。</p>
+<h3>已确认的约束</h3>
+<table>
+<thead>
+<tr>
+  <th>原则</th>
+  <th>要求</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>本地 OCR</td>
+  <td>图像仅在用户设备上进行识别；不建立自有 OCR 云服务</td>
+</tr>
+<tr>
+  <td>轻量化</td>
+  <td>采用小体积预训练模型，按需加载，不从零训练</td>
+</tr>
+<tr>
+  <td>最小遮盖</td>
+  <td>每行文字一个紧贴边界的矩形模糊框，文字内部间隙一起模糊</td>
+</tr>
+<tr>
+  <td>视觉保留</td>
+  <td>分区域保留原文字颜色、位置与相对字号</td>
+</tr>
+<tr>
+  <td>无损恢复</td>
+  <td>原始图像和视频不修改；覆盖层可随时隐藏或移除</td>
+</tr>
+<tr>
+  <td>语义质量</td>
+  <td>不为了颜色映射机械拆分句子；低置信度不强制覆盖</td>
+</tr>
+<tr>
+  <td>性能</td>
+  <td>不干扰视频播放、滚动、字幕同步及原生交互</td>
+</tr>
+<tr>
+  <td>隐私</td>
+  <td>云端翻译只接收必要 OCR 文本与上下文，不上传图片或视频帧</td>
+</tr>
+</tbody>
+</table>
+<p>明确取消：生成式图像重建、背景修复/inpainting、逐字符或像素级轮廓遮罩、精确还原字体、重新编码并持久化整张翻译图片、播放过程连续逐帧 OCR。暂停自动识别亦已排除，不作为设置选项。</p>
+<h2 id="s02">02 整体系统架构</h2>
+<figure class="visual"><div class="flow"><div class="pair"><div class="node"><b>暂停画面</b><small>手动按钮 → 当前帧</small></div><div class="node"><b>视频封面</b><small>视口检测 → 自动任务</small></div></div><div class="arrow">↓</div><div class="node"><b>01 任务调度</b><small>优先级 · 去重 · 取消 · 身份校验</small></div><div class="arrow">↓</div><div class="node"><b>02 图像预处理</b><small>解码 · 缩放 · 坐标映射 · 内容指纹</small></div><div class="arrow">↓</div><div class="node"><b>03 Det 文字检测</b><small>位置 · 方向 · 初始区域</small></div><div class="arrow">↓</div><div class="pair"><div class="node"><b>04 Rec 文字识别</b><small>原文 · 语言 · 置信度</small></div><div class="arrow">↓</div><div class="node"><b>06 文本翻译</b><small>语义分组 · 本地 / 云端</small></div><div class="node"><b>05 视觉属性</b><small>最小矩形 · 颜色 · 描边</small></div></div><div class="arrow">↓</div><div class="node"><b>07 统一图像译文渲染</b><small>局部模糊 · 多色 · 自动排版</small></div><div class="arrow">↓</div><div class="pair"><div class="node"><b>视频画面覆盖层</b><small>播放器生命周期</small></div><div class="node"><b>封面覆盖层</b><small>悬停还原 · 页面适配</small></div></div><div class="arrow">↓</div><div class="node"><b>公共设施</b><small>模型管理 · 两级缓存 · 设置 · 安全 · 性能诊断</small></div></div><figcaption>逻辑架构 · 两个场景共用核心处理链</figcaption></figure>
+
+<table>
+<thead>
+<tr>
+  <th>层级</th>
+  <th>职责</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>场景适配层</td>
+  <td>视频帧获取、封面发现与身份管理、交互入口、DOM 生命周期</td>
+</tr>
+<tr>
+  <td>任务管理层</td>
+  <td>全局优先级、并发预算、取消、去重及结果有效性</td>
+</tr>
+<tr>
+  <td>图像识别层</td>
+  <td>图像预处理、Det、Rec、语言路由、边界精修、颜色分析</td>
+</tr>
+<tr>
+  <td>文本翻译层</td>
+  <td>语义分组、复用第一版的本地/云端翻译适配器、结果校验</td>
+</tr>
+<tr>
+  <td>视觉渲染层</td>
+  <td>最小矩形局部模糊、颜色映射、字号与排版、恢复原图</td>
+</tr>
+<tr>
+  <td>公共基础设施</td>
+  <td>模型管理、两级缓存、设置、安全、性能诊断</td>
+</tr>
+</tbody>
+</table>
+<p>共享处理链：图像输入 → 任务调度 → 解码与预处理 → Det → 并行或顺序执行 Rec 与视觉属性分析 → 语义分组与文本翻译 → 原位排版 → 场景覆盖层。边界和颜色共用像素读取结果。并行仅为逻辑划分，不强制多线程同时执行。</p>
+<h2 id="s03">03 共享本地 OCR 服务</h2>
+<figure class="visual"><div class="flow"><div class="triple"><div class="node"><b>YouTube 1</b><small>Content Script</small></div><div class="node"><b>YouTube 2</b><small>Content Script</small></div><div class="node"><b>YouTube 3</b><small>Content Script</small></div></div><div class="arrow">↓</div><div class="node"><b>Service Worker</b><small>消息授权 · 调度 · 缓存接线</small></div><div class="arrow">↓</div><div class="runtime"><div class="node"><b>Offscreen Document</b><small>共享计算环境</small></div><div class="arrow">↓</div><div class="node"><b>OCR Worker</b><small>Det · Rec · 像素分析</small></div><div class="arrow">↓</div><div class="node"><b>ONNX Runtime Web</b><small>WebGPU / WASM</small></div></div></div><figcaption>推荐部署 · 需要实际验证 MV3 生命周期及运行库兼容性</figcaption></figure>
+
+<p>推荐部署（须实验验证）：MV3 Service Worker 负责授权、调度、缓存接线；共享 Offscreen Document 管理 OCR Worker、模型和图像处理；Worker 使用 ONNX Runtime Web，WebGPU 与 WASM 均需验证。Canvas / OffscreenCanvas 用于解码和像素分析；DOM/CSS 优先用于显示，必要时使用局部 Canvas。IndexedDB 复用第一版持久化设施。</p>
+<p>所有标签页共享计算服务，避免每个标签页加载独立模型。Offscreen Document 与 Worker 的能力、消息传输成本、MV3 生命周期、实际算子支持和 CSP 需要先做原型验证；不能将推荐部署误认为已实现。Service Worker 被回收时应能重建会话，防止任务或旧结果污染新页面；不以违规保活为前提。</p>
+<p>模型生命周期：未初始化 → 按需加载 → 就绪 → 推理 → 空闲 → 按资源策略释放；新任务可以复用就绪模型或重新初始化。未启用时不加载、不计算。需要处理模型加载失败、GPU 设备丢失、推理超时、版本切换与 Worker 重启，WASM 作为候选兼容回退；不得无限重试。</p>
+<h2 id="s04">04 OCR 模型选型</h2>
+<p>Det 负责识别文字在哪里、边界与方向；Rec 负责识别文字内容、输出置信度。模型可以混合版本，不能只比较官方文档 OCR 榜单。重点考察 YouTube 场景文字、艺术字体、小字、描边和日韩混排。</p>
+<table>
+<thead>
+<tr>
+  <th>编号</th>
+  <th>Det</th>
+  <th>Rec</th>
+  <th>定位</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>A</td>
+  <td>PP-OCRv5 Mobile</td>
+  <td>v5 Mobile + Korean</td>
+  <td>成熟基准</td>
+</tr>
+<tr>
+  <td>B</td>
+  <td>PP-OCRv6 Tiny</td>
+  <td>v5 Mobile + Korean</td>
+  <td>优先验证的轻量混合方案</td>
+</tr>
+<tr>
+  <td>C</td>
+  <td>PP-OCRv6 Small</td>
+  <td>v6 Small + v5 Korean</td>
+  <td>质量对照</td>
+</tr>
+<tr>
+  <td>D</td>
+  <td>Tesseract 内置</td>
+  <td>Tesseract Fast</td>
+  <td>非百度轻量对照（独立 WASM 路线）</td>
+</tr>
+</tbody>
+</table>
+<p>优先 PaddleOCR，但不锁定最终权重。EasyOCR、FAST、ML Kit 暂不进入首轮。曾讨论的体积估算：v6 Tiny Det 约 1.9 MB，v5 Mobile Rec 约 16 MB，v5 Korean Rec 约 14 MB，组合 B 约 31.9 MB。以上为历史候选估计，非重新核验的实际下载大小；未来应检查模型是否存在、版本、语言字典、文件大小、许可及可执行性。Tesseract Fast 的语言包与运行库也须实测，不将其和 ONNX 权重直接混为一谈。</p>
+<p>模型目标：单次默认加载权重争取 10–20 MB，全部中英日韩权重争取 40 MB 以内（仅目标，不是硬性结论）；统计扩展安装、模型下载、磁盘、运行库与运行内存的不同指标。先建立 FP32 基线，再验证 FP16 / INT8，不能只凭理论位宽估计实际收益。</p>
+<p>多语种目标优先简繁中文、英文、日文、韩文。Rec 路由未确定；可研究字形、识别置信度、视频/频道语言辅助线索，但不允许仅凭频道语言决定画面语言。混排图片允许按区域路由，避免无条件双模型识别造成开销；跨语种置信度不能未经校准直接比较。</p>
+<p>候选评分权重（实验起点）：识别准确率 30%、检测边界精度 25%、推理速度 20%、多语种 10%、模型体积 10%、内存与功耗 5%。质量优先于单纯减小体积。</p>
+<p>资料入口（历史选型线索，开发时重新核对）：<a href="https://github.com/PaddlePaddle/PaddleOCR">PaddleOCR</a>、<a href="https://huggingface.co/PaddlePaddle">PaddlePaddle 模型仓库</a>、<a href="https://github.com/naptha/tesseract.js">Tesseract.js</a>、<a href="https://github.com/tesseract-ocr/tessdata_fast">tessdata_fast</a>、<a href="https://onnxruntime.ai/docs/tutorials/web/">ONNX Runtime Web</a>、<a href="https://developer.chrome.com/docs/extensions/reference/api/offscreen">Chrome Offscreen API</a>、<a href="https://developer.chrome.com/docs/ai/translator-api">Chrome Translator API</a>。</p>
+<h2 id="s05">05 图像获取与预处理</h2>
+<table>
+<thead>
+<tr>
+  <th>来源</th>
+  <th>适配方式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>封面</td>
+  <td>获取当前实际显示的封面像素或可验证的对应原图，记录内容身份及裁剪关系</td>
+</tr>
+<tr>
+  <td>视频</td>
+  <td>手动触发后取得当前暂停帧，记录视频身份及帧时间</td>
+</tr>
+<tr>
+  <td>OCR Lab</td>
+  <td>用户导入本地图片或截图，不依赖 YouTube 页面</td>
+</tr>
+</tbody>
+</table>
+<p>统一输出图像宽高、像素、颜色空间、方向、缩放与填充变换、内容指纹。研究低分辨率整图检测 + 原分辨率局部 Rec + 原分辨率边界精修；测试 320×180、480×270、640×360、960×540、1280×720 等输入尺度（保持比例，适配模型实际输入限制）。小字漏检时不能靠后续放大补回，需重新评估检测分辨率。</p>
+<figure class="visual"><div class="triple"><div class="mini"><div class="sample" style="width:100%"><span>오늘의 무대</span></div><b>原始图片</b><small>保留原像素</small></div><div class="mini"><div class="sample" style="width:55%"><span>오늘의 무대</span></div><b>缩小检测</b><small>定位初始区域</small></div><div class="mini"><div class="sample" style="width:95%"><span>오늘의 무대</span></div><b>原图局部识别</b><small>坐标映射与精修</small></div></div><figcaption>分辨率策略 · 小字漏检与性能需同时验证</figcaption></figure>
+
+<p>前置技术门槛：验证视频帧像素读取和 CDN 跨域图像获取；Canvas 可能受跨域或受保护媒体限制。不可绕过浏览器安全机制或 DRM。失败时保留原图，合理提示；不得未经授权改为全屏截图或申请宽泛权限。图像到页面坐标必须处理 object-fit、裁剪、黑边、设备像素比、全屏/剧院模式及缩放。</p>
+<h2 id="s06">06 最小矩形边界与局部模糊（核心视觉合同）</h2>
+<p><strong>用户确认：需要矩形框，而不是字形轮廓。框尽量小，但完整包含原文字及必要描边。</strong> 例如原文字高 10px、宽 50px，目标框约高 12px、宽 55px，而非高 20px、宽 90px。前者面积为原文字边界的 1.32 倍，后者为 3.6 倍。此示例不是固定比例规则。</p>
+<figure class="visual"><div class="triple comparebounds"><div><svg viewBox="0 0 120 42"><rect width="120" height="42" rx="3" fill="#8096a1"/><path d="M0 42 L50 0 M60 42 L110 0" stroke="#cdd2c7" stroke-width="12" opacity=".35"/><text x="60" y="21" dominant-baseline="central" text-anchor="middle" textLength="50" lengthAdjust="spacingAndGlyphs" font-size="10" font-weight="800" fill="#ffdf55">오늘의 이야기</text></svg><b>原文字</b><small>10 × 50</small></div><div><svg viewBox="0 0 120 42"><rect width="120" height="42" rx="3" fill="#8096a1"/><path d="M0 42 L50 0 M60 42 L110 0" stroke="#cdd2c7" stroke-width="12" opacity=".35"/><rect x='15.0' y='11.0' width='90' height='20' fill='#4c515e' opacity='.92'/><text x="60" y="21" dominant-baseline="central" text-anchor="middle" textLength="50" lengthAdjust="spacingAndGlyphs" font-size="10" font-weight="800" fill="#ffdf55">今天的故事</text></svg><b>错误：过大</b><small>20 × 90 · 3.6 倍</small></div><div><svg viewBox="0 0 120 42"><rect width="120" height="42" rx="3" fill="#8096a1"/><path d="M0 42 L50 0 M60 42 L110 0" stroke="#cdd2c7" stroke-width="12" opacity=".35"/><rect x='32.5' y='15.0' width='55' height='12' fill='#4c515e' opacity='.92'/><text x="60" y="21" dominant-baseline="central" text-anchor="middle" textLength="50" lengthAdjust="spacingAndGlyphs" font-size="10" font-weight="800" fill="#ffdf55">今天的故事</text></svg><b>目标：紧凑</b><small>12 × 55 · 1.32 倍</small></div></div><div class="demo"><h4>模糊框尺寸实验</h4><svg id="bounds-svg" viewBox="0 0 480 142"><defs><pattern id="stripe" width="50" height="50" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="50" height="50" fill="#9babaf"/><rect width="20" height="50" fill="#bdacac"/></pattern><filter id="boxblur"><feGaussianBlur stdDeviation="4"/></filter><clipPath id="bclip"><rect id="bcliprect"/></clipPath></defs><rect width="480" height="142" rx="6" fill="url(#stripe)"/><g id="blurregion" clip-path="url(#bclip)"><rect width="480" height="142" fill="url(#stripe)" filter="url(#boxblur)"/><text id="oldtext" x="240" y="72" dominant-baseline="central" text-anchor="middle" font-weight="900" fill="#ffe05b" filter="url(#boxblur)">오늘의 이야기</text><rect width="480" height="142" fill="#333640" opacity=".65"/></g><rect id="renderrect" fill="none" stroke="#7df2c2" stroke-width="1.5"/><rect id="tightrect" fill="none" stroke="#fff" stroke-dasharray="3 3" opacity=".7"/><text id="newtext" x="240" y="72" dominant-baseline="central" text-anchor="middle" fill="#ffe05b" font-weight="900">今天的故事</text></svg><div class="controls"><label>原文宽度<output id="bwout"></output><input type="range" id="bw" min="20" max="150" step="1" value="50"></label><label>原文高度<output id="bhout"></output><input type="range" id="bh" min="5" max="50" step="1" value="10"></label><label>左右单侧边距<output id="bxout"></output><input type="range" id="bx" min="0" max="8" step="0.5" value="2.5"></label><label>上下单侧边距<output id="byout"></output><input type="range" id="by" min="0" max="8" step="0.5" value="1"></label></div><div class="metrics"><div><small>模糊框（高 × 宽）</small><strong id="bsize"></strong></div><div><small>额外面积</small><strong id="barea"></strong></div><button id="breset">恢复示例</button></div></div><figcaption>按比例示意 · 调节参数不会运行真实 OCR</figcaption></figure>
+
+<table>
+<thead>
+<tr>
+  <th>几何数据</th>
+  <th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>detectionBox</td>
+  <td>Det 原始检测范围，必要时保留四点多边形</td>
+</tr>
+<tr>
+  <td>recognitionBox</td>
+  <td>Rec 输入范围，允许留白、旋转校正</td>
+</tr>
+<tr>
+  <td>tightBox</td>
+  <td>精修后的最小原文字矩形（包含必要描边）</td>
+</tr>
+<tr>
+  <td>renderBox</td>
+  <td>最终实际模糊矩形，由 tightBox 增加极少安全边距并裁切至图像范围</td>
+</tr>
+</tbody>
+</table>
+<figure class="visual"><svg viewBox="0 0 520 190"><rect x="10" y="10" width="500" height="170" rx="8" fill="#8a99aa" opacity=".16"/><rect x="45" y="22" width="430" height="145" fill="none" stroke="#b66f18" stroke-width="2" stroke-dasharray="7 4"/><rect x="75" y="45" width="370" height="100" fill="none" stroke="#527ec9" stroke-width="2" stroke-dasharray="6 3"/><rect x="110" y="62" width="300" height="66" fill="#289a68" fill-opacity=".13" stroke="#289a68" stroke-width="2"/><rect x="118" y="68" width="284" height="54" fill="none" stroke="#888" stroke-dasharray="3 3"/><text x="260" y="96" dominant-baseline="central" text-anchor="middle" font-size="40" font-weight="900" fill="#bd9b35" textLength="279" lengthAdjust="spacingAndGlyphs">오늘의 특별한 무대</text></svg><div class="legend"><span style="--dot:#b66f18">Detection Box</span><span style="--dot:#527ec9">Recognition Box</span><span style="--dot:#888">Tight Box</span><span style="--dot:#289a68">Render Box</span></div><figcaption>四类坐标独立保存 · 图示不代表固定边距</figcaption></figure>
+
+<p>边界精修候选：前景颜色聚类、边缘、连通区域、水平/垂直投影；与颜色提取共用像素数据。像素分析只用于计算外接矩形与样式，不用于生成最终像素级遮罩。建议以原图 1–2 像素边距为实验起点，按分辨率、描边和可信度调整，不强制统一 120%/110%。倾斜文字可采用旋转矩形（后续验证）；每行独立，不把多行合并成大框。边界不可靠时，使用经验证的紧凑检测框或保留原文，禁止盲目缩小而裁字。</p>
+<p>渲染为三层：原始图像 → 仅 renderBox 内的局部模糊（必要时少量背景色辅助去除原文残留） → 译文。优先验证 CSS <code>backdrop-filter</code> 以及 Canvas 局部渲染备选，模糊强度与面积独立；原文残留时先提高强度或调整框内颜色，而不是扩大框。不可模糊整张图或影响非遮盖区域。译文长度不决定原文字模糊范围。</p>
+<figure class="visual"><div class="triple"><div class="node"><b>原始图像</b><small>保持不变</small></div><div class="node"><b>局部模糊层</b><small>仅 Render Box 内</small></div><div class="node"><b>译文层</b><small>原位、多色排版</small></div></div><figcaption>底层 → 中间层 → 顶层 · 隐藏上两层立即恢复原图</figcaption></figure>
+
+<p>验收必须同时衡量原文字覆盖完整率、模糊后残留可辨识度和额外遮盖面积；单独追求小面积会鼓励漏字。</p>
+<h2 id="s07">07 文字颜色与视觉属性</h2>
+<figure class="visual"><div class="pair"><div class="colorblock"><b style="color:white">최초 공개!</b><b style="color:#ffdf53;font-size:1.5em">특별한 무대</b><b style="color:#ff8db8">놓치지 마세요!</b><b style="color:#7cdbef">비하인드 스토리</b></div><div class="colorblock"><b style="color:white">首次公开！</b><b style="color:#ffdf53;font-size:1.5em">特别舞台</b><b style="color:#ff8db8">千万别错过！</b><b style="color:#7cdbef">幕后故事</b></div></div><div class="colorblock inlinecolor"><b><span>오늘은 </span><span style="color:#ffdf53">정말 </span><span style="color:#ff8db8">행복해!</span></b><span>↓</span><b><span>今天 </span><span style="color:#ffdf53">真的 </span><span style="color:#ff8db8">好幸福！</span></b></div><figcaption>分区域配色为必需；行内多色映射为后续优化</figcaption></figure>
+
+<table>
+<thead>
+<tr>
+  <th>属性</th>
+  <th>优先级</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>每区域主填充色（RGB/HEX）、坐标、相对宽高、局部背景色参考</td>
+  <td>P0</td>
+</tr>
+<tr>
+  <td>描边颜色与宽度、字重、对齐、旋转</td>
+  <td>P1 候选</td>
+</tr>
+<tr>
+  <td>行内多色片段与译文语义对齐</td>
+  <td>P1 后续优化</td>
+</tr>
+<tr>
+  <td>精确字体、复杂渐变和阴影重建</td>
+  <td>不开发或暂不开发</td>
+</tr>
+</tbody>
+</table>
+<p>不能直接取检测框最常见的像素色作为文字色，因为它可能是背景。通过前景像素、颜色聚类、边缘等共同判断填充色；置信度不足时采用可读的高对比颜色或保留原文，不强行使用错误色值。</p>
+<p>语义层 <code>TextGroup</code> 与视觉层 <code>StyleSpan</code> 分离：整句翻译保证语义，区域样式独立记录。同一行多色时有可靠词语映射才恢复多色，否则用该区域主色。第一阶段必须做到不同区域分别配色，不强制实现行内精确映射。</p>
+<h2 id="s08">08 文本翻译与排版</h2>
+<p>复用第一版最终的翻译服务；Chrome 本地翻译为自动封面的优先候选，DeepSeek 等已接入云端引擎由用户明确选择。OCR 与翻译解耦；本地语言包能力检查、初始化及必要用户激活在受支持文档环境进行，不能直接假设 Worker 支持。不可在本地失败时自动切换至付费云端，也不可将图片传至云端。独立模型/语言配置建议支持，尚待确定。</p>
+<p>相邻文字行可能属于同一句，按语义分组翻译，再映射回各自的紧凑矩形，不合并为大框。优先保留相对位置、字号、颜色、方向，通过合理缩字、断行与不损害原意的简洁表达适配；必要时可研究使用描边提高可读性，不自动增大背景框。译文仍不可读时的具体回退待定，保留原文是安全默认。对已经是目标语言或不需要翻译的人名、品牌、数字等内容，按语义判断保留，不无意义地覆盖。</p>
+<h2 id="s09">09 功能一：暂停视频画面翻译</h2>
+<h3>9.1 任务流程</h3>
+<p>用户暂停 → 点击专用按钮 → 获取当前帧及身份 → 本地 OCR → 边界/颜色分析 → 文本翻译 → 校验当前帧仍有效 → 原位显示覆盖层。无有效结果或失败保持原画面。</p>
+<figure class="visual"><div class="demo"><div class="preview" id="framepreview"><svg id="frameorig" viewBox="0 0 640 360" role="img" aria-label="原始画面示意"><defs><linearGradient id="t3bg" x2="1" y2="1"><stop stop-color="#789ca4"/><stop offset=".55" stop-color="#b4adbe"/><stop offset="1" stop-color="#8e818f"/></linearGradient><filter id="t3blur"><feGaussianBlur stdDeviation="7"/></filter><clipPath id="t3clip"><rect x="23" y="22" width="194" height="34" rx="2"/><rect x="132" y="245" width="376" height="49" rx="2"/></clipPath></defs><rect width="640" height="360" fill="url(#t3bg)"/><rect x="28" y="20" width="260" height="183" rx="8" fill="#bdc9ba" opacity=".38"/><rect x="320" y="19" width="292" height="185" rx="8" fill="#e3bdc6" opacity=".25"/><g transform="translate(167 0)"><path d="M-142 360 Q-139 208 0 197 Q139 208 142 360" fill="#394854"/><ellipse cx="0" cy="129" rx="63" ry="76" fill="#e9c2aa"/><path d="M-58 143 Q-86 26 -5 35 Q85 23 64 155 L45 76 Q7 110 -45 82Z" fill="#362c30"/><ellipse cx="-21" cy="127" rx="5" ry="4" fill="#453331"/><ellipse cx="22" cy="127" rx="5" ry="4" fill="#453331"/><path d="M-16 162 Q0 177 17 162" stroke="#a96460" stroke-width="3" fill="none"/><path d="M-99 248 L-48 360 M96 248 L52 360" stroke="#a9a2a9" opacity=".4" stroke-width="3"/></g><g transform="translate(465 0)"><path d="M-142 360 Q-139 208 0 197 Q139 208 142 360" fill="#d3bbc9"/><ellipse cx="0" cy="129" rx="63" ry="76" fill="#e9c2aa"/><path d="M-58 143 Q-86 26 -5 35 Q85 23 64 155 L45 76 Q7 110 -45 82Z" fill="#65463c"/><ellipse cx="-21" cy="127" rx="5" ry="4" fill="#453331"/><ellipse cx="22" cy="127" rx="5" ry="4" fill="#453331"/><path d="M-16 162 Q0 177 17 162" stroke="#a96460" stroke-width="3" fill="none"/><path d="M-99 248 L-48 360 M96 248 L52 360" stroke="#a9a2a9" opacity=".4" stroke-width="3"/></g><text x="120" y="49" text-anchor="middle" font-size="24" font-weight="850" fill="#fff" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="186" lengthAdjust="spacingAndGlyphs">비하인드 스토리</text><text x="320" y="285" text-anchor="middle" font-size="39" font-weight="850" fill="#ffdf53" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="368" lengthAdjust="spacingAndGlyphs">오늘 정말 행복해!</text><rect y="339" width="640" height="21" fill="#161616" opacity=".8"/><path d="M15 338 H625" stroke="#ccc" stroke-width="2"/><path d="M15 338 H241" stroke="#ff4545" stroke-width="3"/><path d="M16 343 V356 L27 349Z" fill="white"/><text x="35" y="353" fill="white" font-size="12">03:25 / 12:46</text></svg><svg id="frametrans" hidden viewBox="0 0 640 360" role="img" aria-label="翻译画面示意"><defs><linearGradient id="t4bg" x2="1" y2="1"><stop stop-color="#789ca4"/><stop offset=".55" stop-color="#b4adbe"/><stop offset="1" stop-color="#8e818f"/></linearGradient><filter id="t4blur"><feGaussianBlur stdDeviation="7"/></filter><clipPath id="t4clip"><rect x="23" y="22" width="194" height="34" rx="2"/><rect x="132" y="245" width="376" height="49" rx="2"/></clipPath></defs><rect width="640" height="360" fill="url(#t4bg)"/><rect x="28" y="20" width="260" height="183" rx="8" fill="#bdc9ba" opacity=".38"/><rect x="320" y="19" width="292" height="185" rx="8" fill="#e3bdc6" opacity=".25"/><g transform="translate(167 0)"><path d="M-142 360 Q-139 208 0 197 Q139 208 142 360" fill="#394854"/><ellipse cx="0" cy="129" rx="63" ry="76" fill="#e9c2aa"/><path d="M-58 143 Q-86 26 -5 35 Q85 23 64 155 L45 76 Q7 110 -45 82Z" fill="#362c30"/><ellipse cx="-21" cy="127" rx="5" ry="4" fill="#453331"/><ellipse cx="22" cy="127" rx="5" ry="4" fill="#453331"/><path d="M-16 162 Q0 177 17 162" stroke="#a96460" stroke-width="3" fill="none"/><path d="M-99 248 L-48 360 M96 248 L52 360" stroke="#a9a2a9" opacity=".4" stroke-width="3"/></g><g transform="translate(465 0)"><path d="M-142 360 Q-139 208 0 197 Q139 208 142 360" fill="#d3bbc9"/><ellipse cx="0" cy="129" rx="63" ry="76" fill="#e9c2aa"/><path d="M-58 143 Q-86 26 -5 35 Q85 23 64 155 L45 76 Q7 110 -45 82Z" fill="#65463c"/><ellipse cx="-21" cy="127" rx="5" ry="4" fill="#453331"/><ellipse cx="22" cy="127" rx="5" ry="4" fill="#453331"/><path d="M-16 162 Q0 177 17 162" stroke="#a96460" stroke-width="3" fill="none"/><path d="M-99 248 L-48 360 M96 248 L52 360" stroke="#a9a2a9" opacity=".4" stroke-width="3"/></g><text x="120" y="49" text-anchor="middle" font-size="24" font-weight="850" fill="#fff" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="186" lengthAdjust="spacingAndGlyphs">비하인드 스토리</text><text x="320" y="285" text-anchor="middle" font-size="39" font-weight="850" fill="#ffdf53" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="368" lengthAdjust="spacingAndGlyphs">오늘 정말 행복해!</text><g clip-path="url(#t4clip)"><g filter="url(#t4blur)"><rect width="640" height="360" fill="url(#t4bg)"/><rect x="28" y="20" width="260" height="183" rx="8" fill="#bdc9ba" opacity=".38"/><rect x="320" y="19" width="292" height="185" rx="8" fill="#e3bdc6" opacity=".25"/><g transform="translate(167 0)"><path d="M-142 360 Q-139 208 0 197 Q139 208 142 360" fill="#394854"/><ellipse cx="0" cy="129" rx="63" ry="76" fill="#e9c2aa"/><path d="M-58 143 Q-86 26 -5 35 Q85 23 64 155 L45 76 Q7 110 -45 82Z" fill="#362c30"/><ellipse cx="-21" cy="127" rx="5" ry="4" fill="#453331"/><ellipse cx="22" cy="127" rx="5" ry="4" fill="#453331"/><path d="M-16 162 Q0 177 17 162" stroke="#a96460" stroke-width="3" fill="none"/><path d="M-99 248 L-48 360 M96 248 L52 360" stroke="#a9a2a9" opacity=".4" stroke-width="3"/></g><g transform="translate(465 0)"><path d="M-142 360 Q-139 208 0 197 Q139 208 142 360" fill="#d3bbc9"/><ellipse cx="0" cy="129" rx="63" ry="76" fill="#e9c2aa"/><path d="M-58 143 Q-86 26 -5 35 Q85 23 64 155 L45 76 Q7 110 -45 82Z" fill="#65463c"/><ellipse cx="-21" cy="127" rx="5" ry="4" fill="#453331"/><ellipse cx="22" cy="127" rx="5" ry="4" fill="#453331"/><path d="M-16 162 Q0 177 17 162" stroke="#a96460" stroke-width="3" fill="none"/><path d="M-99 248 L-48 360 M96 248 L52 360" stroke="#a9a2a9" opacity=".4" stroke-width="3"/></g><text x="120" y="49" text-anchor="middle" font-size="24" font-weight="850" fill="#fff" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="186" lengthAdjust="spacingAndGlyphs">비하인드 스토리</text><text x="320" y="285" text-anchor="middle" font-size="39" font-weight="850" fill="#ffdf53" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="368" lengthAdjust="spacingAndGlyphs">오늘 정말 행복해!</text></g><rect width="640" height="360" fill="#30343e" opacity=".53"/></g><text x="120" y="49" text-anchor="middle" font-size="24" font-weight="850" fill="#fff" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="186" lengthAdjust="spacingAndGlyphs">幕后故事</text><text x="320" y="285" text-anchor="middle" font-size="39" font-weight="850" fill="#ffdf53" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="368" lengthAdjust="spacingAndGlyphs">今天真的很开心！</text><rect y="339" width="640" height="21" fill="#161616" opacity=".8"/><path d="M15 338 H625" stroke="#ccc" stroke-width="2"/><path d="M15 338 H241" stroke="#ff4545" stroke-width="3"/><path d="M16 343 V356 L27 349Z" fill="white"/><text x="35" y="353" fill="white" font-size="12">03:25 / 12:46</text></svg></div><div class="buttonrow"><button id="playtoggle">暂停视频</button><button id="frameocr" disabled>画面翻译</button><button id="frameoriginal" disabled>查看原画面</button><button id="seek">模拟拖动进度</button></div><p id="framestate" role="status">播放中 · 不执行 OCR</p></div><figcaption>交互原型：暂停本身不触发；必须点击专用按钮。此处仅模拟 UI 状态，不播放视频或运行 OCR。</figcaption></figure>
+
+<h3>9.2 场景与界面</h3>
+<p>保留原始播放器、视频帧和控制栏，仅覆盖嵌入视频像素中的已识别文字。专用按钮的确切位置、图标和状态文案在播放器 UI 设计阶段确认。按钮与现有字幕翻译控制、原生 CC、播放键、音量、倍速和进度条独立，不拦截原有交互。</p>
+<h3>9.3 生命周期</h3>
+<table>
+<thead>
+<tr>
+  <th>操作</th>
+  <th>行为</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>用户仅暂停</td>
+  <td>不运行 OCR、不启动自动翻译</td>
+</tr>
+<tr>
+  <td>暂停时点击专用按钮</td>
+  <td>触发当前帧翻译；重复触发去重或复用有效结果</td>
+</tr>
+<tr>
+  <td>播放中</td>
+  <td>不主动翻译；按钮可禁用/隐藏，具体 UI 待确认</td>
+</tr>
+<tr>
+  <td>继续播放</td>
+  <td>立即移除覆盖层，使旧任务失效</td>
+</tr>
+<tr>
+  <td>拖动进度、换视频、SPA 跳转</td>
+  <td>清除旧结果与任务；不自动翻译新暂停帧</td>
+</tr>
+<tr>
+  <td>全屏、剧院模式、尺寸变化</td>
+  <td>若同一帧仍有效则重算坐标；不改变播放状态</td>
+</tr>
+<tr>
+  <td>失败/无文字</td>
+  <td>保留原始画面，可显示非侵入提示</td>
+</tr>
+<tr>
+  <td>查看原画面</td>
+  <td>即时切换，入口待设计，不重新 OCR</td>
+</tr>
+</tbody>
+</table>
+<p>视频身份、帧时间、任务代次与当前暂停状态均需校验；异步结果不得覆盖已经变化的帧。优先直接获取视频像素，避免识别原生 CC、控制栏和 YTT 自己的覆盖层；与现有字幕重叠的处理策略待验证。</p>
+<h3>9.4 最终确认：专用按钮手动触发</h3>
+<p><strong>唯一触发方式：先暂停，再由用户点击专门的画面翻译按钮。</strong> 不提供“每次暂停自动识别”模式，不因暂停、暂停后拖动进度、返回暂停页面或按钮曝光而自动发起 OCR。继续播放时绝不持续识别。入口位置、图标、显示状态、查看原图方式及 Shorts 暂停适配范围仍待后续 UI/兼容性设计。本条覆盖之前讨论过的“手动与自动两种模式”建议。</p>
+<h2 id="s10">10 功能二：视频封面自动翻译</h2>
+<p>独立开关；用户启用后自动处理当前可见封面，无需逐张手动操作。计划适配首页、搜索、订阅、播放页右侧推荐、频道首页/视频列表及播放列表；历史记录等额外列表待确认；Shorts 封面需验证竖屏比例。以第一版最终页面检测能力和当时 YouTube DOM 为准。</p>
+<figure class="visual"><div class="demo"><div id="coverpreview" class="preview" tabindex="0" aria-label="悬停或聚焦查看原封面"><svg id="covertrans" viewBox="0 0 640 360" role="img" aria-label="翻译画面示意"><defs><linearGradient id="t5bg" x2="1" y2="1"><stop stop-color="#789ca4"/><stop offset=".55" stop-color="#b4adbe"/><stop offset="1" stop-color="#8e818f"/></linearGradient><filter id="t5blur"><feGaussianBlur stdDeviation="7"/></filter><clipPath id="t5clip"><rect x="16" y="22" width="160" height="34" rx="2"/><rect x="114" y="245" width="412" height="49" rx="2"/><rect x="218" y="307" width="204" height="29" rx="2"/></clipPath></defs><rect width="640" height="360" fill="url(#t5bg)"/><rect x="28" y="20" width="260" height="183" rx="8" fill="#bdc9ba" opacity=".38"/><rect x="320" y="19" width="292" height="185" rx="8" fill="#e3bdc6" opacity=".25"/><g transform="translate(167 0)"><path d="M-142 360 Q-139 208 0 197 Q139 208 142 360" fill="#394854"/><ellipse cx="0" cy="129" rx="63" ry="76" fill="#e9c2aa"/><path d="M-58 143 Q-86 26 -5 35 Q85 23 64 155 L45 76 Q7 110 -45 82Z" fill="#362c30"/><ellipse cx="-21" cy="127" rx="5" ry="4" fill="#453331"/><ellipse cx="22" cy="127" rx="5" ry="4" fill="#453331"/><path d="M-16 162 Q0 177 17 162" stroke="#a96460" stroke-width="3" fill="none"/><path d="M-99 248 L-48 360 M96 248 L52 360" stroke="#a9a2a9" opacity=".4" stroke-width="3"/></g><g transform="translate(465 0)"><path d="M-142 360 Q-139 208 0 197 Q139 208 142 360" fill="#d3bbc9"/><ellipse cx="0" cy="129" rx="63" ry="76" fill="#e9c2aa"/><path d="M-58 143 Q-86 26 -5 35 Q85 23 64 155 L45 76 Q7 110 -45 82Z" fill="#65463c"/><ellipse cx="-21" cy="127" rx="5" ry="4" fill="#453331"/><ellipse cx="22" cy="127" rx="5" ry="4" fill="#453331"/><path d="M-16 162 Q0 177 17 162" stroke="#a96460" stroke-width="3" fill="none"/><path d="M-99 248 L-48 360 M96 248 L52 360" stroke="#a9a2a9" opacity=".4" stroke-width="3"/></g><text x="96" y="49" text-anchor="middle" font-size="24" font-weight="850" fill="#fff" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="152" lengthAdjust="spacingAndGlyphs">최초 공개!</text><text x="320" y="285" text-anchor="middle" font-size="42" font-weight="850" fill="#ffdf53" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="404" lengthAdjust="spacingAndGlyphs">오늘의 특별한 무대</text><text x="320" y="329" text-anchor="middle" font-size="24" font-weight="850" fill="#ff8db8" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="196" lengthAdjust="spacingAndGlyphs">절대 놓치지 마!</text><g clip-path="url(#t5clip)"><g filter="url(#t5blur)"><rect width="640" height="360" fill="url(#t5bg)"/><rect x="28" y="20" width="260" height="183" rx="8" fill="#bdc9ba" opacity=".38"/><rect x="320" y="19" width="292" height="185" rx="8" fill="#e3bdc6" opacity=".25"/><g transform="translate(167 0)"><path d="M-142 360 Q-139 208 0 197 Q139 208 142 360" fill="#394854"/><ellipse cx="0" cy="129" rx="63" ry="76" fill="#e9c2aa"/><path d="M-58 143 Q-86 26 -5 35 Q85 23 64 155 L45 76 Q7 110 -45 82Z" fill="#362c30"/><ellipse cx="-21" cy="127" rx="5" ry="4" fill="#453331"/><ellipse cx="22" cy="127" rx="5" ry="4" fill="#453331"/><path d="M-16 162 Q0 177 17 162" stroke="#a96460" stroke-width="3" fill="none"/><path d="M-99 248 L-48 360 M96 248 L52 360" stroke="#a9a2a9" opacity=".4" stroke-width="3"/></g><g transform="translate(465 0)"><path d="M-142 360 Q-139 208 0 197 Q139 208 142 360" fill="#d3bbc9"/><ellipse cx="0" cy="129" rx="63" ry="76" fill="#e9c2aa"/><path d="M-58 143 Q-86 26 -5 35 Q85 23 64 155 L45 76 Q7 110 -45 82Z" fill="#65463c"/><ellipse cx="-21" cy="127" rx="5" ry="4" fill="#453331"/><ellipse cx="22" cy="127" rx="5" ry="4" fill="#453331"/><path d="M-16 162 Q0 177 17 162" stroke="#a96460" stroke-width="3" fill="none"/><path d="M-99 248 L-48 360 M96 248 L52 360" stroke="#a9a2a9" opacity=".4" stroke-width="3"/></g><text x="96" y="49" text-anchor="middle" font-size="24" font-weight="850" fill="#fff" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="152" lengthAdjust="spacingAndGlyphs">최초 공개!</text><text x="320" y="285" text-anchor="middle" font-size="42" font-weight="850" fill="#ffdf53" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="404" lengthAdjust="spacingAndGlyphs">오늘의 특별한 무대</text><text x="320" y="329" text-anchor="middle" font-size="24" font-weight="850" fill="#ff8db8" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="196" lengthAdjust="spacingAndGlyphs">절대 놓치지 마!</text></g><rect width="640" height="360" fill="#30343e" opacity=".53"/></g><text x="96" y="49" text-anchor="middle" font-size="24" font-weight="850" fill="#fff" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="152" lengthAdjust="spacingAndGlyphs">首次公开！</text><text x="320" y="285" text-anchor="middle" font-size="42" font-weight="850" fill="#ffdf53" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="404" lengthAdjust="spacingAndGlyphs">今天的特别舞台</text><text x="320" y="329" text-anchor="middle" font-size="24" font-weight="850" fill="#ff8db8" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="196" lengthAdjust="spacingAndGlyphs">千万别错过！</text><rect x="579" y="333" width="53" height="20" rx="3" fill="#181818" opacity=".9"/><text x="605" y="347" text-anchor="middle" font-size="12" fill="white">12:35</text></svg><svg id="coverorig" hidden viewBox="0 0 640 360" role="img" aria-label="原始画面示意"><defs><linearGradient id="t6bg" x2="1" y2="1"><stop stop-color="#789ca4"/><stop offset=".55" stop-color="#b4adbe"/><stop offset="1" stop-color="#8e818f"/></linearGradient><filter id="t6blur"><feGaussianBlur stdDeviation="7"/></filter><clipPath id="t6clip"><rect x="16" y="22" width="160" height="34" rx="2"/><rect x="114" y="245" width="412" height="49" rx="2"/><rect x="218" y="307" width="204" height="29" rx="2"/></clipPath></defs><rect width="640" height="360" fill="url(#t6bg)"/><rect x="28" y="20" width="260" height="183" rx="8" fill="#bdc9ba" opacity=".38"/><rect x="320" y="19" width="292" height="185" rx="8" fill="#e3bdc6" opacity=".25"/><g transform="translate(167 0)"><path d="M-142 360 Q-139 208 0 197 Q139 208 142 360" fill="#394854"/><ellipse cx="0" cy="129" rx="63" ry="76" fill="#e9c2aa"/><path d="M-58 143 Q-86 26 -5 35 Q85 23 64 155 L45 76 Q7 110 -45 82Z" fill="#362c30"/><ellipse cx="-21" cy="127" rx="5" ry="4" fill="#453331"/><ellipse cx="22" cy="127" rx="5" ry="4" fill="#453331"/><path d="M-16 162 Q0 177 17 162" stroke="#a96460" stroke-width="3" fill="none"/><path d="M-99 248 L-48 360 M96 248 L52 360" stroke="#a9a2a9" opacity=".4" stroke-width="3"/></g><g transform="translate(465 0)"><path d="M-142 360 Q-139 208 0 197 Q139 208 142 360" fill="#d3bbc9"/><ellipse cx="0" cy="129" rx="63" ry="76" fill="#e9c2aa"/><path d="M-58 143 Q-86 26 -5 35 Q85 23 64 155 L45 76 Q7 110 -45 82Z" fill="#65463c"/><ellipse cx="-21" cy="127" rx="5" ry="4" fill="#453331"/><ellipse cx="22" cy="127" rx="5" ry="4" fill="#453331"/><path d="M-16 162 Q0 177 17 162" stroke="#a96460" stroke-width="3" fill="none"/><path d="M-99 248 L-48 360 M96 248 L52 360" stroke="#a9a2a9" opacity=".4" stroke-width="3"/></g><text x="96" y="49" text-anchor="middle" font-size="24" font-weight="850" fill="#fff" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="152" lengthAdjust="spacingAndGlyphs">최초 공개!</text><text x="320" y="285" text-anchor="middle" font-size="42" font-weight="850" fill="#ffdf53" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="404" lengthAdjust="spacingAndGlyphs">오늘의 특별한 무대</text><text x="320" y="329" text-anchor="middle" font-size="24" font-weight="850" fill="#ff8db8" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="196" lengthAdjust="spacingAndGlyphs">절대 놓치지 마!</text><rect x="579" y="333" width="53" height="20" rx="3" fill="#181818" opacity=".9"/><text x="605" y="347" text-anchor="middle" font-size="12" fill="white">12:35</text></svg></div><div class="buttonrow"><button id="coverToggle" aria-pressed="false">查看原图</button><span id="coverstate" role="status">当前：翻译封面</span></div></div><figcaption>鼠标进入恢复原图，离开恢复译文；也可点击按钮模拟，支持键盘焦点查看。</figcaption></figure>
+
+<table>
+<thead>
+<tr>
+  <th>场景</th>
+  <th>显示行为</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>正常浏览、翻译成功</td>
+  <td>翻译覆盖层</td>
+</tr>
+<tr>
+  <td>鼠标进入封面</td>
+  <td>立即隐藏覆盖层，显示原图</td>
+</tr>
+<tr>
+  <td>鼠标离开</td>
+  <td>恢复有效译文，不重新计算</td>
+</tr>
+<tr>
+  <td>原生视频悬停预览</td>
+  <td>隐藏覆盖层，不遮挡预览</td>
+</tr>
+<tr>
+  <td>点击封面</td>
+  <td>保持原生进入视频的行为</td>
+</tr>
+<tr>
+  <td>等待/失败/低置信度</td>
+  <td>保留原图或未成功区域原文</td>
+</tr>
+</tbody>
+</table>
+<p>覆盖层不拦截点击，不遮挡时长、播放列表及其他原生标签。原始 img 不替换、不修改 URL。身份以图片内容为主，结合 Video ID、当前图片资源/裁剪关系、DOM 节点及任务代次进行校验。不能只以 Video ID 为缓存键；创作者换图、A/B 版本、不同分辨率或节点复用均可能导致错误覆盖。图片 URL 可以辅助快速查找，但不能代替内容验证。</p>
+<h2 id="s11">11 自动调度与性能控制</h2>
+<figure class="visual"><div class="sched"><div class="tiles"><div class="tile p1"><span>▶</span><i></i></div><div class="tile p1"><span>▶</span><i></i></div><div class="tile p1"><span>▶</span><i></i></div><div class="tile p1"><span>▶</span><i></i></div><div class="tile p1"><span>▶</span><i></i></div><div class="tile p1"><span>▶</span><i></i></div><div class="tile p2"><span>▶</span><i></i></div><div class="tile p2"><span>▶</span><i></i></div><div class="tile p2"><span>▶</span><i></i></div><div class="tile p3"><span>▶</span><i></i></div><div class="tile p3"><span>▶</span><i></i></div><div class="tile p3"><span>▶</span><i></i></div></div><div><div class="node"><b>P0 主动点击画面翻译</b><small>最高优先级</small></div><div class="node"><b>P1 当前视口</b><small>优先处理</small></div><div class="node"><b>P2 即将可见</b><small>空闲预处理</small></div><div class="node"><b>P3 远处封面</b><small>不新增推理</small></div></div></div><figcaption>全局任务预算 · 视口优先 · 后台暂停自动新增任务</figcaption></figure>
+
+<table>
+<thead>
+<tr>
+  <th>优先级</th>
+  <th>任务</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>P0</td>
+  <td>用户主动点击的暂停画面翻译（最高）</td>
+</tr>
+<tr>
+  <td>P1</td>
+  <td>前台当前视口可见封面</td>
+</tr>
+<tr>
+  <td>P2</td>
+  <td>即将进入视口的封面，空闲预处理</td>
+</tr>
+<tr>
+  <td>P3</td>
+  <td>后台或远处封面，原则上不新增推理</td>
+</tr>
+</tbody>
+</table>
+<p>实验起点：IntersectionObserver；滚动防抖 150–250ms；视口外约半屏预取；全局单推理任务；等待队列约 16；比较批量 1/2/4。后台页暂停新增自动任务，滚动时清理过期等待项，缓存命中优先恢复。共享同一资源预算，限制内存、并发及重试。手动任务优先排队，不保证能中断正在执行的不可取消推理；若完成旧任务，也不得向已失效 DOM 写入。</p>
+<figure class="visual"><div class="triple"><div class="batch"><div class="bseq"><i>1</i><i>2</i></div><b>{t}</b><small>{s}</small></div><div class="batch"><div class="bstack"><i>1</i><i>2</i><i>3</i><i>4</i></div><b>{t}</b><small>{s}</small></div><div class="batch"><div class="bgrid"><i>1</i><i>2</i><i>3</i><i>4</i></div><b>{t}</b><small>{s}</small></div></div><figcaption>三种批处理方案，不预设拼图更快</figcaption></figure>
+
+<p>批量实验：单图顺序、真正张量 Batch（模型支持时）、2×2 拼图。拼图可能丢小字、串联相邻图像边界、增加坐标映射错误；只有同时证明质量、速度和内存优势才采用。禁止将并发多个模型实例简单等同于高效 Batch。</p>
+<h2 id="s12">12 缓存与数据合同</h2>
+<figure class="visual"><div class="pair"><div class="node"><b>L1 · OCR 与视觉属性</b><small>内容指纹 / 模型 / 算法版本 → 原文、边界、颜色</small></div><div class="node"><b>L2 · 文本翻译</b><small>原文 / 上下文 / 语言 / 引擎 → 译文</small></div></div><figcaption>无第三层持久化图片缓存；原图与视频帧不落盘</figcaption></figure>
+
+<table>
+<thead>
+<tr>
+  <th>缓存层</th>
+  <th>内容与身份</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>L1 OCR + 视觉属性</td>
+  <td>图片内容指纹、原始尺寸、模型/字典/预处理/边界/样式版本；值为原文、语种、置信度、几何、颜色、样式、可靠无文字结果</td>
+</tr>
+<tr>
+  <td>L2 文本翻译</td>
+  <td>原文、必要上下文、源语种、目标语言、引擎/模型/翻译合同版本；值为译文、语义分组映射</td>
+</tr>
+</tbody>
+</table>
+<p>不持久化原始图片、视频帧或翻译后的整张图片；不建立第三层图片缓存。封面可持久化 OCR 元数据及译文；暂停帧默认倾向短期内存缓存，持久化与否待确认。复用现有 IndexedDB、容量管理、LRU/FIFO 和缓存代次保护；独立图像类型及预算待定，不挤占字幕缓存。失败不作为永久无文字结果，可靠无文字结果可缓存；清理后在途任务不得写回旧代次。</p>
+<table>
+<thead>
+<tr>
+  <th>操作</th>
+  <th>OCR</th>
+  <th>翻译</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>刷新/再次访问相同封面且有效命中</td>
+  <td>不重做</td>
+  <td>不重做</td>
+</tr>
+<tr>
+  <td>目标语言或翻译引擎变化</td>
+  <td>复用</td>
+  <td>未命中才翻译</td>
+</tr>
+<tr>
+  <td>调整渲染样式/模糊强度、悬停</td>
+  <td>不重做</td>
+  <td>不重做</td>
+</tr>
+<tr>
+  <td>图片变化、OCR/边界/样式算法升级</td>
+  <td>按版本失效</td>
+  <td>文本与上下文相同可复用</td>
+</tr>
+</tbody>
+</table>
+<p>以下为候选区域数据结构，非已存在接口。矩形坐标采用原图像素 <code>[x,y,w,h]</code>；旋转矩形还需明确角度单位、锚点和原始多边形。图像级合同记录宽高、内容身份、模型版本及区域集合；任务级另有 requestId、scene、页面/帧身份、generation 等。最终字段按现有项目合同确定。</p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;region-001&quot;,
+  &quot;sourceText&quot;: &quot;오늘의 이야기&quot;,
+  &quot;sourceLanguage&quot;: &quot;ko&quot;,
+  &quot;confidence&quot;: 0.98,
+  &quot;geometry&quot;: {
+    &quot;detectionBox&quot;: [95, 196, 158, 42],
+    &quot;recognitionBox&quot;: [98, 198, 152, 38],
+    &quot;tightBox&quot;: [100, 200, 150, 30],
+    &quot;renderBox&quot;: [98, 199, 154, 32],
+    &quot;rotation&quot;: 0
+  },
+  &quot;appearance&quot;: {
+    &quot;fillColor&quot;: &quot;#FFDB4A&quot;,
+    &quot;strokeColor&quot;: &quot;#222222&quot;,
+    &quot;strokeWidth&quot;: 2,
+    &quot;fontWeight&quot;: 800,
+    &quot;alignment&quot;: &quot;center&quot;,
+    &quot;styleSpans&quot;: []
+  },
+  &quot;textGroupId&quot;: &quot;group-001&quot;
+}
+</code></pre>
+<h2 id="s13">13 设置界面</h2>
+<p>在第一版重构后的设置中增加「图像翻译」分类，使用原生风格控件、少边框、清晰层级。两个功能独立开关；暂停画面开启仅代表按钮可用，不代表自动 OCR。封面开启代表自动视口翻译。悬停恢复和原文字颜色保留建议默认开启；独立引擎与目标语言配置建议支持，最终设置默认值及组织方式待确认。普通用户不必选择 Det、Rec、分辨率、并发、量化和执行后端；这些归 OCR Lab。模型资源按需管理。</p>
+<figure class="visual"><div class="settings demo"><h4>图像翻译</h4><small>本地识别，不上传图像。</small><h5>视频画面</h5><label class="settingrow">暂停画面翻译 <input id="setFrame" type="checkbox" role="switch" checked></label><p id="setFrameNote" class="hint">已启用：暂停后点击专用按钮；不会自动识别。</p><h5>视频封面</h5><label class="settingrow">自动翻译封面 <input id="setCover" type="checkbox" role="switch"></label><div id="coveropts" hidden><label class="settingrow">悬停显示原图 <input type="checkbox" role="switch" checked></label></div><h5>翻译设置（布局待确认）</h5><label class="settingrow">翻译引擎<select><option>Chrome 本地</option><option>DeepSeek</option></select></label><label class="settingrow">目标语言<select><option>简体中文</option><option>繁體中文</option><option>English</option><option>日本語</option><option>한국어</option></select></label><label class="settingrow">保留原文字颜色 <input type="checkbox" role="switch" checked></label><h5>本地识别模型</h5><div class="settingrow">OCR 模型 <span class="hint">自动管理</span></div></div><figcaption>可交互设置示意 · 未连接实际扩展；默认值与布局待确认。手动触发已固定，不提供自动暂停选项。</figcaption></figure>
+
+<h2 id="s14">14 OCR Lab 与自主测试</h2>
+<p>Agent 一次性开发独立本地实验工具；用户导入图片并自行运行，电脑计算统计，不消耗 GPT/Gemini 推理额度。Agent 只在编写工具、分析报告和修改算法时参与。正式开发中仍需执行项目要求的自动化测试。实验工具长期保留，不打包进发布扩展。</p>
+<figure class="visual"><div class="demo"><h4>YTT OCR Lab <small>研发测试工具原型</small></h4><label class="drop">选择本地测试图片（预览）<input type="file" id="labfile" accept="image/*" multiple></label><div class="controls"><label>Det 模型<select id="labdet"><option>PP-OCRv6 Tiny</option><option>PP-OCRv5 Mobile</option><option>PP-OCRv6 Small</option><option>Tesseract 内置</option></select></label><label>Rec 模型<select id="labrec"><option>v5 Mobile + Korean</option><option>v6 Small + v5 Korean</option><option>Tesseract Fast</option></select></label><label>后端<select><option>WebGPU</option><option>WASM</option></select></label><label>输入尺寸<select><option>自动</option><option>320×180</option><option>640×360</option><option>1280×720</option></select></label></div><div id="labpreview"><svg id="labillustration" viewBox="0 0 640 360" role="img" aria-label="原始画面示意"><defs><linearGradient id="t7bg" x2="1" y2="1"><stop stop-color="#789ca4"/><stop offset=".55" stop-color="#b4adbe"/><stop offset="1" stop-color="#8e818f"/></linearGradient><filter id="t7blur"><feGaussianBlur stdDeviation="7"/></filter><clipPath id="t7clip"><rect x="16" y="22" width="160" height="34" rx="2"/><rect x="114" y="245" width="412" height="49" rx="2"/><rect x="218" y="307" width="204" height="29" rx="2"/></clipPath></defs><rect width="640" height="360" fill="url(#t7bg)"/><rect x="28" y="20" width="260" height="183" rx="8" fill="#bdc9ba" opacity=".38"/><rect x="320" y="19" width="292" height="185" rx="8" fill="#e3bdc6" opacity=".25"/><g transform="translate(167 0)"><path d="M-142 360 Q-139 208 0 197 Q139 208 142 360" fill="#394854"/><ellipse cx="0" cy="129" rx="63" ry="76" fill="#e9c2aa"/><path d="M-58 143 Q-86 26 -5 35 Q85 23 64 155 L45 76 Q7 110 -45 82Z" fill="#362c30"/><ellipse cx="-21" cy="127" rx="5" ry="4" fill="#453331"/><ellipse cx="22" cy="127" rx="5" ry="4" fill="#453331"/><path d="M-16 162 Q0 177 17 162" stroke="#a96460" stroke-width="3" fill="none"/><path d="M-99 248 L-48 360 M96 248 L52 360" stroke="#a9a2a9" opacity=".4" stroke-width="3"/></g><g transform="translate(465 0)"><path d="M-142 360 Q-139 208 0 197 Q139 208 142 360" fill="#d3bbc9"/><ellipse cx="0" cy="129" rx="63" ry="76" fill="#e9c2aa"/><path d="M-58 143 Q-86 26 -5 35 Q85 23 64 155 L45 76 Q7 110 -45 82Z" fill="#65463c"/><ellipse cx="-21" cy="127" rx="5" ry="4" fill="#453331"/><ellipse cx="22" cy="127" rx="5" ry="4" fill="#453331"/><path d="M-16 162 Q0 177 17 162" stroke="#a96460" stroke-width="3" fill="none"/><path d="M-99 248 L-48 360 M96 248 L52 360" stroke="#a9a2a9" opacity=".4" stroke-width="3"/></g><text x="96" y="49" text-anchor="middle" font-size="24" font-weight="850" fill="#fff" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="152" lengthAdjust="spacingAndGlyphs">최초 공개!</text><text x="320" y="285" text-anchor="middle" font-size="42" font-weight="850" fill="#ffdf53" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="404" lengthAdjust="spacingAndGlyphs">오늘의 특별한 무대</text><text x="320" y="329" text-anchor="middle" font-size="24" font-weight="850" fill="#ff8db8" stroke="#30323b" stroke-width=".8" paint-order="stroke" textLength="196" lengthAdjust="spacingAndGlyphs">절대 놓치지 마!</text><rect x="579" y="333" width="53" height="20" rx="3" fill="#181818" opacity=".9"/><text x="605" y="347" text-anchor="middle" font-size="12" fill="white">12:35</text></svg></div><img id="labuser" alt="用户选择的本地图片预览" hidden><div class="buttonrow"><label><input id="showDet" type="checkbox" checked> 原始检测框</label><label><input id="showTight" type="checkbox" checked> 精修边界</label></div><div class="legend"><span style="--dot:#dfaa55">检测框</span><span style="--dot:#66e2a8">精修框</span></div><p id="labnote" role="status">下方数据仅为演示占位；导入图片仅本地预览，不进行识别。</p><table><thead><tr><th>示意文字</th><th>示意颜色</th></tr></thead><tbody><tr><td>오늘의 특별한 무대</td><td><i class="swatch" style="background:#ffdf53"></i> #FFDF53</td></tr><tr><td>절대 놓치지 마!</td><td><i class="swatch" style="background:#ff8db8"></i> #FF8DB8</td></tr></tbody></table><div class="metrics"><div><small>Det 耗时</small><strong>— ms</strong></div><div><small>Rec 耗时</small><strong>— ms</strong></div><div><small>总耗时</small><strong>— ms</strong></div></div></div><figcaption>OCR Lab 原型 · 可本地预览图片，不含模型，不伪造 OCR 或性能报告</figcaption></figure>
+
+<p>必须支持：单张/批量导入；Det、Rec 组合选择；WebGPU/WASM 切换（Tesseract 单列 WASM 路线）；分辨率调节；原始检测框、精修框、颜色、模糊和译文预览；人工标注真实文本及边界；同图多模型横向比较；冷启动、Det、Rec、端到端、P50/P95 与可测资源统计；JSON/CSV/HTML 导出。真实测试报告注明硬件、Chrome、权重与算法版本、后端及样本范围；不能将模拟结果写成真实推理结果。</p>
+<p>样本逐步积累 100–200 张以上：日韩综艺、K-pop、英文与中文、封面、视频帧、艺术字、粗描边、小字、混排、倾斜、复杂背景、无文字图。建立人工标注子集，保留独立验证样本避免只对开发样本过拟合。自动统计与人工视觉判断相结合。MacBook Air M5 与 Windows RTX 4060 可作为开发测试环境，同时验证 WASM 及较弱设备。性能记录区分冷/热启动、单图/批量、后台与前台；实验网页尽量使用与扩展一致的推理环境。</p>
+<h2 id="s15">15 性能和质量验收</h2>
+<p>以下是候选研发目标，非已经测得的性能或发布承诺。测试集、分辨率、硬件、后端和测量区间需明确。</p>
+<table>
+<thead>
+<tr>
+  <th>指标</th>
+  <th>初步目标/评价方式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>单张封面热态 OCR</td>
+  <td>争取 300ms 内</td>
+</tr>
+<tr>
+  <td>首张封面本地端到端翻译</td>
+  <td>争取 1s 内（语言包和模型已就绪）</td>
+</tr>
+<tr>
+  <td>缓存恢复</td>
+  <td>争取 50ms 内（不含原生图片加载）</td>
+</tr>
+<tr>
+  <td>清晰文字字符准确率</td>
+  <td>争取 ≥95%，使用 CER 与明确归一化规则</td>
+</tr>
+<tr>
+  <td>Det</td>
+  <td>漏检率、误检率、召回率、IoU</td>
+</tr>
+<tr>
+  <td>原文遮盖</td>
+  <td>原文字覆盖完整率及模糊后的残留可辨识度</td>
+</tr>
+<tr>
+  <td>多余遮盖</td>
+  <td>普通清晰文字争取约 30% 以内（示例 12×55 为 32%，非硬阈值）</td>
+</tr>
+<tr>
+  <td>颜色</td>
+  <td>人工标注颜色偏差及可读性</td>
+</tr>
+<tr>
+  <td>原图恢复</td>
+  <td>争取下一渲染帧内，无重新识别</td>
+</tr>
+<tr>
+  <td>非遮盖区域</td>
+  <td>不产生额外图像变化（播放器自身变化除外）</td>
+</tr>
+<tr>
+  <td>性能</td>
+  <td>P50/P95、峰值内存、GPU/CPU、长任务/掉帧、无持续内存增长</td>
+</tr>
+<tr>
+  <td>多标签页</td>
+  <td>共享模型、不会发生错帧或跨页状态污染</td>
+</tr>
+</tbody>
+</table>
+<p>额外遮盖面积建议用 <code>area(renderBox \ groundTruthBox) / area(groundTruthBox)</code>；覆盖率用两者交集相对真实边界面积，同时对原文字残留进行人工检查。需记录模型失败、跳过和未验证样本；置信度不是准确率。全链路验收包括暂停不触发 OCR、专用按钮触发、恢复播放即清理、进度变化使旧结果失效、封面悬停恢复、页面导航和原有功能回归。</p>
+<h2 id="s16">16 工程整合与安全边界</h2>
+<p>以下为逻辑目录草案，非已存在文件；按第二版开发时实际代码与职责进行最小拆分。</p>
+<pre><code class="language-text">src/
+  content/
+    thumbnail-detector.js
+    thumbnail-translation.js
+    thumbnail-renderer.js
+    video-frame-capture.js
+    video-frame-translation.js
+    video-frame-renderer.js
+  background/
+    image-translation.js
+    image-task-scheduler.js
+    image-cache.js
+    ocr-service.js
+  offscreen/
+    offscreen.html
+    offscreen.js
+    ocr-worker.js
+  ocr/
+    detector.js
+    recognizer.js
+    model-manager.js
+    image-preprocessor.js
+    text-grouping.js
+    text-boundary.js
+    text-appearance.js
+  shared/
+    image-text-layout.js
+  vendor/
+    onnxruntime/
+</code></pre>
+<p>复用现有 Service Worker、消息路由、授权、共享请求协调器、缓存、设置与日志等设施。图像业务拥有自己的任务状态；不直接操作字幕会话、标题、评论、直播等内部状态。模型及运行时版本、校验值、许可证、字典与分发权限需核对。新增 CDN/Offscreen 权限保持最小化；MV3 JS/WASM 等可执行代码合规本地打包，不从远程 CDN 执行；模型按需下载的合规性、完整性与来源仍待研究。云端请求仍走受信任后台路径，不能泄露 API Key、原始像素或非必要上下文。</p>
+<h3>未来开发指令必须包含的项目强制规范</h3>
+<p>以下是交接约束，不授权现在执行。未来每一份 Codex 或其他编程代理开发指令均必须把这些要求写入正文并作为验收条件，不能假设代理记得本次聊天：</p>
+<ol>
+<li>开发前读取并遵守 <code>AGENTS.md</code>，按需核对 <code>docs/PROJECT_MAP.md</code>、<code>docs/CONTRACTS.md</code>、<code>docs/STATUS.md</code>；遵循现有架构、模块职责、接口合同、状态所有权、安全边界和开发流程。</li>
+<li>开发前检查 Git 状态与改动范围，定位合同和代码，执行最小必要修改及相关测试验证；不跳过必要步骤。</li>
+<li>每次开发结束检查 README、项目地图、接口合同、状态记录等，实质变化同步更新，否则明确说明无需更新。</li>
+<li>独立功能或修复单独提交，粒度遵守 <code>AGENTS.md</code>；不合并无关任务、不删除已有工作、不擅自推送远程。</li>
+<li>不擅自删减功能、更改已确认交互、扩大范围或重构无关模块；偏离方案先说明原因并取得确认。</li>
+<li>提供可核查报告：实际修改、实际测试与结果、文档检查与更新、Git 提交记录及未验证部分；不得将未执行事项写成已完成。</li>
+<li>所有 Chrome 自动化测试（Shorts、普通视频、字幕、评论及其他浏览器测试）默认静音：公共启动入口添加 <code>--mute-audio</code>，测试使用的 HTMLVideoElement 额外 <code>muted = true</code>；刷新、Shorts 切换、SPA 导航和新视频加载后仍静音。不修改操作系统音量，不破坏播放与字幕同步，不在每个测试中重复实现。</li>
+</ol>
+<h2 id="s17">17 第二版开发顺序</h2>
+<figure class="visual"><div class="roadmap"><div><span>00</span><b>第一版发布</b></div><div><span>01</span><b>OCR Lab 与像素读取验证</b></div><div><span>02</span><b>模型选型</b></div><div><span>03</span><b>最小边界与颜色</b></div><div><span>04</span><b>单图原型</b></div><div><span>05</span><b>共享 OCR 服务</b></div><div><span>06</span><b>暂停画面翻译</b></div><div><span>07</span><b>封面自动翻译</b></div><div><span>08</span><b>设置及性能优化</b></div><div><span>09</span><b>完整回归与发布</b></div></div><figcaption>阶段门槛驱动 · 第一版稳定后再启动第二版</figcaption></figure>
+
+<table>
+<thead>
+<tr>
+  <th>顺序</th>
+  <th>任务</th>
+  <th>阶段退出条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>0</td>
+  <td>第一版正式发布</td>
+  <td>稳定基线、工程合同及发布记录可用；不提前引入 OCR</td>
+</tr>
+<tr>
+  <td>1</td>
+  <td>OCR Lab 与像素读取可行性</td>
+  <td>本地导入、模型运行、报告导出；尽早确认视频帧/CDN 读取边界</td>
+</tr>
+<tr>
+  <td>2</td>
+  <td>模型选型</td>
+  <td>同一测试集对比 A/B/C/D、语种路由、后端和体积</td>
+</tr>
+<tr>
+  <td>3</td>
+  <td>最小边界及颜色提取</td>
+  <td>有人工标注与视觉样本，覆盖与面积双重评价</td>
+</tr>
+<tr>
+  <td>4</td>
+  <td>单图翻译原型</td>
+  <td>OCR、翻译、局部模糊、颜色、排版闭环</td>
+</tr>
+<tr>
+  <td>5</td>
+  <td>共享 OCR 服务</td>
+  <td>验证 MV3 生命周期、任务协议、资源释放、安全</td>
+</tr>
+<tr>
+  <td>6</td>
+  <td>暂停画面翻译</td>
+  <td>专用手动按钮、帧身份、覆盖层、恢复播放与字幕兼容</td>
+</tr>
+<tr>
+  <td>7</td>
+  <td>封面自动翻译</td>
+  <td>DOM 适配、视口调度、悬停、缓存及多标签页</td>
+</tr>
+<tr>
+  <td>8</td>
+  <td>设置与性能优化</td>
+  <td>新增独立分类、资源限制、长时间浏览测试</td>
+</tr>
+<tr>
+  <td>9</td>
+  <td>第二版发布</td>
+  <td>第一版全量回归、新功能验收、许可证与发布检查</td>
+</tr>
+</tbody>
+</table>
+<p>第一版修复可独立维护，不等待第二版完成。每阶段在质量门槛通过后推进，避免一开始就将所有技术同时集成。</p>
+<h2 id="s18">18 决策清单与待验证事项</h2>
+<p>以下为用户认可的设计方向；非实测参数、备选模型和待定 UI 不因整体确认而变成硬性实现结论。</p>
+<figure class="visual"><div class="demo review"><div class="metrics"><div><small>本地复核进度</small><strong id="reviewCount">0 / 17</strong></div><button id="checkAll">全部勾选</button><button id="clearReview">清空</button><button id="copyReview">复制清单</button></div><progress id="reviewProgress" value="0" max="17"></progress><label><input type="checkbox" data-review="0"> 第二版才引入图像识别</label><label><input type="checkbox" data-review="1"> 暂停后点击专用按钮（唯一触发）</label><label><input type="checkbox" data-review="2"> 共享本地 OCR</label><label><input type="checkbox" data-review="3"> 优先轻量 PaddleOCR，Tesseract 对照</label><label><input type="checkbox" data-review="4"> OCR Lab 由用户本机运行实验</label><label><input type="checkbox" data-review="5"> 封面视口优先自动翻译</label><label><input type="checkbox" data-review="6"> 紧贴文字矩形模糊，内部间隙正常模糊</label><label><input type="checkbox" data-review="7"> 识别框和渲染框独立</label><label><input type="checkbox" data-review="8"> 区域颜色与相对字号保留</label><label><input type="checkbox" data-review="9"> 不修复背景、不生成式重建、不做字形遮罩</label><label><input type="checkbox" data-review="10"> 封面悬停立即恢复原图</label><label><input type="checkbox" data-review="11"> 不持久化原始或翻译图片</label><label><input type="checkbox" data-review="12"> 两级缓存</label><label><input type="checkbox" data-review="13"> 复用第一版文本翻译</label><label><input type="checkbox" data-review="14"> 云端仅必要文本</label><label><input type="checkbox" data-review="15"> 多标签页共享计算</label><label><input type="checkbox" data-review="16"> 暂停画面先于封面开发</label><small id="copyStatus" role="status"></small></div><figcaption>复核工具 · 勾选仅记录本地阅读进度，不改变技术方案或项目状态</figcaption></figure>
+
+<table>
+<thead>
+<tr>
+  <th>编号</th>
+  <th>状态</th>
+  <th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Q01</td>
+  <td><strong>已确认</strong></td>
+  <td>暂停后点击专用按钮，唯一手动触发方式；取消自动暂停识别</td>
+</tr>
+<tr>
+  <td>Q02</td>
+  <td>待设计</td>
+  <td>专用按钮确切位置、图标和可用状态</td>
+</tr>
+<tr>
+  <td>Q03</td>
+  <td>待设计</td>
+  <td>暂停画面原图即时切换入口</td>
+</tr>
+<tr>
+  <td>Q04</td>
+  <td>待确认</td>
+  <td>Shorts 暂停画面适配范围和阶段</td>
+</tr>
+<tr>
+  <td>Q05</td>
+  <td>建议</td>
+  <td>两个场景独立翻译引擎设置</td>
+</tr>
+<tr>
+  <td>Q06</td>
+  <td>建议</td>
+  <td>两个场景独立目标语言设置</td>
+</tr>
+<tr>
+  <td>Q07</td>
+  <td>待实验</td>
+  <td>OCR 最终模型及字典组合</td>
+</tr>
+<tr>
+  <td>Q08</td>
+  <td>待实验</td>
+  <td>FP16 / INT8 是否采用</td>
+</tr>
+<tr>
+  <td>Q09</td>
+  <td>待实验</td>
+  <td>WebGPU / WASM 默认后端</td>
+</tr>
+<tr>
+  <td>Q10</td>
+  <td>待实验</td>
+  <td>2×2 拼图或真实 Batch 是否采用</td>
+</tr>
+<tr>
+  <td>Q11</td>
+  <td>待实验</td>
+  <td>多语种 Rec 路由</td>
+</tr>
+<tr>
+  <td>Q12</td>
+  <td>待验证</td>
+  <td>模型随包或按需下载的体积与合规</td>
+</tr>
+<tr>
+  <td>Q13</td>
+  <td>待确定</td>
+  <td>封面缓存容量与类型预算</td>
+</tr>
+<tr>
+  <td>Q14</td>
+  <td>待确定</td>
+  <td>暂停画面缓存是否持久化；倾向短期内存</td>
+</tr>
+<tr>
+  <td>Q15</td>
+  <td>后续优化</td>
+  <td>行内多色精确语义映射</td>
+</tr>
+<tr>
+  <td>Q16</td>
+  <td>原则确定，路径待验证</td>
+  <td>无法读取像素则保留原图、合理提示；不绕过安全限制</td>
+</tr>
+<tr>
+  <td>Q17</td>
+  <td>待验证</td>
+  <td>内嵌画面文字与原生/YTT 字幕重叠处理</td>
+</tr>
+<tr>
+  <td>Q18</td>
+  <td>待设计</td>
+  <td>译文过长无法在原区域可读显示时的回退</td>
+</tr>
+</tbody>
+</table>
+<p><strong>归档结论：</strong> 第一版专注文本翻译和正式发布；第二版采用共享本地 OCR、最小矩形局部模糊、按区域颜色还原、两级缓存。暂停画面必须由专用按钮手动触发，封面开启后自动视口翻译。先由 Agent 建立 OCR Lab，再由用户本机自主运行模型和算法实验，随后按单帧 → 封面的顺序开发。本文记录产品和技术决策，不代表任何代码已实现或测试通过。</p>
+</article></main><footer>YTT 技术设计储备文档 · 修订 1.0 · 离线自包含 HTML · 所有图示仅为原型</footer><script>
+const $=id=>document.getElementById(id);
+function updateBounds(){let w=+$('bw').value,h=+$('bh').value,x=+$('bx').value,y=+$('by').value;for(const id of ['bw','bh','bx','by'])$(id+'out').textContent=$(id).value+' px';let s=Math.min(370/(w+2*x),110/(h+2*y));for(const [id,W,H] of [['bcliprect',w+2*x,h+2*y],['renderrect',w+2*x,h+2*y],['tightrect',w,h]]){let e=$(id);e.setAttribute('x',240-W*s/2);e.setAttribute('y',72-H*s/2);e.setAttribute('width',W*s);e.setAttribute('height',H*s)}for(const id of ['oldtext','newtext']){let e=$(id);e.setAttribute('font-size',h*s*.85);e.setAttribute('textLength',w*s*.96);e.setAttribute('lengthAdjust','spacingAndGlyphs')}$('bsize').textContent=(h+2*y)+' × '+(w+2*x)+' px';$('barea').textContent=(((w+2*x)*(h+2*y)/(w*h)-1)*100).toFixed(1)+'%'}
+for(const id of ['bw','bh','bx','by'])$(id).addEventListener('input',updateBounds);$('breset').onclick=()=>{for(const [k,v] of Object.entries({bw:50,bh:10,bx:2.5,by:1}))$(k).value=v;updateBounds()};updateBounds();
+let paused=false,translated=false,original=false;function updateFrame(){ $('playtoggle').textContent=paused?'继续播放':'暂停视频';$('frameocr').disabled=!paused;$('frameoriginal').disabled=!translated;$('frameoriginal').textContent=original?'恢复译文':'查看原画面';$('frameorig').toggleAttribute('hidden',translated&&!original);$('frametrans').toggleAttribute('hidden',!translated||original);$('framestate').textContent=!paused?'播放中 · 不执行 OCR':!translated?'已暂停 · 尚未触发 OCR，请点击画面翻译':original?'查看原画面 · 不重复 OCR':'翻译覆盖层已显示（模拟）';} $('playtoggle').onclick=()=>{paused=!paused;translated=false;original=false;updateFrame()};$('frameocr').onclick=()=>{if(paused){translated=true;original=false;updateFrame()}};$('frameoriginal').onclick=()=>{original=!original;updateFrame()};$('seek').onclick=()=>{translated=false;original=false;updateFrame();$('framestate').textContent='进度变化 · 旧任务已失效，不自动识别'};updateFrame();
+let coverManual=false,coverHover=false,coverFocus=false;function updateCover(){let o=coverManual||coverHover||coverFocus;$('coverorig').toggleAttribute('hidden',!o);$('covertrans').toggleAttribute('hidden',o);$('coverstate').textContent=o?'当前：原始封面':'当前：翻译封面';$('coverToggle').textContent=coverManual?'恢复自动显示':'查看原图';$('coverToggle').setAttribute('aria-pressed',String(coverManual))}$('coverpreview').addEventListener('mouseenter',()=>{coverHover=true;updateCover()});$('coverpreview').addEventListener('mouseleave',()=>{coverHover=false;updateCover()});$('coverpreview').addEventListener('focus',()=>{coverFocus=true;updateCover()});$('coverpreview').addEventListener('blur',()=>{coverFocus=false;updateCover()});$('coverToggle').onclick=()=>{coverManual=!coverManual;updateCover()};updateCover();
+$('setFrame').onchange=()=>{$('setFrameNote').textContent=$('setFrame').checked?'已启用：暂停后点击专用按钮；不会自动识别。':'已关闭：专用按钮不可用。'};$('setCover').onchange=()=>{$('coveropts').hidden=!$('setCover').checked};
+const labSvg=$('labillustration');for(const [name,color,dash,boxes] of [['det','#dfaa55','7 4',[[95,235,450,68],[205,300,230,42]]],['tight','#66e2a8','',[[114,245,412,49],[218,307,204,29]]]]){let g=document.createElementNS('http://www.w3.org/2000/svg','g');g.id='lab-'+name;for(const [x,y,w,h] of boxes){let r=document.createElementNS('http://www.w3.org/2000/svg','rect');for(const [k,v] of Object.entries({x,y,width:w,height:h,fill:'none',stroke:color,'stroke-width':2,'stroke-dasharray':dash}))r.setAttribute(k,v);g.appendChild(r)}labSvg.appendChild(g)}$('showDet').onchange=()=>{$('lab-det').style.display=$('showDet').checked?'':'none'};$('showTight').onchange=()=>{$('lab-tight').style.display=$('showTight').checked?'':'none'};let imageUrl=null;$('labfile').onchange=()=>{if(imageUrl)URL.revokeObjectURL(imageUrl);let files=$('labfile').files;if(!files.length){$('labuser').hidden=true;labSvg.removeAttribute('hidden');return}imageUrl=URL.createObjectURL(files[0]);$('labuser').src=imageUrl;$('labuser').hidden=false;labSvg.setAttribute('hidden','');$('labnote').textContent=`已选择 ${files.length} 张图片，仅显示首张本地预览；下面仍是示意数据，不是该图片的 OCR 结果。`};
+const checks=[...document.querySelectorAll('[data-review]')];try{const prev=JSON.parse(localStorage.getItem('ytt-v2-review-v1')||'[]');checks.forEach((c,i)=>c.checked=Boolean(prev[i]))}catch(e){}function reviewUpdate(){let n=checks.filter(c=>c.checked).length;$('reviewCount').textContent=n+' / '+checks.length;$('reviewProgress').value=n;try{localStorage.setItem('ytt-v2-review-v1',JSON.stringify(checks.map(c=>c.checked)))}catch(e){}}checks.forEach(c=>c.onchange=reviewUpdate);$('checkAll').onclick=()=>{checks.forEach(c=>c.checked=true);reviewUpdate()};$('clearReview').onclick=()=>{checks.forEach(c=>c.checked=false);reviewUpdate()};$('copyReview').onclick=async()=>{const txt=checks.map(c=>(c.checked?'- [x] ':'- [ ] ')+c.parentElement.textContent.trim()).join('\n');try{await navigator.clipboard.writeText(txt);$('copyStatus').textContent='已复制'}catch(e){const a=document.createElement('textarea');a.value=txt;$('copyStatus').replaceChildren(a);a.focus();a.select();$('copyStatus').append('请手动复制选中的清单。')}};reviewUpdate();
+if('IntersectionObserver'in window){let obs=new IntersectionObserver(entries=>{for(const e of entries){if(e.isIntersecting){document.querySelectorAll('aside a').forEach(a=>a.classList.toggle('active',a.hash==='#'+e.target.id))}}},{rootMargin:'-10% 0px -65% 0px'});document.querySelectorAll('article h2').forEach(e=>obs.observe(e))}
+</script></body></html>

@@ -1,0 +1,159 @@
+{
+  "manifest_version": 3,
+  "minimum_chrome_version": "140",
+  "name": "YouTube Translation Tool",
+  "version": "1.1.0",
+  "description": "翻译 YouTube 字幕、视频标题、社区帖子和评论，支持直播聊天发送前翻译、双语字幕和自定义字幕样式。",
+  "action": {
+    "default_title": "YouTube Translation Tool",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "options_ui": {
+    "page": "src/settings/settings.html",
+    "open_in_tab": true
+  },
+  "background": {
+    "service_worker": "src/background/service-worker.js"
+  },
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://www.youtube.com/*",
+    "https://api.deepseek.com/*",
+    "https://generativelanguage.googleapis.com/*"
+  ],
+  "optional_host_permissions": [
+    "https://github.com/*",
+    "https://release-assets.githubusercontent.com/*"
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "icons/icon16.png",
+        "icons/icon32.png",
+        "icons/icon48.png",
+        "icons/icon128.png",
+        "icons/player-translate.svg",
+        "icons/translate_32dp_FFFFFF_FILL0_wght400_GRAD0_opsz40.svg",
+        "src/panel/panel.html",
+        "src/panel/panel.css",
+        "src/panel/panel.js",
+        "src/panel/assets/kyoto.jpg",
+        "src/panel/assets/coast.jpg",
+        "src/shared/subtitle-appearance.js",
+        "src/shared/subtitle-fonts.js",
+        "src/shared/constants.js",
+        "src/shared/messages.js",
+        "src/shared/utils.js",
+        "src/shared/ui-language.js",
+        "src/shared/logger.js",
+        "src/shared/debug-context.js"
+      ],
+      "matches": ["https://www.youtube.com/*"]
+    }
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "exclude_matches": ["https://www.youtube.com/live_chat*"],
+      "js": [
+        "src/injected/page-bridge.js",
+        "src/injected/youtube-guide-shorts.js",
+        "src/injected/youtube-channel-identity.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "exclude_matches": ["https://www.youtube.com/live_chat*"],
+      "js": [
+        "src/shared/subtitle-fonts.js",
+        "src/shared/subtitle-appearance.js",
+        "src/shared/constants.js",
+        "src/shared/messages.js",
+        "src/shared/utils.js",
+        "src/shared/debug-context.js",
+        "src/shared/local-translation-protocol.js",
+        "src/shared/logger.js",
+        "src/shared/ui-language.js",
+        "src/content/local-translator.js",
+        "src/content/chrome-local-executor.js",
+        "src/content/youtube-interface.js",
+        "src/content/youtube-player-controls.js",
+        "src/content/subtitle-parser.js",
+        "src/content/external-subtitle-parser.js",
+        "src/content/youtube-caption-reader.js",
+        "src/content/subtitle-overlay.js",
+        "src/content/subtitle-exporter.js",
+        "src/content/translation-controller.js",
+        "src/content/native-panel-translation.js",
+        "src/content/player-panel-host.js",
+        "src/content/subtitle-session.js",
+        "src/content/content.js",
+        "src/content/comment-translation.js",
+        "src/content/community-post-translation.js",
+        "src/content/draft-composer.js",
+        "src/content/comment-composer-translation.js",
+        "src/content/title-detector.js",
+        "src/content/title-registry.js",
+        "src/content/title-debug.js",
+        "src/content/video-title-translation.js",
+        "src/content/watch-description-diagnostics.js",
+        "src/content/video-description-translation.js",
+        "src/content/channel-name-translation.js",
+        "src/content/channel-description-translation.js",
+        "src/content/page-translation-button.js"
+      ],
+      "css": [
+        "src/content/youtube-interface.css",
+        "src/content/subtitle-presentation.css",
+        "src/content/native-panel-translation.css",
+        "src/content/comment-translation.css",
+        "src/content/comment-composer-translation.css",
+        "src/content/title-debug.css",
+        "src/content/video-title-translation.css",
+        "src/content/video-description-translation.css",
+        "src/content/channel-name-translation.css",
+        "src/content/channel-description-translation.css"
+      ],
+      "world": "ISOLATED",
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://www.youtube.com/live_chat*"],
+      "all_frames": true,
+      "js": [
+        "src/shared/constants.js",
+        "src/shared/messages.js",
+        "src/shared/utils.js",
+        "src/shared/debug-context.js",
+        "src/shared/local-translation-protocol.js",
+        "src/shared/live-chat-cloud-protocol.js",
+        "src/shared/ui-language.js",
+        "src/content/draft-composer.js",
+        "src/content/local-translator.js",
+        "src/content/chrome-local-executor.js",
+        "src/content/live-chat-translation.js",
+        "src/content/live-chat-cloud-receiver.js",
+        "src/content/live-chat-receiver-translation.js"
+      ],
+      "css": [
+        "src/content/comment-composer-translation.css",
+        "src/content/live-chat-translation.css"
+      ],
+      "world": "ISOLATED",
+      "run_at": "document_idle"
+    }
+  ]
+}

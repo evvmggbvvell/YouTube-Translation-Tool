@@ -1,0 +1,47 @@
+.DS_Store
+
+# 本地配置、凭据和诊断记录
+.env
+.env.*
+.env-*
+*.env
+.envrc
+*.local
+*.local.*
+.idea/
+.vscode/
+.netrc
+.npmrc
+.pypirc
+.git-credentials
+credentials.json
+secrets.json
+id_rsa
+id_ed25519
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.log
+*.har
+
+# 临时文件、浏览器测试配置和发布产物
+*.swp
+*.tmp
+*~
+__pycache__/
+*.pyc
+node_modules/
+yst-title-tests-*/
+/build/
+/dist/
+/coverage/
+*.zip
+*.crx
+
+# macOS 元数据、Python 检查缓存和浏览器测试资料
+._*
+.pytest_cache/
+ytt-title-tests-*/
+ytt-release-*/

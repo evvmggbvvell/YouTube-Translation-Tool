@@ -1,0 +1,38 @@
+:root {
+  --ytt-title-toggle-color: light-dark(#606060, #aaa);
+  --ytt-title-toggle-hover-color: light-dark(#0f0f0f, #f1f1f1);
+}
+
+:root[dark],
+ytd-app[dark] {
+  --ytt-title-toggle-color: #aaa;
+  --ytt-title-toggle-hover-color: #f1f1f1;
+}
+
+button.ytt-video-title-original-toggle {
+  display: block;
+  width: fit-content;
+  margin-block: 3px 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--yt-spec-text-secondary, var(--ytt-title-toggle-color));
+  font: inherit;
+  font-size: 12px;
+  font-weight: 400;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button.ytt-video-title-original-toggle:hover {
+  color: var(--yt-spec-text-primary, var(--ytt-title-toggle-hover-color));
+  text-decoration: none;
+}
+
+button.ytt-video-title-original-toggle.ytt-search-card-toggle {
+  margin-block: 6px 0;
+}
+
+ytd-playlist-panel-renderer[collapsed] button.ytt-video-title-original-toggle {
+  display: none;
+}

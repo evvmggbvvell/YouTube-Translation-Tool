@@ -1,0 +1,755 @@
+.ytt-chat-composer,
+.ytt-chat-composer-toggle {
+  --ytt-draft-ink: var(--yt-live-chat-primary-text-color, var(--yt-spec-text-primary, #0f0f0f));
+  --ytt-draft-surface: var(--yt-spec-base-background, #fff);
+  --ytt-draft-control: var(--yt-spec-10-percent-layer, #0000000d);
+  color: var(--ytt-draft-ink);
+  color-scheme: light;
+}
+
+html[dark] :is(.ytt-chat-composer, .ytt-chat-composer-toggle) {
+  --ytt-draft-ink: var(--yt-live-chat-primary-text-color, var(--yt-spec-text-primary, #f1f1f1));
+  --ytt-draft-surface: var(--yt-spec-base-background, #0f0f0f);
+  --ytt-draft-control: var(--yt-spec-10-percent-layer, #ffffff1a);
+  color-scheme: dark;
+}
+
+.ytt-chat-composer {
+  --ytt-inline-text: var(--ytt-draft-ink);
+  --ytt-inline-muted: var(--ytt-draft-ink);
+  display: grid;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  min-block-size: 0;
+  align-content: start;
+  margin: 0;
+  padding-block: 0 6px;
+  padding-inline: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: var(--yt-live-chat-font-size, 13px);
+  line-height: 1.45;
+}
+
+.ytt-chat-composer[hidden],
+.ytt-chat-composer [hidden] {
+  display: none !important;
+}
+
+.ytt-chat-composer-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto var(--ytt-chat-right-col, 54px);
+  align-items: center;
+  min-inline-size: 0;
+  padding-inline-start: 10px;
+  padding-inline-end: 0;
+}
+
+.ytt-chat-composer-lang-group {
+  grid-column: 1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin-inline-end: 6px;
+}
+
+.ytt-chat-composer-count {
+  grid-column: 2;
+  justify-self: end;
+  margin-inline-end: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--yt-live-chat-secondary-text-color, var(--yt-spec-text-secondary, currentColor));
+  font-size: 12px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.ytt-chat-composer-row:has(> .ytt-chat-composer-replace[hidden]) .ytt-chat-composer-count {
+  margin-inline-end: 4px;
+}
+
+.ytt-chat-composer-translate {
+  grid-column: 3;
+  justify-self: end;
+  white-space: nowrap;
+}
+
+.ytt-chat-composer-row:has(> .ytt-chat-composer-replace[hidden]) .ytt-chat-composer-translate,
+.ytt-chat-composer-row > .ytt-chat-composer-translate[hidden] {
+  grid-column: 4;
+  justify-self: center;
+}
+
+.ytt-chat-composer-replace {
+  grid-column: 4;
+  justify-self: center;
+  white-space: nowrap;
+}
+
+.ytt-chat-composer-row:has(> .ytt-chat-composer-translate[hidden]) .ytt-chat-composer-replace {
+  grid-column: 3 / 5;
+  justify-self: end;
+  margin-inline-end: 4px;
+}
+
+.ytt-chat-composer-row > button {
+  grid-row: 1;
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  min-block-size: 28px;
+  padding: 2px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ytt-draft-control);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* 以翻译与替换标签的自然行高确定行高，避免单行译文改变操作栏高度。 */
+.ytt-chat-composer-row > :is(.ytt-chat-composer-translate, .ytt-chat-composer-replace)[hidden] {
+  display: block !important;
+  visibility: hidden;
+}
+
+.ytt-chat-composer-row[data-ytt-action-aligned]:has(> .ytt-chat-composer-replace[hidden])
+  > .ytt-chat-composer-translate,
+.ytt-chat-composer-row[data-ytt-action-aligned] > .ytt-chat-composer-translate[hidden],
+.ytt-chat-composer-row[data-ytt-action-aligned] > .ytt-chat-composer-replace {
+  inline-size: max-content;
+  max-inline-size: var(--ytt-chat-action-max-width);
+  translate: var(--ytt-chat-action-x, 0px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ytt-chat-composer-row button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.ytt-chat-composer-row .ytt-chat-composer-replace {
+  background: var(--ytt-draft-ink);
+  color: var(--ytt-draft-surface);
+}
+
+.ytt-chat-composer-translate[aria-busy="true"] {
+  animation: ytt-chat-draft-busy 1s alternate infinite;
+}
+
+@keyframes ytt-chat-draft-busy {
+  to {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ytt-chat-composer-translate[aria-busy="true"] {
+    animation: none;
+  }
+}
+
+.ytt-chat-composer-result {
+  min-block-size: 1lh;
+}
+
+.ytt-chat-composer:has(> .ytt-custom-prompt-panel:not([hidden])) {
+  padding-block-start: 6px;
+}
+
+.ytt-custom-prompt-panel:not([hidden]) + .ytt-chat-composer-result {
+  margin-block-start: 6px;
+}
+
+.ytt-chat-composer-copy-again {
+  appearance: none;
+  display: inline-flex;
+  vertical-align: baseline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ytt-chat-composer .ytt-comment-inline-text {
+  margin-inline-start: var(--ytt-chat-preview-start, 22px);
+  margin-inline-end: var(--ytt-chat-preview-end, 54px);
+}
+
+.ytt-chat-composer .ytt-comment-inline-text:not([data-ytt-clamped]) {
+  max-block-size: 25vh;
+  overflow: auto;
+}
+
+.ytt-chat-composer .ytt-comment-inline-toggle {
+  margin-block-start: 6px;
+  margin-inline-start: var(--ytt-chat-preview-start, 22px);
+}
+
+.ytt-chat-composer-status {
+  margin-block-start: 6px;
+  margin-inline-start: var(--ytt-chat-preview-start, 22px);
+  margin-inline-end: var(--ytt-chat-preview-end, 54px);
+  color: var(--yt-live-chat-secondary-text-color, var(--yt-spec-text-secondary, currentColor));
+  overflow-wrap: anywhere;
+}
+
+yt-live-chat-message-input-renderer[data-ytt-composer-active] {
+  padding-inline-start: 10px !important;
+  padding-inline-end: 10px !important;
+}
+
+yt-live-chat-message-input-renderer[data-ytt-composer-active] :is(#avatar, #author-photo),
+yt-live-chat-message-input-renderer[data-ytt-composer-active]
+  :is(#avatar-container, #author-photo-container):has(:is(#avatar, #author-photo)) {
+  display: none !important;
+}
+
+yt-live-chat-message-input-renderer[data-ytt-composer-active] > #container,
+yt-live-chat-message-input-renderer[data-ytt-composer-active] #top,
+yt-live-chat-message-input-renderer[data-ytt-composer-active] [data-ytt-composer-ancestor],
+yt-live-chat-message-input-renderer[data-ytt-composer-active] [data-ytt-composer-row] {
+  margin-inline: 0 !important;
+  padding-inline: 0 !important;
+}
+
+yt-live-chat-message-input-renderer[data-ytt-composer-active] [data-ytt-composer-row] {
+  column-gap: 0 !important;
+}
+
+yt-live-chat-message-input-renderer[data-ytt-composer-active] [data-ytt-input-wrap],
+yt-live-chat-message-input-renderer[data-ytt-composer-active] #input-container {
+  flex: 1 1 auto !important;
+  min-inline-size: 0 !important;
+  margin-inline: 0 !important;
+}
+
+yt-live-chat-message-input-renderer[data-ytt-composer-active] [data-ytt-input-wrap] {
+  padding-inline: 0 !important;
+}
+
+yt-live-chat-message-input-renderer[data-ytt-composer-active] #input-container {
+  padding-inline-end: 0 !important;
+}
+
+yt-live-chat-message-input-renderer[data-ytt-composer-active] [data-ytt-right-col] {
+  position: relative;
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 0 0 auto !important;
+  inline-size: auto !important;
+  min-inline-size: 0!important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 2px;
+  margin-inline: 0 !important;
+  padding-inline: 0 !important;
+}
+
+yt-live-chat-message-input-renderer[data-ytt-composer-active]
+  [data-ytt-right-col][data-ytt-picker-only] {
+  flex: 0 0 auto !important;
+  inline-size: auto !important;
+  min-inline-size: 0 !important;
+  justify-content: center !important;
+}
+
+yt-live-chat-message-input-renderer[data-ytt-composer-active]
+  [data-ytt-right-col][data-ytt-picker-only]
+  #picker-buttons-container:not([hidden]) {
+  align-items: center !important;
+  justify-content: center !important;
+  flex: none !important;
+  inline-size: 36px !important;
+  inline-size: max-content !important;
+  min-inline-size: 0 !important;
+  margin-inline: 0 !important;
+  padding-inline: 0 !important;
+  translate: var(--ytt-chat-picker-x, 0px) var(--ytt-chat-picker-y, 0px);
+}
+
+/* 双原生按钮间距统一为 4px */
+yt-live-chat-message-input-renderer[data-ytt-composer-active]:not([data-ytt-paid-swap])
+  [data-ytt-right-col]:not([data-ytt-picker-only])
+  #picker-buttons
+  > :is(#product-picker, yt-reaction-control-panel-overlay-view-model) {
+  margin-inline-start: 4px !important;
+}
+
+/* 原生礼物按钮间距统一为 4px */
+yt-live-chat-message-input-renderer[data-ytt-composer-active]
+  #picker-buttons-container > #jewels-gifts-button {
+  margin-inline-start: 4px !important;
+}
+
+/* 双原生按钮与输入框垂直中心对齐 */
+yt-live-chat-message-input-renderer[data-ytt-composer-active]:not([data-ytt-paid-swap])
+  [data-ytt-right-col]:not([data-ytt-picker-only])
+  #picker-buttons-container {
+  translate: 0 -2px;
+}
+
+yt-live-chat-message-input-renderer[data-ytt-composer-active][data-ytt-paid-swap]
+  [data-ytt-right-col] {
+  justify-content: center !important;
+  gap: 0;
+}
+
+yt-live-chat-message-input-renderer[data-ytt-composer-active][data-ytt-paid-swap] #count-container {
+  position: absolute !important;
+  inline-size: 1px !important;
+  block-size: 1px !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+yt-live-chat-message-input-renderer[data-ytt-composer-active][data-ytt-paid-swap]
+  #picker-buttons-container {
+  display: flex !important;
+  order: -1 !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: none !important;
+  inline-size: 36px !important;
+  min-inline-size: 36px !important;
+  block-size: 36px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  translate: var(--ytt-chat-picker-x, 0px) 0px;
+}
+
+yt-live-chat-message-input-renderer[data-ytt-composer-active][data-ytt-paid-swap]
+  #picker-buttons-container
+  > :not(#product-picker):not(:has(#product-picker)),
+yt-live-chat-message-input-renderer[data-ytt-composer-active][data-ytt-paid-swap]
+  #picker-buttons
+  > :not(#product-picker) {
+  display: none !important;
+}
+
+yt-live-chat-message-input-renderer[data-ytt-composer-active][data-ytt-paid-swap]
+  :is(#picker-buttons, #product-picker) {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: none !important;
+  inline-size: 36px !important;
+  min-inline-size: 36px !important;
+  block-size: 36px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+yt-live-chat-message-input-renderer[data-ytt-composer-active] [data-ytt-send-wrap] {
+  flex: none !important;
+  min-inline-size: 0 !important;
+  inline-size: auto !important;
+  margin-inline: 0 !important;
+  padding-inline: 0 !important;
+}
+
+yt-live-chat-message-input-renderer[data-ytt-composer-active]
+  [data-ytt-right-col]
+  :is(#count-container, #count) {
+  order: -1;
+  text-align: center;
+  line-height: 1.2;
+}
+
+yt-live-chat-message-input-renderer[data-ytt-composer-active]
+  :is(#count-container, #count, #message-buttons, #send-button) {
+  min-inline-size: 0 !important;
+  margin-inline: 0 !important;
+  padding-inline: 0 !important;
+}
+
+yt-live-chat-message-input-renderer[data-ytt-composer-active] #send-button {
+  position: relative;
+  inset-inline-start: var(--ytt-chat-send-shift, 0px);
+}
+
+yt-live-chat-message-input-renderer[data-ytt-composer-active]
+  [data-ytt-composer-row]:not(:has(#input-container[data-ytt-tools-stacked])) {
+  align-items: center;
+  min-block-size: 42px !important;
+}
+
+
+/* 单层与双层共用相同的宽度分配 */
+yt-live-chat-message-input-renderer
+  #input-container:has(> .ytt-chat-composer-toggle) {
+  display: grid !important;
+  grid-template-columns:
+    minmax(0, 1fr)
+    var(--ytt-chat-button-size, 36px)
+    4px
+    var(--ytt-chat-button-size, 36px);
+  column-gap: 0 !important;
+  row-gap: 0 !important;
+  min-inline-size: 0;
+  padding-block: 0 !important;
+  padding-inline-end: 0 !important;
+  align-items: center !important;
+}
+
+/* 共用文字区域 */
+yt-live-chat-message-input-renderer
+  #input-container:has(> .ytt-chat-composer-toggle)
+  > :is(yt-live-chat-text-input-field-renderer, #input[contenteditable]) {
+  grid-column: 1;
+  min-inline-size: 0 !important;
+  inline-size: 100%;
+  box-sizing: border-box;
+  margin-inline: 0 !important;
+  padding-inline-end: 0 !important;
+  align-self: center;
+}
+
+yt-live-chat-message-input-renderer
+  #input-container:has(> .ytt-chat-composer-toggle)
+  #input[contenteditable] {
+  min-inline-size: 0;
+  inline-size: 100%;
+  box-sizing: border-box;
+}
+
+/* 单层状态 */
+yt-live-chat-message-input-renderer
+  #input-container:not([data-ytt-tools-stacked]):has(> .ytt-chat-composer-toggle) {
+  grid-template-rows: auto;
+  min-block-size: 0 !important;
+  border-radius: 18px !important;
+}
+
+yt-live-chat-message-input-renderer
+  #input-container:not([data-ytt-tools-stacked])
+  > yt-live-chat-text-input-field-renderer {
+  grid-row: 1;
+  min-block-size: 0 !important;
+  margin-block: 0 !important;
+  padding-block: 0 !important;
+}
+
+yt-live-chat-message-input-renderer
+  #input-container:not([data-ytt-tools-stacked])
+  #input[contenteditable] {
+  min-block-size: 1lh !important;
+  margin-block: 0 !important;
+  padding-block: 6px !important;
+}
+
+/* 单行占位文字与实际输入文字对齐 */
+yt-live-chat-message-input-renderer
+  #input-container:not([data-ytt-tools-stacked])
+  yt-live-chat-text-input-field-renderer #label {
+  padding-block: 6px !important;
+}
+
+yt-live-chat-message-input-renderer
+  #input-container:not([data-ytt-tools-stacked])
+  > .ytt-chat-composer-toggle {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0 !important;
+  justify-self: center;
+  align-self: center !important;
+}
+
+yt-live-chat-message-input-renderer
+  #input-container:not([data-ytt-tools-stacked])
+  > #emoji-picker-button {
+  grid-column: 4;
+  grid-row: 1;
+  margin: 0 !important;
+  justify-self: center;
+  align-self: center !important;
+}
+
+yt-live-chat-message-input-renderer
+  #input-container[data-ytt-tools-stacked] {
+  grid-template-rows: minmax(var(--ytt-chat-button-size, 36px), auto)
+    var(--ytt-chat-button-size, 36px);
+  block-size: auto !important;
+  max-block-size: none !important;
+}
+
+/* 多行文字自然增高，避免内部滚动和裁切 */
+yt-live-chat-message-input-renderer
+  #input-container[data-ytt-tools-stacked]
+  yt-live-chat-text-input-field-renderer,
+yt-live-chat-message-input-renderer
+  #input-container[data-ytt-tools-stacked]
+  #input[contenteditable] {
+  block-size: auto !important;
+  max-block-size: none !important;
+  overflow: visible !important;
+}
+
+yt-live-chat-message-input-renderer
+  #input-container[data-ytt-tools-stacked]
+  > :is(yt-live-chat-text-input-field-renderer, #input[contenteditable]) {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  padding-inline-end: 0 !important;
+}
+
+yt-live-chat-message-input-renderer
+  #input-container[data-ytt-tools-stacked]
+  > .ytt-chat-composer-toggle {
+  grid-column: 4;
+  grid-row: 1;
+  justify-self: center;
+  align-self: end;
+  margin: 0 !important;
+}
+
+yt-live-chat-message-input-renderer
+  #input-container[data-ytt-tools-stacked]
+  > #emoji-picker-button {
+  grid-column: 4;
+  grid-row: 2;
+  justify-self: center;
+  align-self: start;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+
+yt-live-chat-message-input-renderer #input-container[data-ytt-tools-stacked] tp-yt-paper-tooltip {
+  pointer-events: none !important;
+}
+
+.ytt-chat-composer-toggle {
+  appearance: none;
+  position: relative;
+  box-sizing: border-box;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--ytt-chat-button-size, 0);
+  block-size: var(--ytt-chat-button-size, 0);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ytt-chat-composer-toggle:hover {
+  background: var(--ytt-draft-control);
+}
+
+.ytt-live-chat-tooltip {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 2002;
+  box-sizing: border-box;
+  inline-size: max-content;
+  max-inline-size: calc(100vw - 12px);
+  margin: 0;
+  padding: 8px;
+  border-radius: 4px;
+  background: rgba(60, 60, 60, 0.92);
+  box-shadow: none;
+  color: #fff;
+  font:
+    400 12px / 18px Roboto,
+    Arial,
+    sans-serif;
+  letter-spacing: normal;
+  white-space: normal;
+  overflow-wrap: break-word;
+  pointer-events: none !important;
+  user-select: none;
+}
+
+html[dark] .ytt-live-chat-tooltip {
+  background: rgb(97, 97, 97);
+  opacity: 0.9;
+  color: #fff;
+}
+
+.ytt-chat-composer-toggle[aria-expanded="true"] {
+  color: var(--ytt-draft-surface);
+}
+
+.ytt-chat-composer-toggle[aria-expanded="true"]::before {
+  content: "";
+  grid-area: 1 / 1;
+  inline-size: var(--ytt-chat-disc-size, 0);
+  block-size: var(--ytt-chat-disc-size, 0);
+  border-radius: 50%;
+  background: var(--yt-spec-text-primary, var(--ytt-draft-ink));
+}
+
+.ytt-chat-composer-icon {
+  grid-area: 1 / 1;
+  /* 统一按选中圆直径的内切比例定尺寸，避免默认/悬停/按下/展开状态间缩放跳动。 */
+  inline-size: calc(var(--ytt-chat-disc-size, 0) * 0.66);
+  block-size: calc(var(--ytt-chat-disc-size, 0) * 0.66);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+  background: currentColor;
+}
+
+.ytt-chat-composer-toggle + #emoji-picker-button {
+  flex-shrink: 0;
+  margin-inline-start: 2px !important;
+}
+
+.ytt-chat-composer-toggle:focus-visible,
+.ytt-chat-composer button:focus-visible {
+  outline: 2px solid var(--ytt-draft-ink);
+  outline-offset: 2px;
+}
+
+yt-live-chat-header-renderer:has(.ytt-live-chat-header-controls) #primary-content,
+yt-live-chat-header-renderer:has(> .ytt-live-chat-header-controls) {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+yt-live-chat-header-renderer
+  #primary-content:has(> .ytt-live-chat-header-controls)
+  > :is(#view-selector, yt-sort-filter-sub-menu-renderer),
+yt-live-chat-header-renderer:has(> .ytt-live-chat-header-controls)
+  > :is(#view-selector, yt-sort-filter-sub-menu-renderer, #title) {
+  min-inline-size: 0;
+}
+
+yt-live-chat-header-renderer:has(.ytt-live-chat-header-controls)
+  :is(#view-selector #label, #view-selector button, #primary-content > #title),
+yt-live-chat-header-renderer:has(> .ytt-live-chat-header-controls) > #title {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ytt-live-chat-header-controls {
+  --ytt-chat-ink: var(--yt-live-chat-primary-text-color, var(--yt-spec-text-primary, #0f0f0f));
+  --ytt-chat-surface: var(--yt-spec-base-background, #fff);
+  position: relative;
+  display: flex;
+  flex: none;
+  align-self: center;
+  align-items: center;
+  /* Reserve inline space without contributing to the native header’s height. */
+  block-size: 0;
+  margin-inline-start: 4px;
+}
+
+html[dark] .ytt-live-chat-header-controls {
+  --ytt-chat-ink: var(--yt-live-chat-primary-text-color, var(--yt-spec-text-primary, #fff));
+  --ytt-chat-surface: var(--yt-spec-base-background, #0f0f0f);
+}
+
+.ytt-live-chat-switch {
+  appearance: none;
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--yt-spec-10-percent-layer, #0000000d);
+  color: var(--ytt-chat-ink);
+  cursor: pointer;
+}
+
+html[dark] .ytt-live-chat-switch {
+  background: var(--yt-spec-10-percent-layer, #ffffff1a);
+}
+
+.ytt-live-chat-header-controls .ytt-live-chat-switch[aria-pressed="true"] {
+  background: var(--ytt-chat-ink);
+  color: var(--ytt-chat-surface);
+}
+
+.ytt-live-chat-switch img {
+  inline-size: 18px;
+  block-size: 18px;
+  filter: brightness(0);
+}
+
+html:not([dark]) .ytt-live-chat-switch[aria-pressed="true"] img,
+html[dark] .ytt-live-chat-switch:not([aria-pressed="true"]) img {
+  filter: none;
+}
+
+.ytt-live-chat-switch:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.ytt-live-chat-feedback {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#message[data-ytt-chat-replaced]:not([data-ytt-chat-show-original]) {
+  display: none !important;
+}
+
+#message[data-ytt-chat-replaced][data-ytt-chat-show-original] + .ytt-live-chat-translation {
+  display: none !important;
+}
+
+.ytt-live-chat-translation {
+  display: inline;
+  color: inherit;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+
+.ytt-live-chat-translation img.emoji {
+  display: inline-block;
+  vertical-align: middle;
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.ytt-live-chat-original-toggle {
+  appearance: none;
+  display: inline;
+  margin-inline-start: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--yt-live-chat-secondary-text-color, var(--yt-spec-text-secondary, #606060));
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+html[dark] .ytt-live-chat-original-toggle {
+  color: var(--yt-live-chat-secondary-text-color, var(--yt-spec-text-secondary, #aaa));
+}
+
+.ytt-live-chat-original-toggle:hover {
+  color: var(--yt-live-chat-primary-text-color, var(--yt-spec-text-primary, currentColor));
+  text-decoration: underline;
+}

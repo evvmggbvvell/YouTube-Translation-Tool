@@ -1,0 +1,1563 @@
+"use strict";
+
+YTT.initializeSubtitlePanel = function ({ root = document, settingsPage = false, showSettingsError } = {}) {
+  var elements = {};
+  var queryRoot = root || document;
+  [
+    "enabled",
+    "tokenSaving",
+    "bilingual",
+    "statusDot",
+    "pageStatus",
+    "statusProgress",
+    "retrySession",
+    "exportTranslated",
+    "exportOriginal",
+    "keyHint",
+    "openSettings",
+    "partialDialog",
+    "dialogProgress",
+    "exportPartial",
+    "exportFull",
+    "cancelExport",
+    "customAppearance",
+    "appearanceSettings",
+    "captionShadow",
+    "captionSize",
+    "sizeValue",
+    "subtitlePreview",
+    "resetAppearance",
+    "mainPanelView",
+    "positionPanelView",
+    "stylePanelView",
+    "openStylePage",
+    "openPositionPage",
+    "styleBack",
+    "positionBack",
+    "styleSummary",
+    "positionSummary",
+    "openSourcePage",
+    "sourceSummary",
+    "sourcePanelView",
+    "sourceBack",
+    "youtubeTrackHeader",
+    "youtubeTrackList",
+    "youtubeTrackLoading",
+    "youtubeTrackError",
+    "retrySourceTracks",
+    "youtubeTrackEmpty",
+    "sourceActionError",
+    "openExternalSubtitlePage",
+    "externalSubtitlePanelView",
+    "externalSubtitleBack",
+    "externalEmptyState",
+    "chooseExternalSubtitle",
+    "externalLoadedState",
+    "externalFileName",
+    "replaceExternalSubtitle",
+    "externalOffsetValue",
+    "resetExternalOffset",
+    "removeExternalSubtitle",
+    "externalPendingNotice",
+    "externalSourceFileBadge",
+    "externalSourceCheck",
+    "externalFileInput",
+    "externalCueCount",
+    "useExternalSubtitle",
+    "externalConfirmBox",
+    "cancelRemoveExternal",
+    "confirmRemoveExternal"
+  ].forEach(function (id) {
+    elements[id] = queryRoot.querySelector("#" + id) || document.getElementById(id);
+  });
+  var panelRoot = queryRoot.classList?.contains("panel")
+    ? queryRoot
+    : queryRoot.querySelector(".panel") || document.querySelector(".panel");
+  var prefs = YTT.SubtitleAppearance,
+    appearance = prefs.defaults,
+    appearanceRevision = 0,
+    appearancePending = false;
+  var previewCaptions = settingsPage
+    ? queryRoot.querySelector("#previewCaptions") || document.getElementById("previewCaptions")
+    : null;
+  var fontGroup = queryRoot.querySelector(".ytt-font-choice");
+  var fontSegments = fontGroup?.querySelector(".ytt-font-segments");
+  var installedFonts = [];
+  var fontRevision = 0;
+  var previewLoader =
+    previewCaptions &&
+    YTT.SubtitleFonts?.createLoader(async function (id) {
+      return (await YTT.SubtitleFontStore.blob(id))?.arrayBuffer();
+    }, paintPreview);
+  var fontManager =
+    settingsPage &&
+    fontGroup &&
+    YTT.SubtitleFontManager?.mount(fontSegments, fontGroup.querySelector("legend"), refreshFonts);
+
+  function renderFonts() {
+    if (!fontSegments || !YTT.SubtitleFonts) {
+      return;
+    }
+    fontSegments.querySelectorAll("[data-ytt-managed-font]").forEach(function (label) {
+      label.remove();
+    });
+    var official = YTT.SubtitleFonts.official;
+    var ordered = official
+      .flatMap(function (entry) {
+        return installedFonts.some(function (item) {
+          return item.id === entry.id;
+        })
+          ? [{ id: entry.id, name: t(entry.label) }]
+          : [];
+      })
+      .concat(
+        installedFonts
+          .filter(function (entry) {
+            return entry.name != null;
+          })
+          .sort(function (first, second) {
+            return first.order - second.order;
+          })
+      );
+    ordered.forEach(function (entry) {
+      var label = document.createElement("label");
+      label.dataset.yttManagedFont = "";
+      label.title = entry.name;
+      var radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "font";
+      radio.value = entry.id;
+      var text = document.createElement("span");
+      text.textContent = entry.name;
+      label.append(radio, text);
+      fontSegments.append(label);
+    });
+    renderFontSelection();
+  }
+
+  function renderFontSelection() {
+    var displayed =
+      YTT.SubtitleFonts?.isManaged(appearance.font) &&
+      !installedFonts.some(function (entry) {
+        return entry.id === appearance.font;
+      })
+        ? prefs.defaults.font
+        : appearance.font;
+    fontSegments?.querySelectorAll("input").forEach(function (radio) {
+      radio.checked = radio.value === displayed;
+    });
+    previewLoader?.select(appearance.enabled ? displayed : null);
+  }
+
+  async function refreshFonts() {
+    if (!fontSegments || !YTT.SubtitleFonts) {
+      return;
+    }
+    var revision = ++fontRevision;
+    var entries;
+    try {
+      if (settingsPage) {
+        entries = await YTT.SubtitleFontStore.list();
+      } else {
+        var result = await chrome.runtime.sendMessage({
+          type: YTT.Messages.GET_SUBTITLE_FONT_CHOICES
+        });
+        entries = result?.ok ? result.entries : [];
+      }
+    } catch (error) {
+      entries = [];
+    }
+    if (revision === fontRevision) {
+      installedFonts = entries;
+      renderFonts();
+      fontManager?.update(entries);
+      paintPreview();
+    }
+  }
+
+  fontSegments?.addEventListener("change", function (event) {
+    if (event.target.name === "font" && event.target.checked) {
+      changeAppearance({ font: event.target.value });
+    }
+  });
+  if (fontSegments) {
+    YTT.UILanguage.onChange(function () {
+      renderFonts();
+      fontManager?.languageChanged();
+    });
+    window.addEventListener("focus", refreshFonts);
+    elements.openStylePage?.addEventListener("click", refreshFonts);
+  }
+
+  var positionSliders = ["positionX", "positionY"].map(function (key) {
+    return {
+      key: key,
+      input: queryRoot.querySelector("#" + key) || document.getElementById(key),
+      number: queryRoot.querySelector("#" + key + "Value") || document.getElementById(key + "Value")
+    };
+  });
+  var resetPosition =
+      queryRoot.querySelector("#resetPosition") || document.getElementById("resetPosition"),
+    positionPatch = null,
+    positionTimer = null;
+  var coreDefaults = YTT.Constants.normalizeCoreSubtitleSettings();
+  var panelVisible = false,
+    layoutSession = 0,
+    polling = null,
+    statusRequest = 0,
+    acceptedStatus = null,
+    actionNotice = null,
+    noticeTimer = null,
+    statusDisconnected = false,
+    partialProgress = null,
+    exportBusy = false,
+    keyRequest = 0;
+  var hostOrigin = "https://www.youtube.com";
+  var t = YTT.UILanguage.text;
+  var tab = settingsPage
+    ? null
+    : chrome.runtime.sendMessage({ type: YTT.Messages.GET_PANEL_TAB }).catch(function () {
+        return null;
+      });
+  var labels = {
+    IDLE: "已检测到 YouTube 视频",
+    WAITING_FOR_PLAYER: "正在等待播放器",
+    WAITING_FOR_CAPTIONS: "正在读取字幕",
+    CAPTIONS_READY: "字幕已准备",
+    TRANSLATING: "翻译中",
+    ACTIVE: "翻译完成",
+    RETRYING: "正在重试",
+    STOPPED: "翻译已停止",
+    ERROR: "翻译失败"
+  };
+  var errors = {
+    EMPTY_API_KEY: "尚未配置 API Key",
+    INVALID_API_KEY: "API Key 无效",
+    RATE_LIMITED: "请求过于频繁",
+    NETWORK_ERROR: "网络不可用",
+    TRANSLATION_TIMEOUT: "请求超时",
+    SERVICE_UNAVAILABLE: "云端服务暂不可用",
+    TRANSLATION_INCOMPLETE: "部分字幕翻译失败，可重新翻译",
+    YOUTUBE_CAPTIONS_DISABLED: "等待开启 YouTube 字幕",
+    PLAYER_NOT_READY: "无法连接 YouTube 播放器",
+    MODEL_UNAVAILABLE: "暂未接入",
+    STALE_SESSION: "字幕会话已变化，请重新导出"
+  };
+
+  function showActionNotice(message, error, action) {
+    clearTimeout(noticeTimer);
+    actionNotice = {
+      message: message,
+      error: error,
+      action: action,
+      generation: acceptedStatus?.generation
+    };
+    if (!error) {
+      noticeTimer = setTimeout(clearActionNotice, 2000);
+    }
+    paintStatusLine();
+  }
+
+  function clearActionNotice() {
+    clearTimeout(noticeTimer);
+    actionNotice = null;
+    paintStatusLine();
+  }
+
+  function reportSettingsError(message) {
+    if (settingsPage) {
+      showSettingsError(message);
+    } else {
+      showActionNotice(message, true, "settings");
+    }
+  }
+
+  async function sendToPage(message) {
+    var host = await tab;
+    if (!host || !host.ok) {
+      return null;
+    }
+    try {
+      return await chrome.tabs.sendMessage(host.tabId, message);
+    } catch (error) {
+      return null;
+    }
+  }
+  function post(type, data) {
+    window.parent.postMessage(
+      Object.assign(
+        {
+          namespace: "YST_SETTINGS_PANEL",
+          type: type
+        },
+        data
+      ),
+      hostOrigin
+    );
+  }
+  function renderCore(values) {
+    var normalized = YTT.Constants.normalizeCoreSubtitleSettings(values);
+    Object.keys(coreDefaults).forEach(function (key) {
+      elements[key].checked = normalized[key];
+    });
+  }
+  function paintPreview() {
+    var preview = elements.subtitlePreview;
+    if (!preview || !previewCaptions) {
+      return;
+    }
+    preview.dataset.scene = appearance.scene;
+    var margins = prefs.previewPositionMargins;
+    previewCaptions.style.maxWidth = (1 - 2 * margins.positionX) * 100 + "%";
+    // Fit the same caption treatment into a small simulated video frame.
+    var scale = Math.min(1, (preview.clientWidth || 350) / 545);
+    previewCaptions.querySelectorAll("[lang]").forEach(function (caption) {
+      var effective = previewLoader ? previewLoader.appearance(appearance) : appearance;
+      var style = prefs.style(effective, caption.lang.split("-")[0]);
+      style.fontSize = Math.max(11, appearance.size * scale) + "px";
+      Object.assign(caption.style, style);
+    });
+    if (preview.clientWidth && preview.clientHeight) {
+      var x =
+        prefs.positionOffset(
+          appearance.positionX,
+          preview.clientWidth,
+          preview.clientWidth * margins.positionX,
+          previewCaptions.offsetWidth
+        ) - previewCaptions.offsetLeft;
+      var y =
+        prefs.positionOffset(
+          appearance.positionY,
+          preview.clientHeight,
+          preview.clientHeight * margins.positionY,
+          previewCaptions.offsetHeight
+        ) - previewCaptions.offsetTop;
+      previewCaptions.style.translate = x + "px " + y + "px";
+    } else {
+      previewCaptions.style.translate = "";
+    }
+  }
+  var radios = Array.from(
+    (panelRoot || queryRoot).querySelectorAll(".segments input:not([name=font])")
+  );
+  radios.forEach(function (radio) {
+    if (radio.name === "color") {
+      radio.nextElementSibling.style.setProperty("--swatch", prefs.colors[radio.value]);
+    }
+    radio.addEventListener("change", function () {
+      if (radio.checked) {
+        changeAppearance({
+          [radio.name]: radio.name === "weight" ? Number(radio.value) : radio.value
+        });
+      }
+    });
+  });
+  function formatPosition(value) {
+    return String(Math.round(value * 10) / 10 || 0);
+  }
+  function renderSummaries() {
+    if (settingsPage) {
+      return;
+    }
+    elements.styleSummary.textContent = t(appearance.enabled ? "自定义" : "默认");
+    var isDefaultPosition =
+      appearance.positionX === prefs.defaults.positionX &&
+      appearance.positionY === prefs.defaults.positionY;
+    elements.positionSummary.textContent = isDefaultPosition
+      ? t("默认")
+      : formatPosition(appearance.positionX) + "%, " + formatPosition(appearance.positionY) + "%";
+  }
+  function renderAppearance() {
+    elements.customAppearance.checked = appearance.enabled;
+    elements.appearanceSettings.hidden = !appearance.enabled;
+    elements.captionShadow.checked = appearance.shadow;
+    elements.captionSize.value = appearance.size;
+    elements.sizeValue.value = appearance.size + "px";
+    positionSliders.forEach(function (slider) {
+      var percent = appearance[slider.key];
+      var formatted = formatPosition(percent);
+      slider.input.value = String(percent);
+      if (document.activeElement !== slider.number) {
+        slider.number.value = formatted;
+      }
+      slider.input.setAttribute("aria-valuetext", formatted + "%");
+    });
+    radios.forEach(function (radio) {
+      radio.checked = radio.value === String(appearance[radio.name]);
+    });
+    renderFontSelection();
+    renderSummaries();
+    if (settingsPage && elements.subtitlePreview && previewCaptions) {
+      paintPreview();
+    }
+  }
+  async function changeAppearance(patch) {
+    var revision = ++appearanceRevision;
+    appearancePending = true;
+    appearance = prefs.normalize(Object.assign({}, appearance, patch));
+    renderAppearance();
+    try {
+      var result = await chrome.runtime.sendMessage({
+        type: YTT.Messages.UPDATE_SUBTITLE_APPEARANCE,
+        patch: patch
+      });
+      if (!result?.ok) {
+        reportSettingsError("字幕外观保存失败，请重试");
+      }
+    } catch (error) {
+      reportSettingsError("字幕外观保存失败，请重试");
+    } finally {
+      if (revision === appearanceRevision) {
+        appearancePending = false;
+        refreshAppearance();
+      }
+    }
+  }
+  async function refreshAppearance() {
+    var revision = appearanceRevision;
+    try {
+      var stored = await chrome.storage.local.get(prefs.key);
+      if (!appearancePending && !positionPatch && revision === appearanceRevision) {
+        appearance = prefs.normalize(stored[prefs.key]);
+        renderAppearance();
+      }
+    } catch (error) {
+      reportSettingsError("设置读取失败");
+    }
+  }
+  async function refreshKeyHint() {
+    var request = ++keyRequest;
+    var runtime = await chrome.runtime
+      .sendMessage({ type: YTT.Messages.GET_RUNTIME_SETTINGS })
+      .catch(function () {
+        return null;
+      });
+    if (request === keyRequest && runtime && runtime.ok) {
+      elements.keyHint.hidden =
+        runtime.settings.apiKeyConfigured ||
+        runtime.settings.modelId === YTT.Constants.CHROME_LOCAL_MODEL_ID;
+    }
+  }
+  var initialChanges = {};
+  function storageChanged(changes, area) {
+    if (area !== "local") {
+      return;
+    }
+    if (YTT.SubtitleFonts?.revisionKey in changes) {
+      refreshFonts();
+    }
+    if (initialChanges) {
+      Object.keys(coreDefaults).forEach(function (key) {
+        if (key in changes) {
+          initialChanges[key] = changes[key].newValue;
+        }
+      });
+      if (prefs.key in changes) {
+        initialChanges[prefs.key] = changes[prefs.key].newValue;
+      }
+    }
+    Object.keys(coreDefaults).forEach(function (key) {
+      if (key in changes) {
+        var normalized = YTT.Constants.normalizeCoreSubtitleSettings({
+          [key]: changes[key].newValue
+        });
+        elements[key].checked = normalized[key];
+      }
+    });
+    if (prefs.key in changes && !appearancePending && !positionPatch) {
+      appearance = prefs.normalize(changes[prefs.key].newValue);
+      renderAppearance();
+    }
+    if (("apiKey" in changes || "geminiApiKey" in changes || "modelId" in changes) && panelVisible) {
+      refreshKeyHint();
+    }
+  }
+  function statusIsNewer(next) {
+    return (
+      !acceptedStatus ||
+      next.generation > acceptedStatus.generation ||
+      (next.generation === acceptedStatus.generation &&
+        next.lastUpdatedAt >= acceptedStatus.lastUpdatedAt)
+    );
+  }
+  function statusError(value) {
+    if (!value?.isWatchPage) {
+      return "";
+    }
+    if (value.online === false) {
+      return "网络不可用";
+    }
+    if (value.state === "ERROR" && value.code === "PLAYER_NOT_READY") {
+      return errors.PLAYER_NOT_READY;
+    }
+    if (value.youtubeCaptionsEnabled !== true && value.extensionEnabled === true) {
+      return "";
+    }
+    const localError = YTT.Utils.localTranslationError(value.code);
+    if (localError) {
+      return localError;
+    }
+    if (value.state === "ERROR" && value.code !== "TRANSLATION_INCOMPLETE") {
+      return errors[value.code] || (value.captionsAvailable ? "翻译失败" : "无法读取 YouTube 字幕");
+    }
+    if (value.cueCount > 0 && value.failedCount >= value.cueCount) {
+      return "翻译失败";
+    }
+    if (value.failedCount > 0 || value.code === "TRANSLATION_INCOMPLETE") {
+      return errors.TRANSLATION_INCOMPLETE;
+    }
+    return value.code === "EMPTY_API_KEY" ? errors.EMPTY_API_KEY : "";
+  }
+
+  function statusText(value) {
+    if (!value.isWatchPage) {
+      return "当前页面不是 YouTube 视频页";
+    }
+    if (value.statusMessage) {
+      return value.statusMessage;
+    }
+    if (value.state === "WAITING_FOR_PLAYER") {
+      return labels.WAITING_FOR_PLAYER;
+    }
+    if (value.youtubeCaptionsEnabled !== true && value.extensionEnabled === true) {
+      return "等待开启 YouTube 字幕";
+    }
+    if (value.exportInProgress) {
+      return "正在准备完整字幕";
+    }
+    if (
+      value.translationMode === YTT.Constants.TRANSLATION_MODES.PASSTHROUGH &&
+      value.captionsAvailable
+    ) {
+      return "原字幕已是目标语言";
+    }
+    if (
+      value.state !== "TRANSLATING" &&
+      value.currentCoverageEndMs > 0 &&
+      value.captionsAvailable
+    ) {
+      return t("已准备至 {0}", YTT.Utils.formatTimeMs(value.currentCoverageEndMs));
+    }
+    return errors[value.code] || labels[value.state] || "已检测到 YouTube 视频";
+  }
+
+  function paintStatusLine() {
+    if (settingsPage) {
+      return;
+    }
+    var error = statusDisconnected ? "无法连接当前视频" : statusError(acceptedStatus);
+    var notice = actionNotice?.error || !error ? actionNotice : null;
+    var message = t(
+      notice?.message ||
+        error ||
+        (acceptedStatus ? statusText(acceptedStatus) : "正在检测字幕状态…")
+    );
+    if (elements.pageStatus.textContent !== message) {
+      elements.pageStatus.textContent = message;
+    }
+    elements.statusDot.classList.toggle("error", notice?.error === true || Boolean(error));
+    elements.statusDot.classList.toggle(
+      "active",
+      !error && !notice?.error && Boolean(notice || acceptedStatus)
+    );
+  }
+
+  function renderStatus(value) {
+    if (!value || value.ok !== true || !statusIsNewer(value)) {
+      return;
+    }
+    var videoChanged = acceptedStatus && value.videoId !== acceptedStatus.videoId;
+    var sessionChanged = acceptedStatus && value.generation !== acceptedStatus.generation;
+    var retryAdvanced =
+      actionNotice?.action === "retry" &&
+      !actionNotice.error &&
+      value.generation !== actionNotice.generation;
+    statusDisconnected = false;
+    acceptedStatus = value;
+    if (
+      actionNotice &&
+      actionNotice.action !== "settings" &&
+      (videoChanged ||
+        (retryAdvanced
+          ? !["IDLE", "WAITING_FOR_PLAYER", "WAITING_FOR_CAPTIONS"].includes(value.state)
+          : sessionChanged))
+    ) {
+      clearActionNotice();
+    }
+    paintStatus(value);
+    if (playerPanelController) {
+      playerPanelController.onRuntimeStatus(value);
+    }
+  }
+  function paintStatus(value) {
+    paintStatusLine();
+    var progress = value.exportInProgress
+      ? (value.exportProgress || 0) + " / " + (value.cueCount || 0)
+      : value.captionsAvailable
+        ? (value.translatedCount || 0) + " / " + (value.cueCount || 0)
+        : "";
+    if (elements.statusProgress.textContent !== progress) {
+      elements.statusProgress.textContent = progress;
+    }
+    elements.exportOriginal.disabled = !value.captionsAvailable;
+    elements.exportTranslated.disabled =
+      exportBusy ||
+      !value.captionsAvailable ||
+      value.exportInProgress ||
+      value.code === "MODEL_UNAVAILABLE";
+    elements.retrySession.disabled =
+      !value.isWatchPage || !value.extensionEnabled || value.code === "MODEL_UNAVAILABLE";
+  }
+
+  async function refreshStatus() {
+    var request = ++statusRequest,
+      response = await sendToPage({ type: YTT.Messages.GET_RUNTIME_STATUS });
+    if (request !== statusRequest || !panelVisible) {
+      return;
+    }
+    if (response?.ok) {
+      renderStatus(response);
+    } else {
+      statusDisconnected = true;
+      paintStatusLine();
+      elements.statusProgress.textContent = "";
+    }
+  }
+  function downloadSrt(result) {
+    if (!result || !result.ok || typeof result.srt !== "string") {
+      return false;
+    }
+    var blob = new Blob(["\uFEFF" + result.srt], { type: "application/x-subrip;charset=utf-8" }),
+      url = URL.createObjectURL(blob),
+      link = document.createElement("a");
+    link.href = url;
+    link.download = result.filename || "subtitles.srt";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () {
+      URL.revokeObjectURL(url);
+    }, 1000);
+    return true;
+  }
+
+  async function requestTranslated(mode) {
+    if (exportBusy) {
+      return;
+    }
+    exportBusy = true;
+    elements.exportTranslated.disabled = true;
+    var result = await sendToPage({
+      type: YTT.Messages.EXPORT_TRANSLATED_SUBTITLES,
+      mode: mode || ""
+    });
+    if (result && result.code === YTT.Messages.PARTIAL_TRANSLATION) {
+      if (actionNotice?.action === "translated-export") {
+        clearActionNotice();
+      }
+      partialProgress = [result.translatedCount, result.cueCount];
+      elements.dialogProgress.textContent = t("已翻译 {0} / {1}", ...partialProgress);
+      elements.partialDialog.hidden = false;
+      elements.exportPartial.focus();
+    } else {
+      var downloaded = downloadSrt(result);
+      showActionNotice(
+        downloaded
+          ? "翻译字幕已导出"
+          : (result?.code !== "TRANSLATION_INCOMPLETE" && errors[result?.code]) ||
+              "导出翻译字幕失败",
+        !downloaded,
+        "translated-export"
+      );
+    }
+    exportBusy = false;
+    await refreshStatus();
+  }
+
+  if (!settingsPage && elements.openSettings) {
+    elements.openSettings.addEventListener("click", function () {
+      chrome.runtime
+        .sendMessage({ type: YTT.Messages.OPEN_EXTENSION_SETTINGS })
+        .then(function (response) {
+          if (!response?.ok) {
+            reportSettingsError("无法打开扩展设置");
+          }
+        })
+        .catch(function () {
+          reportSettingsError("无法打开扩展设置");
+        });
+    });
+  }
+  elements.customAppearance.addEventListener("change", function () {
+    changeAppearance({ enabled: elements.customAppearance.checked });
+  });
+  elements.captionShadow.addEventListener("change", function () {
+    changeAppearance({ shadow: elements.captionShadow.checked });
+  });
+  elements.captionSize.addEventListener("input", function () {
+    changeAppearance({ size: Number(elements.captionSize.value) });
+  });
+  function flushPosition() {
+    clearTimeout(positionTimer);
+    positionTimer = null;
+    var patch = positionPatch;
+    positionPatch = null;
+    if (patch) {
+      changeAppearance(patch);
+    }
+  }
+  function queuePosition(key, value) {
+    var patch = { [key]: value };
+    positionPatch = Object.assign({}, positionPatch, patch);
+    appearance = prefs.normalize(Object.assign({}, appearance, patch));
+    renderAppearance();
+    if (positionTimer === null) {
+      positionTimer = setTimeout(flushPosition, 50);
+    }
+  }
+  positionSliders.forEach(function (slider) {
+    slider.input.addEventListener("input", function () {
+      var next = Math.round(Number(slider.input.value) * 10) / 10 || 0;
+      slider.number.value = formatPosition(next);
+      queuePosition(slider.key, next);
+    });
+    slider.input.addEventListener("change", flushPosition);
+    slider.number.addEventListener("input", function () {
+      var raw = slider.number.value.trim();
+      if (raw === "" || slider.number.validity?.badInput) {
+        return;
+      }
+      var parsed = Number(raw);
+      if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
+        return;
+      }
+      var next = Math.round(parsed * 10) / 10 || 0;
+      queuePosition(slider.key, next);
+    });
+    function commitNumberInput() {
+      var raw = slider.number.value.trim();
+      var parsed = Number(raw);
+      if (raw !== "" && !slider.number.validity?.badInput && Number.isFinite(parsed)) {
+        var next = Math.round(Math.max(0, Math.min(100, parsed)) * 10) / 10 || 0;
+        slider.number.value = formatPosition(next);
+        if (next !== appearance[slider.key] || positionPatch) {
+          queuePosition(slider.key, next);
+          flushPosition();
+        }
+      } else {
+        slider.number.value = formatPosition(appearance[slider.key]);
+        slider.input.value = String(appearance[slider.key]);
+      }
+    }
+    slider.number.addEventListener("change", commitNumberInput);
+    slider.number.addEventListener("blur", commitNumberInput);
+  });
+  resetPosition.addEventListener("click", function () {
+    positionPatch = null;
+    clearTimeout(positionTimer);
+    positionTimer = null;
+    changeAppearance({
+      positionX: prefs.defaults.positionX,
+      positionY: prefs.defaults.positionY
+    });
+  });
+  elements.resetAppearance.addEventListener("click", function () {
+    var { enabled, positionVersion, positionX, positionY, scene, ...styles } = prefs.defaults;
+    changeAppearance(elements.subtitlePreview ? { ...styles, scene: scene } : styles);
+  });
+  Object.keys(coreDefaults).forEach(function (key) {
+    elements[key].addEventListener("change", async function () {
+      try {
+        await chrome.storage.local.set({ [key]: elements[key].checked });
+        if (!settingsPage) {
+          await refreshStatus();
+        }
+      } catch (error) {
+        reportSettingsError("设置保存失败");
+      }
+    });
+  });
+  if (!settingsPage) {
+    elements.retrySession.addEventListener("click", async function () {
+      var result = await sendToPage({ type: YTT.Messages.RETRY_CURRENT_SESSION });
+      showActionNotice(result?.ok ? "已开始重新翻译" : "无法重新翻译当前视频", !result?.ok, "retry");
+      await refreshStatus();
+    });
+    elements.exportOriginal.addEventListener("click", async function () {
+      var downloaded = downloadSrt(
+        await sendToPage({ type: YTT.Messages.EXPORT_ORIGINAL_SUBTITLES })
+      );
+      showActionNotice(
+        downloaded ? "原字幕已导出" : "导出原字幕失败",
+        !downloaded,
+        "original-export"
+      );
+    });
+    elements.exportTranslated.addEventListener("click", function () {
+      requestTranslated("");
+    });
+    elements.exportPartial.addEventListener("click", function () {
+      elements.partialDialog.hidden = true;
+      requestTranslated("partial");
+    });
+    elements.exportFull.addEventListener("click", function () {
+      elements.partialDialog.hidden = true;
+      requestTranslated("full");
+    });
+    elements.cancelExport.addEventListener("click", function () {
+      elements.partialDialog.hidden = true;
+      elements.exportTranslated.focus();
+    });
+  }
+  YTT.UILanguage.onChange(function () {
+    paintStatusLine();
+    renderSummaries();
+    if (partialProgress && elements.dialogProgress) {
+      elements.dialogProgress.textContent = t("已翻译 {0} / {1}", ...partialProgress);
+    }
+  });
+  window.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && elements.partialDialog && !elements.partialDialog.hidden) {
+      elements.cancelExport.click();
+      return;
+    }
+    if (settingsPage || !panelVisible) {
+      return;
+    }
+    var command = event.metaKey && !event.altKey && !event.ctrlKey;
+    var option = event.altKey && !event.ctrlKey && !event.metaKey;
+    var target = event.target;
+    var editing =
+      target &&
+      (target.isContentEditable ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" ||
+        (target.tagName === "INPUT" &&
+          /^(text|search|email|url|password|tel|number)$/.test(target.type)));
+    var shortcut = !event.repeat && !event.shiftKey && event.code === "KeyC" && (command || option);
+    if (
+      shortcut &&
+      (editing || (command && window.getSelection && String(window.getSelection())))
+    ) {
+      return;
+    }
+    if (event.key === "Escape" || shortcut) {
+      event.preventDefault();
+      post("CLOSE", { layoutSession });
+    }
+  });
+  var playerPanelController = !settingsPage ? connectPlayerPanel() : null;
+
+  function connectPlayerPanel() {
+    var sourceState = {
+        status: "loading",
+        videoId: "",
+        tracks: [],
+        selectedTrack: null,
+        code: "",
+        errorNotice: ""
+      },
+      sourceFetchInFlight = false,
+      sourceFetchSeq = 0,
+      sourceSelectSeq = 0,
+      lastSourceFetchAt = 0,
+      lastKnownVideoId = "",
+      latestStatus = null,
+      externalImportSeq = 0,
+      externalPreviewState = null,
+      layoutReadySession = 0,
+      resizeSequence = 0;
+
+    var revealSelectedSourceTrack = false,
+      sourceRevealFrame = null;
+
+    function measurePanelHeight() {
+      var rectHeight = panelRoot.getBoundingClientRect().height;
+      if (panelRoot.dataset.view !== "source") {
+        return rectHeight;
+      }
+      var list = elements.youtubeTrackList,
+        first = list.firstElementChild;
+      if (list.hidden || !first) {
+        return rectHeight;
+      }
+      var firstRect = first.getBoundingClientRect(),
+        last = list.children[Math.min(5, list.children.length) - 1],
+        rowsHeight = last.getBoundingClientRect().bottom - firstRect.top,
+        fixedHeight = rectHeight - list.getBoundingClientRect().height;
+      list.style.setProperty("--ytt-source-five-rows", rowsHeight + "px");
+      // 极小视口保留一行可操作空间，由面板文档滚动露出固定入口。
+      var minimum = window.innerHeight <= Math.ceil(fixedHeight) ? firstRect.height : 0;
+      list.style.setProperty("--ytt-source-track-min", minimum + "px");
+      list.style.setProperty("--ytt-source-fixed-height", fixedHeight + "px");
+      return fixedHeight + rowsHeight;
+    }
+    function scheduleSourceTrackReveal() {
+      if (
+        !revealSelectedSourceTrack ||
+        sourceState.status !== "ready" ||
+        sourceRevealFrame !== null
+      ) {
+        return;
+      }
+      // 等宿主应用本次高度后再定位，避免按上一页的 iframe 高度滚动。
+      sourceRevealFrame = requestAnimationFrame(function () {
+        sourceRevealFrame = requestAnimationFrame(function () {
+          sourceRevealFrame = null;
+          if (!revealSelectedSourceTrack || sourceState.status !== "ready") {
+            return;
+          }
+          var list = elements.youtubeTrackList,
+            selected = list.querySelector('[aria-checked="true"]');
+          if (!selected) {
+            return;
+          }
+          revealSelectedSourceTrack = false;
+          var viewport = list.getBoundingClientRect(),
+            row = selected.getBoundingClientRect();
+          if (row.top < viewport.top) {
+            list.scrollTop += row.top - viewport.top;
+          } else if (row.bottom > viewport.bottom) {
+            list.scrollTop += row.bottom - viewport.bottom;
+          }
+        });
+      });
+    }
+    function postHeight() {
+      if (!panelVisible || !layoutSession || layoutReadySession !== layoutSession) {
+        return;
+      }
+      post("RESIZE", {
+        height: measurePanelHeight(),
+        width: window.innerWidth,
+        layoutSession,
+        sequence: ++resizeSequence,
+        rootView: panelRoot.dataset.view === "main",
+        sourceView: panelRoot.dataset.view === "source"
+      });
+    }
+    function setActiveView(nextView, focusTarget) {
+      if (!elements.positionPanelView.hidden && nextView !== "position") {
+        flushPosition();
+      }
+      if (sourceRevealFrame !== null) {
+        cancelAnimationFrame(sourceRevealFrame);
+        sourceRevealFrame = null;
+      }
+      revealSelectedSourceTrack = nextView === "source";
+      panelRoot.dataset.view = nextView;
+      elements.mainPanelView.hidden = nextView !== "main";
+      elements.positionPanelView.hidden = nextView !== "position";
+      elements.stylePanelView.hidden = nextView !== "style";
+      if (elements.sourcePanelView) {
+        elements.sourcePanelView.hidden = nextView !== "source";
+      }
+      if (elements.externalSubtitlePanelView) {
+        elements.externalSubtitlePanelView.hidden = nextView !== "external";
+      }
+      document.body.scrollTop = 0;
+      postHeight();
+      scheduleSourceTrackReveal();
+      if (focusTarget) {
+        focusTarget.focus({ preventScroll: true });
+      }
+    }
+    function formatOffsetLabel(offsetMs) {
+      var val = (Number(offsetMs) || 0) / 1000,
+        fixed = val.toFixed(1);
+      return (val > 0 ? "+" : "") + fixed + "s";
+    }
+    function externalErrorText(code) {
+      if (code === YTT.Messages.EXTERNAL_SUBTITLE_DECODE_FAILED) {
+        return t("字幕文件解码失败，请使用 UTF-8 或 UTF-16 编码。");
+      }
+      if (code === YTT.Messages.EXTERNAL_SUBTITLE_TOO_LARGE) {
+        return t("字幕文件过大（上限 2MB）。");
+      }
+      if (code === YTT.Messages.EXTERNAL_SUBTITLE_EMPTY) {
+        return t("字幕文件为空。");
+      }
+      if (code === YTT.Messages.EXTERNAL_STORAGE_QUOTA_EXCEEDED) {
+        return t("本地存储空间不足，无法保存外部字幕。");
+      }
+      return t("字幕格式无效，仅支持 SRT 和 VTT。");
+    }
+    function renderExternalSubtitleView() {
+      if (!elements.externalSubtitlePanelView) {
+        return;
+      }
+      var hasPreview = Boolean(externalPreviewState && externalPreviewState.fileName),
+        hasSaved = Boolean(latestStatus && latestStatus.hasSavedExternal),
+        showLoaded = hasPreview || hasSaved;
+      elements.externalEmptyState.hidden = showLoaded;
+      elements.externalLoadedState.hidden = !showLoaded;
+      if (elements.externalConfirmBox && !showLoaded) {
+        elements.externalConfirmBox.hidden = true;
+      }
+      if (hasPreview) {
+        elements.externalFileName.textContent = externalPreviewState.fileName;
+        if (elements.externalCueCount) {
+          elements.externalCueCount.textContent = String(externalPreviewState.cueCount || 0);
+        }
+        elements.externalOffsetValue.textContent = formatOffsetLabel(
+          Math.round((externalPreviewState.offsetSeconds || 0) * 1000)
+        );
+        if (elements.useExternalSubtitle) {
+          elements.useExternalSubtitle.hidden = true;
+        }
+      } else if (hasSaved) {
+        elements.externalFileName.textContent = latestStatus.externalFileName || "";
+        if (elements.externalCueCount) {
+          elements.externalCueCount.textContent = String(latestStatus.externalCueCount || 0);
+        }
+        elements.externalOffsetValue.textContent = formatOffsetLabel(
+          latestStatus.externalOffsetMs || 0
+        );
+        if (elements.useExternalSubtitle) {
+          elements.useExternalSubtitle.hidden = latestStatus.sourceType === "external";
+        }
+      }
+      postHeight();
+    }
+    function showExternalError(message) {
+      if (!elements.externalPendingNotice) {
+        return;
+      }
+      elements.externalPendingNotice.textContent = message;
+      elements.externalPendingNotice.hidden = false;
+      postHeight();
+    }
+    function clearExternalPendingNotice() {
+      if (elements.externalPendingNotice) {
+        elements.externalPendingNotice.textContent = "";
+        elements.externalPendingNotice.hidden = true;
+      }
+    }
+    function sourceSummaryLabel() {
+      if (latestStatus && latestStatus.sourceType === "external") {
+        return t("外部字幕");
+      }
+      if (sourceState.status === "loading") {
+        return t("读取中");
+      }
+      if (sourceState.status === "error") {
+        return t("读取失败");
+      }
+      if (sourceState.status === "empty") {
+        return t("无字幕");
+      }
+      if (sourceState.selectedTrack) {
+        return (
+          sourceState.selectedTrack.name ||
+          YTT.Utils.languageLabel(sourceState.selectedTrack.languageCode)
+        );
+      }
+      return t("未选择");
+    }
+    function renderSourceTracks() {
+      var isExternalActive = Boolean(latestStatus && latestStatus.sourceType === "external"),
+        hasSavedExternal = Boolean(latestStatus && latestStatus.hasSavedExternal);
+      if (elements.sourceSummary) {
+        elements.sourceSummary.textContent = sourceSummaryLabel();
+      }
+      if (elements.externalSourceFileBadge) {
+        elements.externalSourceFileBadge.hidden = !hasSavedExternal;
+        elements.externalSourceFileBadge.textContent = hasSavedExternal
+          ? latestStatus.externalFileName || ""
+          : "";
+      }
+      if (elements.externalSourceCheck) {
+        elements.externalSourceCheck.hidden = !isExternalActive;
+      }
+      if (!elements.sourcePanelView) {
+        return;
+      }
+      var status = sourceState.status;
+      elements.youtubeTrackHeader.hidden = status !== "ready";
+      elements.youtubeTrackList.hidden = status !== "ready";
+      elements.youtubeTrackLoading.hidden = status !== "loading";
+      elements.youtubeTrackError.hidden = status !== "error";
+      elements.youtubeTrackEmpty.hidden = status !== "empty";
+      if (elements.sourceActionError) {
+        elements.sourceActionError.hidden = !sourceState.errorNotice;
+        elements.sourceActionError.textContent = sourceState.errorNotice || "";
+      }
+      if (status === "ready") {
+        var fragment = document.createDocumentFragment(),
+          selectedKey =
+            !isExternalActive && sourceState.selectedTrack
+              ? sourceState.selectedTrack.trackKey
+              : "";
+        sourceState.tracks.forEach(function (track) {
+          var button = document.createElement("button");
+          var isSelected = Boolean(selectedKey && track.trackKey === selectedKey);
+          button.type = "button";
+          button.className = "source-track-row";
+          button.setAttribute("role", "radio");
+          button.setAttribute("aria-checked", isSelected ? "true" : "false");
+          button.dataset.trackKey = track.trackKey || "";
+          var label = document.createElement("span");
+          label.className = "source-track-name";
+          label.textContent = track.name || YTT.Utils.languageLabel(track.languageCode);
+          var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          svg.setAttribute("class", "source-track-check");
+          svg.setAttribute("viewBox", "0 0 24 24");
+          svg.setAttribute("aria-hidden", "true");
+          svg.setAttribute("focusable", "false");
+          var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          path.setAttribute("d", "M5 13l4 4L19 7");
+          svg.appendChild(path);
+          button.appendChild(label);
+          button.appendChild(svg);
+          button.addEventListener("click", function () {
+            selectSourceTrack(track);
+          });
+          fragment.appendChild(button);
+        });
+        var scrollTop = elements.youtubeTrackList.scrollTop;
+        elements.youtubeTrackList.replaceChildren(fragment);
+        if (!elements.sourcePanelView.hidden) {
+          elements.youtubeTrackList.scrollTop = scrollTop;
+        }
+      } else {
+        elements.youtubeTrackList.replaceChildren();
+      }
+      postHeight();
+      scheduleSourceTrackReveal();
+    }
+    async function refreshSourceTracks(force) {
+      if (!panelVisible) {
+        return;
+      }
+      var now = Date.now();
+      if (sourceFetchInFlight) {
+        return;
+      }
+      if (!force && now - lastSourceFetchAt < 1500) {
+        return;
+      }
+      sourceFetchInFlight = true;
+      lastSourceFetchAt = now;
+      var seq = ++sourceFetchSeq;
+      if (force && sourceState.status !== "ready") {
+        sourceState.status = "loading";
+        sourceState.errorNotice = "";
+        renderSourceTracks();
+      }
+      try {
+        var response = await sendToPage({ type: YTT.Messages.GET_CAPTION_TRACK_LIST });
+        if (seq !== sourceFetchSeq || !panelVisible) {
+          return;
+        }
+        if (response && response.stale) {
+          return;
+        }
+        if (response && response.status === "ready") {
+          sourceState = {
+            status: "ready",
+            videoId: response.videoId || "",
+            tracks: Array.isArray(response.tracks) ? response.tracks : [],
+            selectedTrack: response.selectedTrack || null,
+            code: "",
+            errorNotice: ""
+          };
+        } else if (response && response.status === "empty") {
+          sourceState = {
+            status: "empty",
+            videoId: response.videoId || "",
+            tracks: [],
+            selectedTrack: null,
+            code: response.code || YTT.Messages.NO_CAPTION_TRACKS,
+            errorNotice: ""
+          };
+        } else {
+          sourceState = {
+            status: "error",
+            videoId: (response && response.videoId) || "",
+            tracks: [],
+            selectedTrack: null,
+            code: (response && response.code) || YTT.Messages.CAPTIONS_DATA_UNAVAILABLE,
+            errorNotice: ""
+          };
+        }
+      } catch (error) {
+        if (seq !== sourceFetchSeq || !panelVisible) {
+          return;
+        }
+        sourceState = {
+          status: "error",
+          videoId: "",
+          tracks: [],
+          selectedTrack: null,
+          code: YTT.Messages.BRIDGE_TIMEOUT,
+          errorNotice: ""
+        };
+      } finally {
+        sourceFetchInFlight = false;
+      }
+      renderSourceTracks();
+    }
+    async function selectSourceTrack(track) {
+      if (!track || !panelVisible) {
+        return;
+      }
+      var seq = ++sourceSelectSeq,
+        expectedVideoId = sourceState.videoId || "";
+      sourceState.errorNotice = "";
+      renderSourceTracks();
+      var response = await sendToPage({
+        type: YTT.Messages.SELECT_CAPTION_TRACK,
+        videoId: expectedVideoId,
+        track: track
+      });
+      if (seq !== sourceSelectSeq || !panelVisible || (response && response.stale)) {
+        return;
+      }
+      if (response && Array.isArray(response.tracks) && response.tracks.length) {
+        sourceState.tracks = response.tracks;
+        sourceState.selectedTrack = response.selectedTrack || null;
+        sourceState.status = "ready";
+      }
+      if (response && response.ok) {
+        sourceState.errorNotice = "";
+        lastSourceFetchAt = Date.now();
+        renderSourceTracks();
+        setActiveView("main", elements.openSourcePage);
+        refreshStatus();
+        return;
+      }
+      sourceState.errorNotice = t("切换 YouTube 原生字幕轨道失败，已保留当前轨道。");
+      renderSourceTracks();
+    }
+
+    elements.openStylePage.addEventListener("click", function () {
+      setActiveView("style", elements.styleBack);
+    });
+    elements.openPositionPage.addEventListener("click", function () {
+      setActiveView("position", elements.positionBack);
+    });
+    elements.styleBack.addEventListener("click", function () {
+      setActiveView("main", elements.openStylePage);
+    });
+    elements.positionBack.addEventListener("click", function () {
+      setActiveView("main", elements.openPositionPage);
+    });
+    if (elements.openSourcePage) {
+      elements.openSourcePage.addEventListener("click", function () {
+        setActiveView("source", elements.sourceBack);
+        refreshSourceTracks(sourceState.status !== "ready");
+      });
+    }
+    if (elements.sourceBack) {
+      elements.sourceBack.addEventListener("click", function () {
+        sourceState.errorNotice = "";
+        setActiveView("main", elements.openSourcePage);
+      });
+    }
+    if (elements.retrySourceTracks) {
+      elements.retrySourceTracks.addEventListener("click", function () {
+        refreshSourceTracks(true);
+      });
+    }
+    if (elements.openExternalSubtitlePage) {
+      elements.openExternalSubtitlePage.addEventListener("click", function () {
+        clearExternalPendingNotice();
+        renderExternalSubtitleView();
+        setActiveView("external", elements.externalSubtitleBack);
+      });
+    }
+    if (elements.externalSubtitleBack) {
+      elements.externalSubtitleBack.addEventListener("click", function () {
+        clearExternalPendingNotice();
+        setActiveView("source", elements.openExternalSubtitlePage);
+      });
+    }
+    if (elements.chooseExternalSubtitle && elements.externalFileInput) {
+      elements.chooseExternalSubtitle.addEventListener("click", function () {
+        clearExternalPendingNotice();
+        elements.externalFileInput.value = "";
+        elements.externalFileInput.click();
+      });
+    }
+    if (elements.replaceExternalSubtitle && elements.externalFileInput) {
+      elements.replaceExternalSubtitle.addEventListener("click", function () {
+        clearExternalPendingNotice();
+        elements.externalFileInput.value = "";
+        elements.externalFileInput.click();
+      });
+    }
+    if (elements.externalFileInput) {
+      elements.externalFileInput.addEventListener("change", async function () {
+        var file = elements.externalFileInput.files && elements.externalFileInput.files[0];
+        if (!file) {
+          return;
+        }
+        var seq = ++externalImportSeq,
+          expectedVideoId = (latestStatus && latestStatus.videoId) || sourceState.videoId || "";
+        clearExternalPendingNotice();
+        if (!expectedVideoId) {
+          showExternalError(t("当前页面未检测到视频"));
+          return;
+        }
+        try {
+          var buffer = await file.arrayBuffer();
+          if (seq !== externalImportSeq) {
+            return;
+          }
+          var parsed = await YTT.ExternalSubtitleParser.parseFile({
+            fileName: file.name,
+            buffer: buffer
+          });
+          var currentVideoId = (latestStatus && latestStatus.videoId) || sourceState.videoId || "";
+          if (seq !== externalImportSeq || currentVideoId !== expectedVideoId) {
+            return;
+          }
+          var saved = await sendToPage({
+            type: YTT.Messages.EXTERNAL_SUBTITLE_SAVE,
+            videoId: expectedVideoId,
+            fileHash: parsed.fileHash,
+            fileName: parsed.fileName,
+            format: parsed.format,
+            rawText: parsed.rawText,
+            bytes: parsed.bytes,
+            sourceLanguage: "und",
+            cues: parsed.cues
+          });
+          if (seq !== externalImportSeq) {
+            return;
+          }
+          if (!saved || !saved.ok) {
+            showExternalError(externalErrorText(saved && saved.code));
+            return;
+          }
+          await refreshStatus();
+          renderExternalSubtitleView();
+          renderSourceTracks();
+        } catch (error) {
+          if (seq !== externalImportSeq) {
+            return;
+          }
+          showExternalError(externalErrorText(error && error.code));
+        }
+      });
+    }
+    if (elements.useExternalSubtitle) {
+      elements.useExternalSubtitle.addEventListener("click", async function () {
+        var videoId = (latestStatus && latestStatus.videoId) || "";
+        if (!videoId) {
+          return;
+        }
+        await sendToPage({
+          type: YTT.Messages.EXTERNAL_SUBTITLE_UPDATE,
+          videoId: videoId,
+          activeSource: "external",
+          visible: true
+        });
+        await refreshStatus();
+        renderExternalSubtitleView();
+        renderSourceTracks();
+      });
+    }
+    async function applyExternalOffsetDelta(nextOffsetMs) {
+      var videoId = (latestStatus && latestStatus.videoId) || "";
+      if (!videoId) {
+        return;
+      }
+      if (latestStatus) {
+        latestStatus.externalOffsetMs = nextOffsetMs;
+      }
+      elements.externalOffsetValue.textContent = formatOffsetLabel(nextOffsetMs);
+      await sendToPage({
+        type: YTT.Messages.EXTERNAL_SUBTITLE_UPDATE,
+        videoId: videoId,
+        offsetMs: nextOffsetMs
+      });
+      await refreshStatus();
+    }
+    if (elements.resetExternalOffset) {
+      elements.resetExternalOffset.addEventListener("click", function () {
+        applyExternalOffsetDelta(0);
+      });
+    }
+    if (elements.externalSubtitlePanelView) {
+      elements.externalSubtitlePanelView
+        .querySelectorAll("[data-offset-delta]")
+        .forEach(function (button) {
+          button.addEventListener("click", function () {
+            var delta = parseInt(button.getAttribute("data-offset-delta"), 10) || 0,
+              current = (latestStatus && latestStatus.externalOffsetMs) || 0;
+            applyExternalOffsetDelta(current + delta);
+          });
+        });
+    }
+    if (elements.removeExternalSubtitle && elements.externalConfirmBox) {
+      elements.removeExternalSubtitle.addEventListener("click", function () {
+        elements.externalConfirmBox.hidden = false;
+        postHeight();
+      });
+    }
+    if (elements.cancelRemoveExternal && elements.externalConfirmBox) {
+      elements.cancelRemoveExternal.addEventListener("click", function () {
+        elements.externalConfirmBox.hidden = true;
+        postHeight();
+      });
+    }
+    if (elements.confirmRemoveExternal) {
+      elements.confirmRemoveExternal.addEventListener("click", async function () {
+        var videoId = (latestStatus && latestStatus.videoId) || "";
+        if (!videoId) {
+          return;
+        }
+        await sendToPage({
+          type: YTT.Messages.EXTERNAL_SUBTITLE_REMOVE,
+          videoId: videoId
+        });
+        if (elements.externalConfirmBox) {
+          elements.externalConfirmBox.hidden = true;
+        }
+        await refreshStatus();
+        renderExternalSubtitleView();
+        renderSourceTracks();
+      });
+    }
+    window.addEventListener("message", function (event) {
+      if (
+        event.origin !== hostOrigin ||
+        event.source !== window.parent ||
+        !event.data ||
+        event.data.namespace !== "YST_SETTINGS_PANEL"
+      ) {
+        return;
+      }
+      var data = event.data;
+      if (data.type === "THEME") {
+        document.documentElement.dataset.theme = data.dark ? "dark" : "light";
+        if (typeof data.ink === "string" && CSS.supports("color", data.ink)) {
+          document.documentElement.style.setProperty("--yt-ink", data.ink);
+        } else {
+          document.documentElement.style.removeProperty("--yt-ink");
+        }
+      }
+      if (data.type === "TEST_EXTERNAL_SUBTITLE_PREVIEW") {
+        externalPreviewState =
+          data.preview && typeof data.preview === "object" ? data.preview : null;
+        renderExternalSubtitleView();
+      }
+      if (data.type === "VISIBILITY" && data.open && data.layoutSession !== layoutSession) {
+        layoutSession = data.layoutSession;
+        resizeSequence = 0;
+        setActiveView("main");
+        // 配置提示会改变首页高度，等本次已有的配置查询完成再报告首帧。
+        refreshKeyHint().then(function () {
+          if (panelVisible && layoutSession === data.layoutSession) {
+            layoutReadySession = layoutSession;
+            postHeight();
+          }
+        });
+      }
+      if (data.type === "VISIBILITY" && panelVisible !== data.open) {
+        panelVisible = data.open === true;
+        clearInterval(polling);
+        if (panelVisible) {
+          acceptedStatus = null;
+          statusDisconnected = false;
+          clearActionNotice();
+          clearExternalPendingNotice();
+          postHeight();
+          refreshStatus();
+          refreshSourceTracks(true);
+          polling = setInterval(function () {
+            refreshStatus();
+            refreshSourceTracks(false);
+          }, 750);
+        } else {
+          elements.partialDialog.hidden = true;
+          setActiveView("main");
+        }
+      }
+      if (data.type === "VISIBILITY" && panelVisible && data.open) {
+        if (data.focus) {
+          panelRoot.focus({ preventScroll: true });
+        } else {
+          postHeight();
+        }
+      }
+    });
+    elements.youtubeTrackList.addEventListener(
+      "wheel",
+      function (event) {
+        revealSelectedSourceTrack = false;
+        var list = event.currentTarget;
+        if (
+          !event.ctrlKey &&
+          ((event.deltaY < 0 && list.scrollTop <= 0) ||
+            (event.deltaY > 0 && list.scrollTop >= list.scrollHeight - list.clientHeight - 1))
+        ) {
+          event.preventDefault();
+        }
+      },
+      { passive: false }
+    );
+    elements.youtubeTrackList.addEventListener("pointerdown", function () {
+      revealSelectedSourceTrack = false;
+    });
+    window.addEventListener("resize", function () {
+      if (panelRoot.dataset.view === "source") {
+        postHeight();
+      }
+    });
+    new ResizeObserver(postHeight).observe(panelRoot);
+    post("READY");
+    YTT.UILanguage.onChange(function () {
+      renderSourceTracks();
+    });
+    return {
+      onRuntimeStatus: function (status) {
+        latestStatus = status || null;
+        var nextVideoId = (status && status.videoId) || "";
+        if (nextVideoId !== lastKnownVideoId) {
+          lastKnownVideoId = nextVideoId;
+          if (panelVisible) {
+            refreshSourceTracks(true);
+          }
+        }
+        renderSourceTracks();
+        if (panelRoot.dataset.view === "external") {
+          renderExternalSubtitleView();
+        }
+      }
+    };
+  }
+  if (settingsPage && elements.subtitlePreview) {
+    new ResizeObserver(paintPreview).observe(elements.subtitlePreview);
+  }
+  window.addEventListener("pagehide", flushPosition);
+  chrome.storage.onChanged.addListener(storageChanged);
+  var controls = (panelRoot || queryRoot).querySelectorAll("input");
+  controls.forEach(function (input) {
+    input.disabled = true;
+  });
+  chrome.storage.local
+    .get(Object.assign({ [prefs.key]: prefs.defaults }, coreDefaults))
+    .then(function (stored) {
+      var merged = Object.assign({}, stored, initialChanges);
+      initialChanges = null;
+      renderCore(merged);
+      appearance = prefs.normalize(merged[prefs.key]);
+      controls.forEach(function (input) {
+        input.disabled = false;
+      });
+      renderAppearance();
+      refreshFonts();
+    })
+    .catch(function () {
+      initialChanges = null;
+      reportSettingsError("设置读取失败");
+    });
+  return { flushPosition: flushPosition, paintPreview: paintPreview };
+};
+
+if (!document.body.classList.contains("settings-page")) {
+  YTT.initializeSubtitlePanel();
+  YTT.UILanguage.initialize().catch(function () {});
+}

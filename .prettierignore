@@ -1,0 +1,8 @@
+node_modules/
+vendor/
+third_party/
+dist/
+build/
+coverage/
+*.min.js
+*.min.css
