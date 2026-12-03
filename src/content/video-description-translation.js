@@ -1064,6 +1064,9 @@
 
   function clearWatchVisit() {
     watchVisit?.abort?.();
+    if (watchVisit?.collapseFrame !== undefined) {
+      cancelAnimationFrame(watchVisit.collapseFrame);
+    }
     watchVisit = undefined;
     watchPresentation = undefined;
   }
@@ -2066,6 +2069,23 @@
     const previewReady = previewView?.translations ? previewView : null;
     const current = viewReady || previewReady;
     const showTranslation = current && shouldShowWatchTranslation(current.videoId);
+    const visit = current?.visit;
+    if (
+      visit &&
+      !isExpanded &&
+      watchPresentation?.expanded &&
+      watchPresentation.expander === expander &&
+      visit.collapseFrame === undefined
+    ) {
+      // YouTube rebuilds the snippet repeatedly while deciding the collapsed cutoff.
+      visit.collapseFrame = requestAnimationFrame(() => {
+        delete visit.collapseFrame;
+        if (watchVisit === visit && locate(visit.videoId) === expander) {
+          reconcile(true);
+        }
+      });
+    }
+    const settling = !isExpanded && visit?.collapseFrame !== undefined;
     if (expander && watchPresentation?.expanded !== isExpanded) {
       diagnostics?.expanded(isExpanded);
     }
@@ -2090,8 +2110,8 @@
     } else if (full && !viewReady && !waitingFor) {
       restoreEdits("expanded-preview-no-longer-pending", full.body);
     }
-    let visible = { status: "unmounted" };
-    if (current && expander) {
+    let visible = { status: settling ? "settling" : "unmounted" };
+    if (current && expander && !settling) {
       const snippet = applyWatchTarget(preview, current, "snippet", showTranslation);
       let body = { status: "unmounted" };
       if (viewReady) {
@@ -2116,7 +2136,10 @@
     const status = current && !showTranslation ? "original-intent" : visible.status;
     watchPresentation = {
       current:
-        presentable || visible.status === "mapped-prefix" || (current && !showTranslation)
+        presentable ||
+        visible.status === "mapped-prefix" ||
+        (settling && watchPresentation?.current === current) ||
+        (current && !showTranslation)
           ? current
           : null,
       status,

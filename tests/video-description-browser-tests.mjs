@@ -955,7 +955,27 @@ export async function testVideoDescription({
     );
   }
   assert.equal(await readWorker("longDescCalls.length"), afterCanonical);
-  await click(collapse);
+  const collapseBurst = await read(`(async () => {
+    const snippet = ${preview};
+    let writes = 0;
+    const observer = new MutationObserver((records) => {
+      writes += records.filter(({ target }) => target.data.startsWith("译 Opening notes")).length;
+    });
+    observer.observe(snippet, { subtree: true, characterData: true });
+    ${collapse}.click();
+    for (let length = 27; length < 57; length++) {
+      snippet.replaceChildren(document.createTextNode(${JSON.stringify(openingSentence)}.slice(0, length) + "…"));
+      await Promise.resolve();
+    }
+    const interimWrites = writes;
+    snippet.replaceChildren(document.createTextNode(${JSON.stringify(firstPreview)}));
+    await new Promise(requestAnimationFrame);
+    const firstFrame = snippet.textContent.startsWith("译 Opening notes");
+    await new Promise(requestAnimationFrame);
+    observer.disconnect();
+    return { interimWrites, firstFrame, writes };
+  })()`);
+  assert.deepEqual(collapseBurst, { interimWrites: 0, firstFrame: true, writes: 1 });
   await until(() =>
     read(`${collapse}.hidden && ${preview}.textContent.startsWith("译 Opening notes")`)
   );
