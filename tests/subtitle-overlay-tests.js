@@ -103,8 +103,9 @@ function element() {
     getBoundingClientRect: function () {
       var left = (this.offsetLeft || 0) + 10;
       var top = (this.offsetTop || 0) + 20;
-      var width = this.offsetWidth ?? (this.id === "ytt-subtitle-overlay" ? 100 : 0);
-      var height = this.offsetHeight ?? (this.id === "ytt-subtitle-overlay" ? 60 : 0);
+      var scale = Number(this.style.scale || 1);
+      var width = (this.offsetWidth ?? (this.id === "ytt-subtitle-overlay" ? 100 : 0)) * scale;
+      var height = (this.offsetHeight ?? (this.id === "ytt-subtitle-overlay" ? 60 : 0)) * scale;
       return { left, top, right: left + width, bottom: top + height, width, height };
     },
     appendChild: function (child) {
@@ -145,19 +146,20 @@ var captionWindow = {},
       return captionWindow;
     }
   };
+var nativeScale = 1;
 globalThis.getComputedStyle = function (node) {
   return node === captionWindow
     ? { backgroundColor: "transparent" }
     : {
         fontFamily: "Georgia",
-        fontSize: "19px",
+        fontSize: 19 * nativeScale + "px",
         fontWeight: "400",
         color: "yellow",
         textShadow: "none",
         backgroundColor: "black",
-        padding: "2px",
+        padding: 2 * nativeScale + "px",
         borderRadius: "0",
-        lineHeight: "24px"
+        lineHeight: 24 * nativeScale + "px"
       };
 };
 var player = {
@@ -235,7 +237,7 @@ overlay.setCaptionData(
 overlay.tick();
 assert.strictEqual(player.classList.contains("ytt-native-captions-hidden"), false);
 assert.strictEqual(overlay.element.style.display, "none");
-assert.strictEqual(overlay.translationElement.style.fontSize, "19px");
+assert.strictEqual(overlay.translationElement.style.fontSize, "26px");
 assert.strictEqual(overlay.translationElement.style.color, "yellow");
 translated = "译文";
 overlay.tick();
@@ -390,7 +392,9 @@ overlay.setAppearance(
 );
 assert.strictEqual(overlay.element.style.left, "0px");
 assert.strictEqual(overlay.element.style.top, "0px");
-assert.strictEqual(overlay.element.style.maxWidth, "288px");
+assert.ok(Math.abs(parseFloat(overlay.element.style.maxWidth) - 921.6) < 1e-6);
+assert.strictEqual(overlay.layout.pictureScale, 0.3125);
+assert.strictEqual(Number(overlay.element.style.scale), 0.3125);
 assert.strictEqual(overlay.element.style.translate, "254px 4px");
 assert.strictEqual(overlay.element.style.transform, "scale(1)");
 assert.strictEqual(overlay.originalElement.textContent, "source");
@@ -403,7 +407,7 @@ overlay.setAppearance(
     positionY: 50
   })
 );
-assert.strictEqual(overlay.element.style.translate, "350px 195px");
+assert.strictEqual(overlay.element.style.translate, "384.375px 215.625px");
 overlay.setAppearance(
   appearance.normalize({
     enabled: true,
@@ -412,17 +416,30 @@ overlay.setAppearance(
     positionY: 100
   })
 );
-assert.strictEqual(overlay.element.style.translate, "446px 386px");
+assert.strictEqual(overlay.element.style.translate, "514.75px 427.25px");
 overlay.setAppearance(appearance.defaults);
 assert.strictEqual(overlay.element.style.left, "0px");
 var defaultTranslate = overlay.element.style.translate.split(" ").map(parseFloat);
-assert.strictEqual(defaultTranslate[0], 350);
-assert.ok(Math.abs(defaultTranslate[1] - 362.7) < 1e-6);
-assert.strictEqual(overlay.translationElement.style.fontSize, "19px");
+assert.strictEqual(defaultTranslate[0], 384.375);
+assert.ok(Math.abs(defaultTranslate[1] - 401.0625) < 1e-6);
+assert.strictEqual(overlay.translationElement.style.fontSize, "26px");
 assert.strictEqual(overlay.translationElement.style.color, "yellow");
 assert.strictEqual(overlay.translationElement.style.textShadow, "none");
+const inheritedMetrics = [
+  overlay.translationElement.style.padding,
+  overlay.element.style.lineHeight
+];
+nativeScale = 2;
+overlay.sampleNativeAppearance(1e6);
+assert.deepEqual(
+  [overlay.translationElement.style.padding, overlay.element.style.lineHeight],
+  inheritedMetrics
+);
+assert.strictEqual(overlay.translationElement.style.fontSize, "26px");
+nativeScale = 1;
+
 overlay.setAppearance(appearance.normalize({ positionVersion: 2, positionY: 50 }));
-assert.strictEqual(overlay.element.style.translate, "350px 195px");
+assert.strictEqual(overlay.element.style.translate, "384.375px 215.625px");
 overlay.setAppearance(appearance.defaults);
 overlay.setCaptionData({ cues: [currentCue], sourceLanguage: "en" }, true);
 translated = null;
@@ -449,7 +466,7 @@ assert.strictEqual(overlay.translationElement.style.fontSize, "38px");
 assert.strictEqual(overlay.translationElement.style.color, "#82d5ff");
 assert.strictEqual(overlay.translationElement.style.backgroundColor, "rgba(0,0,0,0.45)");
 assert.strictEqual(overlay.translationElement.style.textShadow.split(",").length, 12);
-assert.strictEqual(overlay.element.style.translate, "350px 195px");
+assert.strictEqual(overlay.element.style.translate, "384.375px 215.625px");
 overlay.element.style.visibility = "hidden";
 overlay.tick();
 assert.strictEqual(player.classList.contains("ytt-native-captions-hidden"), false);
@@ -551,23 +568,5 @@ function verifyNoDragSupport() {
 }
 
 verifyNoDragSupport();
-
-var firstMiniPicture = { width: 180, height: 320 };
-var referenceOverlay = Object.create(YTT.SubtitleOverlay.prototype);
-referenceOverlay.player = {};
-referenceOverlay.context = { videoId: "fixture0001" };
-var fallback = referenceOverlay.getMiniplayerReference(firstMiniPicture);
-assert.deepStrictEqual(fallback, {
-  frame: firstMiniPicture,
-  picture: { ...firstMiniPicture, left: 0, top: 0 }
-});
-
-document.querySelector = () => ({ clientWidth: 900, clientHeight: 480 });
-var measured = referenceOverlay.getMiniplayerReference(firstMiniPicture);
-assert.deepStrictEqual(measured, {
-  frame: { width: 900, height: 480 },
-  picture: { left: 315, top: 0, width: 270, height: 480 }
-});
-delete document.querySelector;
 
 console.log("subtitle overlay tests passed");

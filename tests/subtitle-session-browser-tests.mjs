@@ -48,6 +48,9 @@ export async function testMiniplayerSubtitleLayout({ readContent, command, until
         const box = element?.getBoundingClientRect();
         const original = originalElement?.getBoundingClientRect();
         const translation = translationElement?.getBoundingClientRect();
+        const applied = Number(element?.style.scale || 1);
+        const visualScale = applied * (this.overlay.layout?.renderer.scaleX || 1);
+        const css = translationElement && getComputedStyle(translationElement);
         return {
           video: {width, height, left, top},
           box: box && {width:box.width, height:box.height, left:box.left, top:box.top,
@@ -60,11 +63,16 @@ export async function testMiniplayerSubtitleLayout({ readContent, command, until
           text: translationElement?.textContent,
           original: originalElement?.textContent,
           nativeHidden: player.classList.contains("ytt-native-captions-hidden"),
-          sizing: element?.style.width,
-          layoutWidth: parseFloat(element?.style.maxWidth),
-          fontSize: translationElement?.style.fontSize,
-          appearance: [translationElement?.style.textShadow, translationElement?.style.padding,
-            translationElement?.style.backgroundColor, element?.style.lineHeight],
+          mode: this.overlay.getLayoutMode(),
+          pictureScale: this.overlay.layout?.pictureScale,
+          fontSize: css?.fontSize,
+          visualFont: parseFloat(css?.fontSize) * visualScale,
+          visualWidthLimit: parseFloat(element?.style.maxWidth) * visualScale,
+          visualStyle: css && [css.lineHeight, css.paddingLeft, css.borderTopLeftRadius,
+            ...(css.textShadow.match(/-?[0-9.]+px/g) || [])].map(value => parseFloat(value) * visualScale),
+          appearance: css && [css.fontFamily, css.color, css.backgroundColor, css.fontWeight],
+          prefs: [this.overlay.appearance.size, this.overlay.appearance.positionX,
+            this.overlay.appearance.positionY],
           muted: video.muted
         };
       }
@@ -103,86 +111,73 @@ export async function testMiniplayerSubtitleLayout({ readContent, command, until
       path: layout.geometry.path, frameWidth: frame.width * frame.scaleX,
       fullscreen: Boolean(document.fullscreenElement), constrained: layout.constrained};
   })()`);
-  const close = (actual, expected) => Math.abs(actual - expected) < 1.5;
-  const proportional = (basis, picture) => {
-    const size = Math.min(
-      picture.video.width / basis.video.width,
-      picture.video.height / basis.video.height
-    );
-    return (
-      picture.sizing === "max-content" &&
-      close(picture.box.width, basis.box.width * size) &&
-      close(picture.box.height, basis.box.height * size) &&
-      close(picture.originalHeight, basis.originalHeight * size) &&
-      close(picture.translationHeight, basis.translationHeight * size) &&
-      picture.fontSize === basis.fontSize &&
-      JSON.stringify(picture.appearance) === JSON.stringify(basis.appearance) &&
-      picture.box.left >= picture.video.left &&
-      picture.box.right <= picture.video.left + picture.video.width &&
-      picture.box.top >= picture.video.top &&
-      picture.box.bottom <= picture.controlTop &&
-      picture
-    );
-  };
-  const verifyScale = async (basis) => {
+  const close = (actual, expected, tolerance = 0.1) => Math.abs(actual - expected) < tolerance;
+  const sizeFactor = ({ width, height }) => Math.min(width / 960, height / 540);
+  const verifyScale = async (basis, width, mode) => {
+    let actual;
     try {
-      await until(async () => proportional(basis, await sample()));
+      return await until(async () => {
+        actual = await sample();
+        const factor = sizeFactor(actual.video);
+        const ratio = factor / sizeFactor(basis.video);
+        return (
+          actual.visible &&
+          (!width || close(actual.video.width, width)) &&
+          (!mode || actual.mode === mode) &&
+          close(actual.visualFont, 32 * factor) &&
+          close(actual.visualWidthLimit, actual.video.width * 0.96) &&
+          close(actual.box.height, basis.box.height * ratio, 0.5) &&
+          close(actual.originalHeight, basis.originalHeight * ratio, 0.5) &&
+          close(actual.translationHeight, basis.translationHeight * ratio, 0.5) &&
+          actual.visualStyle.every((value, index) =>
+            close(value, basis.visualStyle[index] * ratio)
+          ) &&
+          actual.fontSize === "32px" &&
+          JSON.stringify(actual.appearance) === JSON.stringify(basis.appearance) &&
+          actual
+        );
+      });
     } catch {
-      assert.fail(JSON.stringify({ basis, actual: await sample() }));
+      assert.fail(JSON.stringify({ basis, actual, width, mode }));
     }
   };
   const watch = await until(async () => {
     const value = await sample();
-    return value.box.width > 0 && value;
+    return value.visible && value.box.width > 0 && value;
   });
-  assert.equal(watch.sizing, "fit-content");
   assert.equal(watch.muted, true);
+  assert.ok(close(watch.visualFont, 32 * sizeFactor(watch.video)));
   await readContent(`miniLayout.resize(360, 218); miniLayout.overlay.setMiniplayer(true); true`);
-  await verifyScale(watch);
+  await verifyScale(watch, 360, "mini");
   await readContent(`miniLayout.resize(430, 222, "fill"); true`);
-  await verifyScale(watch);
+  await verifyScale(watch, 430, "mini");
   await readContent(`miniLayout.resize(930, 540); miniLayout.overlay.setMiniplayer(false); true`);
-  await until(async () => {
-    const value = await sample();
-    return value.sizing === "fit-content" && close(value.box.width, watch.box.width);
-  });
+  await verifyScale(watch, 930, "watch");
   await readContent(`miniLayout.resize(1220, 645); true`);
-  const theater = await until(async () => {
-    const value = await sample();
-    return (
-      close(value.video.height, 645) &&
-      close(value.layoutWidth, value.video.width * 0.96) &&
-      close(value.box.width, watch.box.width) &&
-      value
-    );
-  });
+  const theater = await verifyScale(watch, (645 * 16) / 9, "watch");
+  assert.ok(theater.visualFont > watch.visualFont);
   await readContent(`miniLayout.resize(0, 0); true`);
   await until(async () => (await sample()).video.width === 0);
   await readContent(`miniLayout.resize(318, 206); miniLayout.overlay.setMiniplayer(true); true`);
-  await verifyScale(theater);
+  await verifyScale(watch, 318, "mini");
   await readContent(`miniLayout.overlay.player.style.zoom = "1.25"; true`);
-  // Zoom is inherited by both video and caption; their relative sizes remain the same.
-  await verifyScale(theater);
+  await verifyScale(watch, 397.5, "mini");
   await command("Emulation.setPageScaleFactor", { pageScaleFactor: 1.25 });
-  await verifyScale(theater);
+  await verifyScale(watch, 397.5, "mini");
   await command("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
   await readContent(`miniLayout.overlay.player.style.zoom = "";
     miniLayout.width = 9; miniLayout.height = 16; miniLayout.start("fixture0002", true); true`);
-  const portraitBasis = {
-    ...theater,
-    video: { width: (645 * 9) / 16, height: 645 }
-  };
-  await verifyScale(portraitBasis);
+  await verifyScale(watch, (206 * 9) / 16, "mini");
   const fullscreen = await command("Runtime.evaluate", {
     expression: 'document.getElementById("ytt-fixture-layout-player").requestFullscreen()',
     userGesture: true,
     awaitPromise: true
   });
   assert.equal(fullscreen.exceptionDetails, undefined);
-  await until(async () => (await sample()).sizing === "fit-content");
+  await verifyScale(watch, null, "watch");
   await readContent("document.exitFullscreen()");
   await readContent(`miniLayout.resize(930, 540); miniLayout.overlay.setMiniplayer(false); true`);
-  await until(async () => (await sample()).sizing === "fit-content");
+  await verifyScale(watch, (540 * 9) / 16, "watch");
   assert.equal((await sample()).muted, true);
   const center = ({ box, video }) => [
     (box.left + box.width / 2 - video.left) / video.width,
@@ -298,6 +293,14 @@ export async function testMiniplayerSubtitleLayout({ readContent, command, until
   const record = async (mode, width) => {
     const measured = await verifyAnchor(width);
     assert.deepEqual(measured.target, [0.3, 0.63]);
+    const rendering = await sample();
+    assert.deepEqual(rendering.prefs, [32, 30, 63]);
+    assert.ok(
+      close(rendering.visualFont, 32 * sizeFactor(measured.picture)),
+      JSON.stringify({ mode, rendering, picture: measured.picture })
+    );
+    measured.visualFont = rendering.visualFont;
+    measured.pictureScale = rendering.pictureScale;
     errors.push(...measured.error.map(Math.abs));
     measuredModes[mode] = measured;
   };
@@ -1181,7 +1184,10 @@ async function testSubtitlePosition({ read, readContent, readWorker, panelWorld,
         size: ${size}, outline: "thick", box: "dark"
       })); true`);
     await verifyBounds(100, 100, `bilingual ${size}px`);
-    assert.equal(await read(`document.querySelector("${selectors.overlay}").style.scale`), "");
+    assert.ok(
+      await readContent(`Math.abs(Number(${overlay}.element.style.scale || 1)
+      - ${overlay}.layout.pictureScale) < 0.000001`)
+    );
     assert.equal(
       await read(`(() => {
         const style = getComputedStyle(document.querySelector(".ytt-subtitle-translation"));
@@ -1200,12 +1206,14 @@ async function testSubtitlePosition({ read, readContent, readWorker, panelWorld,
   assert.deepEqual(await verifyBounds(100, 100, "controls hidden"), normalCaption);
   await read(`document.querySelector(".ytp-chrome-bottom").style.visibility = "";
     document.querySelector("${selectors.video}").style.height = "90px"; true`);
+  await readContent(`
+    ${overlay}.translationElement.textContent = Array(18).fill("Long caption").join("\\n");
+    ${overlay}.handleLayout(); true`);
   await until(() =>
-    read(`parseFloat(document.querySelector("${selectors.overlay}").style.scale) < 1`)
+    readContent(`Number(${overlay}.element.style.scale) < ${overlay}.layout.pictureScale`)
   );
   await verifyBounds(100, 100, "oversize bilingual caption in a 90px-tall video");
   await read(`document.querySelector("${selectors.video}").style.height = "340px"; true`);
-  await until(() => read(`!document.querySelector("${selectors.overlay}").style.scale`));
   await readContent(`(() => {
     const fixture = subtitleLifecycle.positionFixture;
     ${overlay}.originalElement.textContent = fixture.original;

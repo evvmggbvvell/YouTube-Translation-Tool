@@ -1,5 +1,10 @@
 # 当前状态
 
+2026-12-04 · 字幕样式随实际视频画面缩放。[字幕 Overlay](../src/content/subtitle-overlay.js) 复用定位模块的有效画面，以 960 × 540 CSS px 为固定基准，整盒一次缩放。移除迷你播放器的 Watch 尺寸历史。自定义字号、X/Y 和持久配置沿用原字段。继承原生外观时，先把已计算的尺寸换回相对字号，保留非尺寸样式。
+
+- 同一隔离静音 Chrome 实站视频 `8XgLD4Rp0ms`、暂停在约 0.241 秒、使用同一条固定测试译文。设置始终为字号 26、X/Y 31.7/62.3。普通 996 × 560 为 1.037 倍 / 26.96 px，剧院 1300 × 731 为 1.354 倍 / 35.20 px，全屏 1440 × 810 为 1.500 倍 / 39.00 px，退出全屏恢复 35.20 px。窗口缩窄后的实际画面 900 × 506 为 0.937 倍 / 24.36 px，迷你 400 × 225 为 0.417 倍 / 10.83 px。各态锚点误差小于 0.01 CSS px，扩展翻译请求为零。
+- `bash scripts/verify-fast.sh` 和静音 Chrome `--player-subtitle-only`、`--miniplayer-subtitle-only`、`--miniplayer-subtitle-layout-only`、`--subtitle-fonts-only` 通过。覆盖 10 轮模式往返、字号和 X/Y、描边、阴影、行高、背景内边距与圆角、排版宽度、缩放后的边界和已安装字体。实站使用固定测试译文，模型输出质量沿用既有链路。Prettier 3.9.10 的全仓告警列表与基线相同，`verify-fast.sh --format` 的 `npx` 路径的离线 registry 缓存限制仍在。
+
 2026-12-04 · 字幕位置与翻译会话解耦。[共享定位](../src/content/subtitle-position.js) 同时测量播放器内框和实际视频画面，将同一 X/Y 锚点映射到当前字幕包含块。关闭普通字幕翻译时仍可保存位置、移动可见原生字幕，并且不改变 CC 或启动翻译。旧版有效移动距离通过对应比例的盒内附着点兼容。迷你播放时控件避让可逆，画面黑边和 CSS 裁剪按几何测量。
 
 - `bash scripts/verify-fast.sh` 和静音 Chrome `--player-subtitle-only`、`--miniplayer-subtitle-only`、`--miniplayer-subtitle-layout-only` 通过。四模式 10 轮、单至三行、约束解除与重挂载的无约束误差均小于 0.01 CSS px。共享测试层在翻译及 CC 均关闭时可应用位置。Watch 与迷你往返和调位后，模拟翻译调用数维持初始一次。

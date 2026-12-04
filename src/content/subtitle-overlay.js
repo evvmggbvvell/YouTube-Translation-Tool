@@ -5,28 +5,15 @@
   var nativeSegmentSelector = ".ytp-caption-window-container .ytp-caption-segment";
   var captionWidthRatio = 0.96;
   var position = YTT.SubtitlePosition;
-  var watchFrames = new WeakMap();
+  var referenceWidth = 960;
+  var referenceHeight = 540;
 
-  function captionFit(frame, picture, box) {
+  function captionFit(region, box) {
     var inset = 2 * position.margin;
-    var width = Math.min(picture.width, frame.width > inset ? frame.width - inset : frame.width);
-    var height = Math.min(
-      picture.height,
-      frame.height > inset ? frame.height - inset : frame.height
+    return Math.min(
+      (region.width > inset ? region.width - inset : region.width) / box.width,
+      (region.height > inset ? region.height - inset : region.height) / box.height
     );
-    return Math.min(width / box.width, height / box.height);
-  }
-
-  function fitPicture(frame, picture) {
-    var scale = Math.min(frame.width / picture.width, frame.height / picture.height);
-    var width = picture.width * scale;
-    var height = picture.height * scale;
-    return {
-      left: (frame.width - width) / 2,
-      top: (frame.height - height) / 2,
-      width: width,
-      height: height
-    };
   }
 
   function SubtitleOverlay(options) {
@@ -64,7 +51,6 @@
     this.appearance = YTT.SubtitleAppearance.defaults;
     this.layout = null;
     this.miniplayer = false;
-    this.watchCaption = null;
     this.nativeStyle = null;
     this.nextSampleAt = 0;
     this.element = null;
@@ -116,7 +102,7 @@
       transformOrigin: "top left",
       left: "0px",
       top: "0px",
-      width: "fit-content",
+      width: "max-content",
       margin: "0"
     });
     this.originalElement = document.createElement("span");
@@ -176,9 +162,10 @@
     var value = this.appearance,
       custom = YTT.SubtitleAppearance,
       source = this.sourceLanguage.toLowerCase().split(/[-_]/)[0];
+    var baseSize = value.enabled ? value.size : custom.defaults.size;
     var native = this.nativeStyle || {
       fontFamily: "Arial, sans-serif",
-      fontSize: "clamp(16px, 2.2vw, 30px)",
+      fontSize: baseSize + "px",
       fontWeight: "400",
       color: "#fff",
       textShadow: "none",
@@ -191,6 +178,7 @@
       this.translationElement.style,
       value.enabled ? custom.style(value, this.targetLanguage.split("-")[0]) : native
     );
+    this.element.style.fontSize = baseSize + "px";
     this.element.style.lineHeight = value.enabled ? "1.5" : native.lineHeight || "1.45";
     this.element.style.backgroundColor = value.enabled
       ? "transparent"
@@ -211,20 +199,23 @@
     if (!segment || this.getLayoutMode() !== "watch" || typeof getComputedStyle !== "function") {
       return;
     }
-    var computed = getComputedStyle(segment),
-      native = {};
-    [
-      "fontFamily",
-      "fontSize",
-      "fontWeight",
-      "color",
-      "textShadow",
-      "backgroundColor",
-      "padding",
-      "borderRadius",
-      "lineHeight"
-    ].forEach(function (key) {
-      native[key] = computed[key];
+    var computed = getComputedStyle(segment);
+    var sourceSize = parseFloat(computed.fontSize);
+    if (!(sourceSize > 0)) {
+      return;
+    }
+    var native = {
+      fontFamily: computed.fontFamily,
+      fontSize: YTT.SubtitleAppearance.defaults.size + "px",
+      fontWeight: computed.fontWeight,
+      color: computed.color,
+      backgroundColor: computed.backgroundColor
+    };
+    // 原生计算样式已经随画面变动，先还原为相对字号的样式再统一缩放。
+    ["textShadow", "padding", "borderRadius", "lineHeight"].forEach(function (key) {
+      native[key] = computed[key].replace(/(-?(?:\d*\.)?\d+)px\b/g, function (_, pixels) {
+        return Number((Number(pixels) / sourceSize).toFixed(4)) + "em";
+      });
     });
     var captionWindow = segment.closest(".caption-window");
     if (captionWindow) {
@@ -239,38 +230,6 @@
   };
   SubtitleOverlay.prototype.resetIndex = function () {
     this.renderNative();
-  };
-  SubtitleOverlay.prototype.rememberWatchFrame = function (frame, picture) {
-    var videoId = this.context.videoId;
-    var previous = watchFrames.get(this.player);
-    if (
-      previous &&
-      previous.videoId === videoId &&
-      previous.frame.width === frame.width &&
-      previous.frame.height === frame.height &&
-      previous.picture.width === picture.width &&
-      previous.picture.height === picture.height
-    ) {
-      return previous;
-    }
-    var reference = { videoId: videoId, frame: frame, picture: picture };
-    watchFrames.set(this.player, reference);
-    return reference;
-  };
-  SubtitleOverlay.prototype.getMiniplayerReference = function (picture) {
-    var recorded = watchFrames.get(this.player);
-    if (recorded) {
-      return recorded.videoId === this.context.videoId
-        ? recorded
-        : { frame: recorded.frame, picture: fitPicture(recorded.frame, picture) };
-    }
-    // 新会话优先使用仍可测量的 Watch 播放区，再以当前画面运行普通排版。
-    var watch = document.querySelector?.("ytd-watch-flexy #player-container-inner");
-    if (watch?.clientWidth && watch.clientHeight) {
-      var frame = { width: watch.clientWidth, height: watch.clientHeight };
-      return { frame: frame, picture: fitPicture(frame, picture) };
-    }
-    return { frame: picture, picture: { ...picture, left: 0, top: 0 } };
   };
   SubtitleOverlay.prototype.getLayoutMode = function () {
     if (document.fullscreenElement) {
@@ -295,21 +254,12 @@
     }
     var mode = this.getLayoutMode();
     var shown = element.style.display !== "none";
-    var isWatchSurface = mode === "watch" && !document.fullscreenElement;
     var frame = geometry?.frame;
-    var picture = geometry?.picture;
     var current = this.isCurrent();
-    var recorded = current && isWatchSurface && picture && this.rememberWatchFrame(frame, picture);
     if (!shown) {
       return;
     }
-    if (
-      mode === "pending" ||
-      !geometry?.region ||
-      (!picture && mode === "mini") ||
-      !current ||
-      !this.isCaptionsEnabled()
-    ) {
+    if (mode === "pending" || !geometry?.region || !current || !this.isCaptionsEnabled()) {
       this.layout = null;
       element.style.visibility = "hidden";
       if (!current || !this.forceHideNative) {
@@ -319,18 +269,12 @@
     }
     var miniplayer = mode === "mini";
     var region = geometry.region;
-    var reference = miniplayer
-      ? this.getMiniplayerReference(region)
-      : { frame: frame, picture: region };
     var renderer = position.innerFrame(element.offsetParent || this.player) || frame;
     var ratioX = renderer.scaleX / frame.scaleX;
     var ratioY = renderer.scaleY / frame.scaleY;
-    var cssWidth = reference.picture.width / ratioX;
-    // 迷你播放器按基准画面换行，整体缩放后才进入当前可用空间。
-    var width = miniplayer ? "max-content" : "fit-content";
-    if (element.style.width !== width) {
-      element.style.width = width;
-    }
+    var pictureScale = Math.min(region.width / referenceWidth, region.height / referenceHeight);
+    // 使用基准排版空间，最终只对字幕盒应用一次缩放。
+    var cssWidth = region.width / (pictureScale * ratioX);
     var expandedWidth =
       this.expandedWidth === cssWidth && this.expandedSignature === this.lastSignature;
     var maxWidth = (expandedWidth ? cssWidth : cssWidth * captionWidthRatio) + "px";
@@ -338,44 +282,14 @@
       element.style.maxWidth = maxWidth;
     }
     var box = this.measureCaption(renderer);
-    if (!expandedWidth && box.height * ratioY > reference.picture.height) {
+    if (!expandedWidth && box.height * ratioY * pictureScale > region.height) {
       element.style.maxWidth = cssWidth + "px";
       this.expandedWidth = cssWidth;
       this.expandedSignature = this.lastSignature;
       box = this.measureCaption(renderer);
     }
     var measured = { width: box.width * ratioX, height: box.height * ratioY };
-    var scale = Math.min(1, captionFit(reference.frame, reference.picture, measured));
-    if (miniplayer) {
-      var caption = this.watchCaption;
-      if (
-        caption?.reference === reference &&
-        caption.signature === this.lastSignature &&
-        caption.appearance === this.appearance &&
-        caption.nativeStyle === this.nativeStyle &&
-        measured.width > 0 &&
-        measured.height > 0
-      ) {
-        scale = Math.min(caption.width / measured.width, caption.height / measured.height);
-      }
-      scale = Math.min(
-        scale *
-          Math.min(
-            region.width / reference.picture.width,
-            region.height / reference.picture.height
-          ),
-        captionFit(region, region, measured)
-      );
-    } else if (recorded && measured.width > 0 && measured.height > 0) {
-      this.watchCaption = {
-        reference: recorded,
-        signature: this.lastSignature,
-        appearance: this.appearance,
-        nativeStyle: this.nativeStyle,
-        width: measured.width * scale,
-        height: measured.height * scale
-      };
-    }
+    var scale = Math.min(pictureScale, captionFit(region, measured));
     var placement = position.place(
       region,
       measured.width * scale,
@@ -393,7 +307,7 @@
         )
       : region;
     if (safe !== region) {
-      scale = Math.min(scale, captionFit(safe, safe, measured));
+      scale = Math.min(scale, captionFit(safe, measured));
       placement = position.place(
         region,
         measured.width * scale,
@@ -418,7 +332,8 @@
       geometry: geometry,
       renderer: renderer,
       placement: placement,
-      constrained: safe !== region
+      pictureScale: pictureScale,
+      constrained: scale < pictureScale || safe !== region
     };
   };
   SubtitleOverlay.prototype.getMiniplayerSafeFrame = function (
