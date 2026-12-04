@@ -49,6 +49,7 @@
     appearanceRevision = 0,
     settingsRevision = 0,
     styledPlayer = null;
+  var nativePosition = YTT.SubtitlePosition.createNativePosition();
   var fontLoader = YTT.SubtitleFonts?.createLoader(YTT.SubtitleFonts.readChunks, refreshAppearance);
   var appearanceVariables = {
     fontFamily: "family",
@@ -126,6 +127,7 @@
       getPlaybackVideoId() ? document.getElementById("movie_player") : null,
       subtitleSession.snapshot().sourceLanguage
     );
+    nativePosition.setAppearance(appearance);
     subtitleSession.applyAppearance();
   }
 
@@ -438,6 +440,7 @@
     playbackVideoId = next;
     selectAppearanceFont(next);
     playbackPlayer = next ? document.getElementById("movie_player") : null;
+    nativePosition.bind(playbackPlayer, playbackPlayer?.querySelector("video"));
     function currentNavigation() {
       return revision === navigationRevision && next === getPlaybackVideoId() && !pageSuspended;
     }
@@ -842,6 +845,9 @@
       );
       panelHost.refreshPlayer();
       subtitleSession.playerChanged(player, video);
+      if (getPlaybackVideoId()) {
+        nativePosition.bind(player, video);
+      }
     });
     playerControls.onStateChange(handleYoutubeCaptionsState);
     playerControls.start();
@@ -892,6 +898,7 @@
   }
   window.addEventListener("pagehide", function () {
     pageSuspended = true;
+    nativePosition.bind(null, null);
     selectAppearanceFont(null);
     navigationRevision += 1;
     navigationUntil = 0;

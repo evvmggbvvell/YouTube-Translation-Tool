@@ -1,5 +1,11 @@
 # 当前状态
 
+2026-12-04 · 字幕位置与翻译会话解耦。[共享定位](../src/content/subtitle-position.js) 同时测量播放器内框和实际视频画面，将同一 X/Y 锚点映射到当前字幕包含块。关闭普通字幕翻译时仍可保存位置、移动可见原生字幕，并且不改变 CC 或启动翻译。旧版有效移动距离通过对应比例的盒内附着点兼容。迷你播放时控件避让可逆，画面黑边和 CSS 裁剪按几何测量。
+
+- `bash scripts/verify-fast.sh` 和静音 Chrome `--player-subtitle-only`、`--miniplayer-subtitle-only`、`--miniplayer-subtitle-layout-only` 通过。四模式 10 轮、单至三行、约束解除与重挂载的无约束误差均小于 0.01 CSS px。共享测试层在翻译及 CC 均关闭时可应用位置。Watch 与迷你往返和调位后，模拟翻译调用数维持初始一次。
+- 隔离静音 Chrome 使用实际 YouTube 视频 `8XgLD4Rp0ms` 和固定测试字幕，验证普通、剧院、全屏、900 px 窗口与原生迷你播放器，最大锚点误差小于 0.01 CSS px，持久值均为 `31.7 / 62.3`，扩展翻译请求为零。逐态几何见[验收记录](plans/archive/subtitle-position-coordinate-systems.md#验收记录)。真实识屏渲染端和真实模型字幕未纳入实站样本。
+- `verify-fast.sh --format` 的 `npx` 入口缺少 registry 元数据缓存。使用本地 Prettier 3.9.10 对基线和工作区执行相同检查，两者为完全相同的 50 个历史告警文件。
+
 2026-12-04 · 修复字幕来源与 YouTube 自动翻译冲突：[页面桥](../src/injected/page-bridge.js) 根据播放器有效轨的 `translationLanguage` 核对原轨，以真实选轨确认显式切换和自动恢复。[字幕会话](../src/content/subtitle-session.js) 仅在启用 YouTube 字幕翻译且原生 CC 打开时自动恢复已确认的基础轨，保留同轨已经读取的字幕和译文。实站 `mY50nS0CdyU` 验证同一 `a.ko` 可处于韩语原轨或实时英语翻译状态，显式重选及启用 YTT 后恢复韩语原轨，关闭后原生自动翻译可以生效。临时配置下原生请求出现空响应、中止或限流，实站有效原文与运行中稳定播放下的译文待验收；相应数据链路由静音 Chrome 模拟回归覆盖，零真实付费调用。
 
 - 字幕读取、身份、解析、离线缓存、会话专项和 `bash scripts/verify-fast.sh` 通过。静音 Chrome `--player-subtitle-only` 覆盖重复点击已选原轨、启用时及运行中恢复 ASR、同轨复用会话与只向模拟模型提交一次原始韩语字幕。Prettier 3.9.10 的全仓告警文件与修复前基线相同。

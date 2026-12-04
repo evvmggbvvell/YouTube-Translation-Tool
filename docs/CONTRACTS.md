@@ -106,11 +106,12 @@
 
 ### 播放器字幕位置
 
-- `subtitleAppearance.positionVersion = 2`，`positionX`、`positionY` 为 `0～100`（`0.1%` 精度）的有效移动距离百分比，默认 `(50, 93)`。普通、影院和全屏均以 `#movie_player` 内框定位，包含播放器内的布局黑边，控制栏显隐不参与计算。字幕盒两轴的目标边距均为 `4 CSS px`，0/100 对齐近端/远端边距，50 居中。播放器和旧版设置预览共用 `YTT.SubtitleAppearance.positionOffset(percent, frameSize, marginPx, captionSize)`，预览按原比例换算像素边距。字幕盒放不下目标边距时，函数缩小边距以保留内容。
-- Overlay 以外框和可见行内字幕片段的合并范围定位，包含背景内边距。排版以有效视频画面为准，正常换行上限为画面宽度的 `96%`。内容超高时先放宽至完整画面宽度，仍超出画面或播放器边距内可用尺寸时，等比缩小扩展字幕盒。原生字幕继续按原生尺寸测量和平移。
-- 兼容迁移：无 `positionVersion === 2` 且含旧版 `-50～50` / `-100～40` 坐标时，旧 `(0, 0)` 迁移为 `(50, 93)`，其余旧坐标按旧基准线性换算至 `0～100`（保留 `0.1%`）并标为 `positionVersion: 2`；`GET_SUBTITLE_APPEARANCE`、`updateSubtitleAppearance` 及 Worker 启动/安装钩子均幂等升级并持久化。
-- 已移除字幕自由拖动与手势拦截；Overlay 保持 `pointer-events: none` 与独立绘制层级，根据 `subtitleAppearance` 与播放器内框计算并应用偏移。滑块与紧凑数字输入共用 `positionPatch` 防抖提交，重置立即保存。
-- 位置独立于自定义样式开关。YTT 字幕保持绘制层级，原生直通和回退保持当前显示层。播放需求下，Session 取得播放器后先挂载唯一 Overlay，字幕数据就绪后通过 `setCaptionData` 更新同一实例。原生回退字幕在默认 `(50, 93)` 时保持原生位置不偏移，非默认位置按同一有效区域目标坐标平移。
+- `subtitleAppearance.positionVersion = 2`。现有 `positionX`、`positionY` 共享 0–100、0.1 步长和默认 `(50, 93)`。面板滑块、数字框、重置和旧版设置预览沿用原入口。仅用户通过现有外观更新消息保存。布局、播放模式和控件变化只更新运行时几何。
+- 旧版百分比描述字幕盒在播放器内的有效移动距离。现在同一百分比既确定画面中的归一化目标，也确定字幕盒内该轴的附着点，盒起点为 `画面起点 + p × 画面尺寸 − p × 字幕盒尺寸`。居中与两端语义保留。画面填满播放器时，原先全行程 4 CSS px 留白改为最终边界约束，单轴新旧差异最多 4 CSS px。由播放器黑边造成的历史位置改以实际画面为准。边缘、字幕过大和迷你控件的临时约束只改变最终绘制，每次布局仍从原始 X/Y 计算。
+- `SubtitlePosition.connect(player, video, onLayout, renderer?)` 按播放器和视频共享当前几何、ResizeObserver 和最多一个待执行的布局帧。快照持有播放器内框、视频元素、视频内容盒、原始宽高比、CSS 对象区域和实际可见画面。视频区域由 `object-fit`、`object-position`、矩形 overflow 裁剪及 `inset()` 裁剪确定。视频像素自身内嵌黑边由画面保留。实际画面填满播放器时使用同值的播放器坐标路径，其余用有效视频画面。调用方通过 `place` 求目标，再以 `toRenderer` 转到字幕包含块。Overlay 使用自己的渲染节点、盒尺寸和一次最终样式提交，选择路径无需重挂载。
+- 布局资源在同一播放器及视频的渲染者间复用。窗口及全屏事件、视频元数据及尺寸、播放器和迷你容器的布局变动、矩形变化和渲染节点重挂载都会重新取样。内容端用 `createNativePosition` 管理翻译会话外的可见原生字幕定位，仅在 X/Y 有自定义值时订阅。原生默认位置由 YouTube 决定，外部字幕和活跃替代层继续控制原生显隐。位置订阅与原生 CC 开关、字幕读取及翻译请求独立。退出或换节点释放旧订阅，由最后一个订阅者离开时释放共用监听和动画帧。
+- Overlay 以外框和可见字幕行内片段的合并范围定位，包含背景内边距。换行上限沿用有效画面宽度的 96%，内容超高先放宽至整幅画面，仍放不下时整体缩小。原生字幕使用实际字幕盒测量并平移。识屏渲染入口尚属规划，独立测试渲染层验证共用接口。
+- 兼容迁移沿用已有规则。无 `positionVersion === 2` 且含旧版 `-50～50` / `-100～40` 坐标时，旧 `(0, 0)` 迁移为 `(50, 93)`，其余按旧基准线性换算至 0–100 并保留 0.1 精度。Worker 对已有外观读写和启动钩子执行幂等升级。
 
 ## 设置、凭据与模型请求
 
@@ -278,7 +279,7 @@
 | 读取异步任务 | Reader 的 pending 桥接请求、captureWaiters；`SubtitleSession.waitForPlayer` 与 content 的 `bridgePing` | Reader 管自己的超时及捕获检查器；每个 await 后守卫会话。播放器等待属于编排器，桥探活属于页面入口。当前桥请求无主动取消接口，旧视频回复被忽略后等原超时释放，不能宣称停止即中止全部桥请求 |
 | 批次与控制器 | `TranslationController` 的队列、缓存恢复、在途/取消集合、pumpTimer、video/online/offline 监听 | 控制器负责调度与取消，编排器创建实例并调用 `start/stop`，不复制队列或缓存规则。取消只发送现有 requestId/sessionId 消息；在途表在响应结算后释放，迟到结果不能更新译文 |
 | 播放时间同步 | Controller 的 `currentTime`、seeking/seeked/timeupdate/loadedmetadata/ratechange 监听；Overlay 的 rAF 及索引重置监听 | 会话 `syncPlayback` 只协调播放需求和 Overlay 生命周期。Controller 更新翻译窗口，Overlay 读取 video 时间渲染；没有第二份会话播放时钟，不新增跨模块可写时间状态，各自 stop 释放监听/rAF |
-| Overlay 与原生字幕恢复 | 编排器持有 Overlay；`SubtitleOverlay` 管理 DOM、rAF、ResizeObserver、视频/窗口监听和临时隐藏标记 | 当前会话的完整译文或同语原文实际可见，且 Overlay 位于当前播放器内时，才用 Overlay 替代所选原生轨道的字幕。内容为空、Overlay 不可见、渲染失败、seek 与停止时恢复原生字幕。CC 开关由 YouTube 控制，外部字幕仍遵守其独立来源互斥规则 |
+| Overlay 与原生字幕恢复 | 编排器持有 Overlay；`SubtitleOverlay` 管理字幕 DOM、绘制帧、时间轴和原生显隐。几何监听由 `SubtitlePosition` 按播放节点共享 | 当前会话的完整译文或同语原文实际可见，且 Overlay 位于当前播放器内时，才用 Overlay 替代所选原生轨道的字幕。内容为空、Overlay 不可见、渲染失败、seek 与停止时恢复原生字幕。CC 开关由 YouTube 控制，外部字幕仍遵守其独立来源互斥规则 |
 | 导出任务 | `SubtitleSession.exportOriginal/exportTranslated` 管导出资格、模式、文件名和异步归属；Controller 持有共享导出 Promise、完成标记及额外全量需求；Exporter 只生成 SRT | content 只转发参数和回复，Panel 负责交互和下载。完整导出补全由 Controller 调度，重复请求共享结算；停止清除 Promise、回调及 `exportInProgress`，致命翻译失败也结算并释放导出，直通轨启动完成会结算启动期间收到的导出。文件生成前复核会话身份，不能混用新旧视频或轨道 |
 | 原生面板字幕需求 | `NativePanelTranslation` 管面板发现、可见 Cue；content 保存 `panelSubtitleDemand` | 总需求为播放需求 **或** 面板需求。面板可在扩展开关/CC 关闭时独立读取及翻译；被动读取不打开文字稿面板，禁止将它并入 CC 开关。移除需求后允许已有面板批次结算，再停止无需求会话 |
 | 设置面板 UI 宿主 | `PlayerPanelHost` | 仅管理 iframe、显隐、布局和宿主监听；不保存视频/轨道/generation，不发起或停止字幕任务 |
@@ -319,7 +320,7 @@ Controller 的 `translateAllForExport()` 只负责补齐译文；同一在途导
 - `subtitle-session-lifecycle-tests.js` 在隔离 VM 中运行实际 content、SubtitleSession、PlayerControls、Controller、Overlay 和 Exporter；外部 Reader、原生面板与宿主用受控替身，虚拟时钟推进等待，读取器/缓存/批次可延迟结算。覆盖 CC 开关重开、同视频人工/自动轨、SPA 前进后退及迟到结果、seek/暂停/离线恢复、播放器缺席/更换、来源失败/文字稿结果、独立面板需求与部分/完整/并发导出取消。2.2B-1 增加重复启动等待/监听器去重、快照及能力隔离、立即释放等待/换轨/启动定时器、迟到选轨禁止继续读取、缓存启动期间切换 CC 的同步回归。2.2B-2 增加导出资格/实际 URL 守卫、换轨中导出、重复导出成功/停止的立即结算、致命/可重试失败及重试、取消/迟到结果、完成到 SRT 续体之间停止、新会话重开及直通轨缓存持久化期间导出回归。
 - `caption-reader-lifecycle-tests.js` 运行实际 Reader/Parser，验证原生捕获超时后的文字稿/直连回退、CC 关闭/导航后捕获等待清理、被动直连、旧视频桥回复拒绝及超时释放。页面级 message dispatcher 保留一个；捕获 timeout/checker 和 pending timeout 必须归零。既有轨道身份、离线缓存、控制器、Overlay 和 SRT 单测继续运行。
 - `subtitle-session-browser-tests.mjs` 由完整 Chrome 入口调用，使用合成轨与实际 DOM/MutationObserver 验证 CC 重开、人工/自动轨、播放器替换、旧控制器/Overlay 清理及 SRT；其他跨场景回归继续走原套件。合成页面不等于真实 YouTube 验收。
-- 资源清理分层断言：旧控制器的 video/online/offline 监听和 pumpTimer 解除，Overlay DOM/rAF/ResizeObserver/隐藏 class 释放，换轨订阅/轮询退出，导出回调与标记清空；批次迟到结算后 active/pending/cancelled 集合归零。同视频新会话可以合法持有新的监听器，不能要求共享 video 上的监听总数为零。
+- 资源清理分层断言：旧控制器的 video/online/offline 监听和 pumpTimer 解除，Overlay DOM、绘制帧、位置订阅和隐藏 class 释放，换轨订阅/轮询退出，导出回调与标记清空；批次迟到结算后 active/pending/cancelled 集合归零。同视频新会话可以合法持有新的监听器，不能要求共享 video 上的监听总数为零。
 - 页面级 800ms 导航/面板发现轮询与 Reader message dispatcher 随文档存活。停止立即释放播放器等待与已安排的换轨检查；选轨和 Reader 桥请求靠身份守卫忽略晚到结果，并按原有超时释放。`yt-navigate-start` 先使旧的迷你播放器授权失效，之后按实际播放身份决定会话是否延续。`pagehide` 停止当前字幕会话并释放原生面板，持久化 `pageshow` 走导航初始化流程恢复会话。
 
 #### 原生迷你播放器字幕
@@ -328,7 +329,7 @@ Controller 的 `translateAllForExport()` 只负责补齐译文；同一在途导
 - 同视频及同播放器／视频节点继续使用活动会话、轨道、既有译文及 Controller。真实身份变化停止旧会话，仍由 Session 管理 generation。设置面板、文字稿回退、预翻译、导出和外部字幕管理保留 Watch 资格。已启用外部字幕带着同视频绑定和时间轴偏移进入迷你态，播放时显隐切换只影响当前会话。
 - Worker 对 Watch 继续核对 `sender.tab.url` 中唯一的 Watch 视频。非 Watch 仅为字幕批次、字幕直连、字幕缓存读取、原生解析时间轴写入和外部绑定读取启用附加守卫。仍需通过扩展 ID、顶层 frame、YouTube 同源和消息字段校验，且 Chrome 传入的文档生命周期须为 `active`。该字段表示当前有效文档，标签页前台状态不参与授权。
 - `GET_MINIPLAYER_SUBTITLE_CONTEXT` 只从 Worker 发向同 tab 的指定 `documentId`。内容端同步复核当前路由、迷你画面和实际 ID，并交叉核对可用的原生队列／播放器响应。Worker 在 750ms 内核对返回身份、导航 revision 和真实标签页路由；字幕批次与时间轴写入还绑定有效 session 和 generation。授权按请求即时复核。导航和关闭标签页中止在途授权，字幕批次仍由共享请求的订阅取消和缓存代次守卫隔离。非 Watch 的直连 URL 还须包含唯一且匹配的 `v` 参数。
-- 迷你 Overlay 以最新有效的 Watch 普通或影院实际画面及字幕盒为基准，先按普通规则换行，再将整盒乘以 `min(当前画面宽 / 基准画面宽, 当前画面高 / 基准画面高)`。以 Watch 字幕盒中心相对于有效画面的位置为锚点，按缩放后的字幕盒尺寸落位；只有超出实际画面或与可见控件重叠时才约束位置。样式沿用原有参数。继承原生外观时使用普通播放器采样的样式，迷你态跳过再次采样，避免重复缩放。
+- 迷你 Overlay 以最新有效的 Watch 普通或影院实际画面及字幕盒为基准，先按普通规则换行，再将整盒乘以 `min(当前画面宽 / 基准画面宽, 当前画面高 / 基准画面高)`。排版历史只用于计算整盒缩放。以当前有效画面和共有 X/Y 求最终位置。可见控件发生实际重叠时临时限制绘制区域，控件隐藏或退出迷你播放器时恢复原始锚点。样式沿用原有参数。继承原生外观时使用普通播放器采样的样式，迷你态跳过再次采样，避免重复缩放。
 - 基准几何按播放器节点保存在内存中，忽略零尺寸和全屏取样。节点上换片时以新画面宽高比适配最近已知的 Watch 播放区；无记录时，使用仍可测量的 Watch 播放区，或在当前有效画面上应用普通排版规则。现有 ResizeObserver、视频尺寸和窗口事件更新布局。返回普通或全屏时直接按原规则排版，位置沿用 X/Y 设置。
 - Cue 或外观变化时从当前已缩放的 DOM 尺寸反算排版尺寸。有效测量完成后统一应用缩放、平移和可见性。零尺寸、未确定的转场态和失效会话隐藏译文层并沿用原生回退规则，等待现有布局事件更新。
 

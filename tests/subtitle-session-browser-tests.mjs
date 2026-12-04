@@ -56,7 +56,7 @@ export async function testMiniplayerSubtitleLayout({ readContent, command, until
           controlTop: controls.getBoundingClientRect().top,
           visible: element?.checkVisibility({visibilityProperty:true}),
           scale: element?.style.scale,
-          layoutHeight: this.overlay.layout?.y.size,
+          layoutHeight: this.overlay.layout?.geometry.frame.height,
           text: translationElement?.textContent,
           original: originalElement?.textContent,
           nativeHidden: player.classList.contains("ytt-native-captions-hidden"),
@@ -78,6 +78,31 @@ export async function testMiniplayerSubtitleLayout({ readContent, command, until
     return true;
   })()`);
   const sample = () => readContent("miniLayout.sample()");
+  const snapshot = () =>
+    readContent(`(() => {
+    const overlay = miniLayout.overlay;
+    const layout = overlay.layout;
+    if (!layout || !overlay.element.checkVisibility({visibilityProperty:true})) return null;
+    const frame = layout.geometry.frame;
+    const region = layout.geometry.region;
+    const boxes = [overlay.element, overlay.originalElement, overlay.translationElement]
+      .map(node => node.getBoundingClientRect()).filter(box => box.width && box.height);
+    const left = Math.min(...boxes.map(box => box.left));
+    const top = Math.min(...boxes.map(box => box.top));
+    const right = Math.max(...boxes.map(box => box.right));
+    const bottom = Math.max(...boxes.map(box => box.bottom));
+    const {anchorX, anchorY} = layout.placement;
+    const picture = {left: frame.originX + region.left * frame.scaleX,
+      top: frame.originY + region.top * frame.scaleY,
+      width: region.width * frame.scaleX, height: region.height * frame.scaleY};
+    const point = [left + anchorX * (right-left), top + anchorY * (bottom-top)];
+    return {player: overlay.player.getBoundingClientRect().toJSON(), picture,
+      caption: {left,top,right,bottom}, renderer: layout.renderer, target: [anchorX, anchorY],
+      painted: [(point[0]-picture.left)/picture.width, (point[1]-picture.top)/picture.height],
+      error: [point[0]-picture.left-anchorX*picture.width, point[1]-picture.top-anchorY*picture.height],
+      path: layout.geometry.path, frameWidth: frame.width * frame.scaleX,
+      fullscreen: Boolean(document.fullscreenElement), constrained: layout.constrained};
+  })()`);
   const close = (actual, expected) => Math.abs(actual - expected) < 1.5;
   const proportional = (basis, picture) => {
     const size = Math.min(
@@ -170,35 +195,35 @@ export async function testMiniplayerSubtitleLayout({ readContent, command, until
     const value = await sample();
     return value.visible && value.layoutHeight === 600 && value;
   });
-  const transient = await readContent(`(() => {
-    miniLayout.resize(360, 218);
-    miniLayout.overlay.setMiniplayer(true);
-    const compact = miniLayout.sample();
-    miniLayout.resize(0, 0);
-    window.dispatchEvent(new Event("resize"));
-    return {compact, invalid: miniLayout.sample()};
-  })()`);
+  await readContent(`miniLayout.resize(360, 218); miniLayout.overlay.setMiniplayer(true); true`);
   const expectedCenter = center(positionedWatch);
-  const miniCenter = center(transient.compact);
-  assert.deepEqual(
-    {
-      preservesAnchor: miniCenter.every(
-        (value, axis) => Math.abs(value - expectedCenter[axis]) < 0.012
-      ),
-      revealsOnlyValidLayout: !transient.invalid.visible && !transient.invalid.nativeHidden
-    },
-    { preservesAnchor: true, revealsOnlyValidLayout: true },
-    JSON.stringify({
-      expectedCenter,
-      miniCenter,
-      invalid: transient.invalid
-    })
-  );
-  await readContent(`miniLayout.resize(360, 218); true`);
-  const recovered = await until(async () => {
-    const value = await sample();
-    return value.visible && Number(value.scale) > 0 && Number(value.scale) < 1 && value;
+  const verifyAnchor = async (width) => {
+    let current;
+    try {
+      return await until(async () => {
+        current = await snapshot();
+        return (
+          current &&
+          (width === null ? current.fullscreen : Math.abs(current.player.width - width) < 1) &&
+          Math.abs(current.frameWidth - current.player.width) < 1 &&
+          current.error.every((distance) => Math.abs(distance) <= 1) &&
+          current
+        );
+      });
+    } catch (error) {
+      assert.fail(JSON.stringify({ expectedWidth: width, current }));
+    }
+  };
+  await verifyAnchor(360);
+  await readContent("miniLayout.resize(0, 0); true");
+  const invalid = await until(async () => {
+    const current = await sample();
+    return !current.visible && current;
   });
+  assert.equal(invalid.nativeHidden, false);
+  await readContent(`miniLayout.resize(360, 218); true`);
+  await verifyAnchor(360);
+  const recovered = await sample();
   assert.ok(
     center(recovered).every((value, axis) => Math.abs(value - expectedCenter[axis]) < 0.012)
   );
@@ -237,49 +262,134 @@ export async function testMiniplayerSubtitleLayout({ readContent, command, until
     controls.dispatchEvent(new TransitionEvent("transitionend", {bubbles:true, propertyName:"opacity"}));
     return true;
   })()`);
-  const constrained = await sample();
-  assert.ok(constrained.box.bottom <= constrained.controlTop + 1);
-  assert.ok(constrained.box.top < recovered.box.top);
-  const stale = await readContent(`miniLayout.current = false;
-    window.dispatchEvent(new Event("resize")); miniLayout.sample()`);
-  assert.equal(stale.visible, false);
-  assert.equal(stale.nativeHidden, false);
-  await readContent(`miniLayout.current = true; miniLayout.start("fixture0002", true); true`);
-  await until(async () => {
-    const value = await sample();
-    return value.visible && Number(value.scale) > 0 && Number(value.scale) < 1;
+  const constrained = await until(async () => {
+    const current = await snapshot();
+    return current?.constrained && current;
   });
-  await readContent(
-    `miniLayout.overlay.player.querySelector(".ytp-chrome-bottom").style.opacity = 0; true`
-  );
-  for (let trip = 0; trip < 2; trip++) {
+  assert.ok(constrained.caption.bottom <= (await sample()).controlTop + 1);
+  assert.ok(constrained.caption.top < recovered.box.top);
+  await readContent(`
+    miniLayout.overlay.player.querySelector(".ytp-chrome-bottom").style.opacity = 0; true`);
+  const released = await verifyAnchor(360);
+  assert.equal(released.constrained, false);
+  assert.ok(released.caption.top > constrained.caption.top);
+  await readContent(`miniLayout.current = false;
+    window.dispatchEvent(new Event("resize")); true`);
+  const stale = await until(async () => {
+    const current = await sample();
+    return !current.visible && current;
+  });
+  assert.equal(stale.nativeHidden, false);
+  await readContent(`miniLayout.current = true; miniLayout.start("fixture0002", true);
+    miniLayout.overlay.setAppearance({...miniLayout.overlay.appearance, positionX: 30, positionY: 63});
+    true`);
+  await verifyAnchor(360);
+
+  const measuredModes = {};
+  const errors = [];
+  const enterFullscreen = async () => {
+    const result = await command("Runtime.evaluate", {
+      expression: 'document.getElementById("ytt-fixture-layout-player").requestFullscreen()',
+      userGesture: true,
+      awaitPromise: true
+    });
+    assert.equal(result.exceptionDetails, undefined);
+  };
+  const record = async (mode, width) => {
+    const measured = await verifyAnchor(width);
+    assert.deepEqual(measured.target, [0.3, 0.63]);
+    errors.push(...measured.error.map(Math.abs));
+    measuredModes[mode] = measured;
+  };
+  for (let trip = 0; trip < 10; trip += 1) {
     await readContent(`miniLayout.resize(930, 600); miniLayout.overlay.setMiniplayer(false); true`);
-    const regular = await sample();
-    assert.ok(
-      center(regular).every((value, axis) => Math.abs(value - expectedCenter[axis]) < 0.012)
-    );
-    const compact = await readContent(`miniLayout.resize(360, 218);
-      miniLayout.overlay.setMiniplayer(true); miniLayout.sample()`);
-    assert.ok(
-      center(compact).every((value, axis) => Math.abs(value - expectedCenter[axis]) < 0.012)
-    );
-    assert.ok(
-      close(compact.box.width, recovered.box.width) &&
-        close(compact.box.height, recovered.box.height)
-    );
+    await record("watch", 930);
+    await readContent(`miniLayout.resize(1120, 635, "fill"); true`);
+    await record("theater", 1120);
+    await enterFullscreen();
+    await until(() => readContent("!!document.fullscreenElement"));
+    await readContent(`miniLayout.resize(880, 600); true`);
+    await record("fullscreen", null);
+    await readContent(`document.exitFullscreen();`);
+    await until(() => readContent("!document.fullscreenElement"));
+    await readContent(`miniLayout.resize(360, 218); miniLayout.overlay.setMiniplayer(true); true`);
+    await record("mini", 360);
   }
-  const pending = await readContent(`(() => {
-    miniLayout.resize(930, 600);
-    miniLayout.overlay.setMiniplayer(false);
-    const watch = location.href;
-    history.replaceState({}, "", "/feed/subscriptions");
-    window.dispatchEvent(new Event("resize"));
-    const result = miniLayout.sample();
-    history.replaceState({}, "", watch);
-    return result;
+  await readContent(`miniLayout.resize(930, 600); miniLayout.overlay.setMiniplayer(false); true`);
+  await record("returned", 930);
+  assert.equal(measuredModes.theater.path, "player", JSON.stringify(measuredModes.theater));
+  assert.equal(measuredModes.watch.path, "video");
+  assert.deepEqual(measuredModes.returned.caption, measuredModes.watch.caption);
+  for (const text of ["一行", "第一行\n第二行", "第一行\n第二行\n第三行"]) {
+    await readContent(`
+      miniLayout.bilingual = false;
+      miniLayout.overlay.getTranslation = () => ${JSON.stringify(text)};
+      miniLayout.overlay.refresh(); true`);
+    await until(async () => (await sample()).text === text);
+    await record(`${text.split("\n").length} lines`, 930);
+  }
+  assert.ok(
+    measuredModes["3 lines"].caption.bottom - measuredModes["3 lines"].caption.top >
+      measuredModes["1 lines"].caption.bottom - measuredModes["1 lines"].caption.top
+  );
+  await readContent(`miniLayout.overlay.element.remove(); true`);
+  await record("remounted", 930);
+  const geometryCases = await readContent(`(() => {
+    const position = YTT.SubtitlePosition;
+    const player = document.createElement("div");
+    player.style.cssText = "position:relative;width:400px;height:280px";
+    const crop = document.createElement("div");
+    crop.style.cssText = "position:absolute;left:30px;top:20px;width:360px;height:250px";
+    const video = document.createElement("video");
+    video.style.cssText = "position:absolute;left:10px;top:10px;width:320px;height:200px";
+    Object.defineProperties(video, {videoWidth:{value:160},videoHeight:{value:90}});
+    crop.append(video);
+    player.append(crop);
+    document.body.append(player);
+    const observer = position.connect(player, video, () => {});
+    const cases = [];
+    try {
+      for (const [fit, align] of [
+        ["contain","right 10px bottom 3px"], ["none","right 12px bottom 7px"],
+        ["cover","right 0px bottom 0px"], ["scale-down","25% 75%"]
+      ]) {
+        video.style.objectFit = fit;
+        video.style.objectPosition = align;
+        observer.invalidate();
+        cases.push(observer.read().picture);
+      }
+      video.style.objectFit = "fill";
+      video.style.objectPosition = "50% 50%";
+      video.style.border = "2px solid";
+      video.style.padding = "8px";
+      video.style.clipPath = "inset(0 0 0 35px)";
+      crop.style.overflow = "hidden";
+      crop.style.width = "200px";
+      observer.invalidate();
+      cases.push(observer.read().picture);
+      return cases;
+    } finally {
+      observer.release();
+      player.remove();
+    }
   })()`);
-  assert.equal(pending.visible, false);
-  assert.equal(pending.nativeHidden, false);
+  assert.deepEqual(geometryCases, [
+    { left: 40, top: 47, width: 310, height: 180 },
+    { left: 188, top: 133, width: 160, height: 90 },
+    { left: 40, top: 30, width: 320, height: 200 },
+    { left: 80, top: 112.5, width: 160, height: 90 },
+    { left: 75, top: 40, width: 155, height: 200 }
+  ]);
+  console.log(
+    "Subtitle position samples:",
+    JSON.stringify({
+      modes: measuredModes,
+      maximumError: Math.max(...errors),
+      constrained,
+      released,
+      geometryCases
+    })
+  );
   console.log(
     "Miniplayer subtitle proportions verified across Watch, theater, sizes, zoom, video switch and fullscreen"
   );
@@ -416,6 +526,34 @@ export async function testMiniplayerSubtitles({
   })()`)
   );
   assert.equal(await read("miniFixture.video.muted"), true);
+  assert.equal((await watchStatus()).sessionId, initial.sessionId);
+  assert.equal(await readWorker("miniCalls.length"), 1);
+  const position = [30, 62];
+  const positionPatch = { positionX: position[0], positionY: position[1] };
+  await readWorker(`chrome.storage.local.set({subtitleAppearance: {
+    ...YTT.SubtitleAppearance.defaults, ...${JSON.stringify(positionPatch)}
+  }})`);
+  await send("SUBTITLE_APPEARANCE_CHANGED");
+  const storedPosition = () =>
+    readWorker(`chrome.storage.local.get("subtitleAppearance")
+    .then(({subtitleAppearance: value}) => [value.positionX, value.positionY])`);
+  const painted = (width) =>
+    read(`(() => {
+    const box = miniFixture.overlay.getBoundingClientRect();
+    const media = miniFixture.video.getBoundingClientRect();
+    return miniFixture.overlay === document.querySelector("#ytt-subtitle-overlay") &&
+      box.width > 0 && media.width === ${width} &&
+      Math.abs(box.left + box.width * 0.3 - (media.left + media.width * 0.3)) <= 1 &&
+      Math.abs(box.top + box.height * 0.62 - (media.top + media.height * 0.62)) <= 1;
+  })()`);
+  await until(() => painted(400));
+  for (let trip = 0; trip < 10; trip += 1) {
+    await read(`miniFixture.move("/watch?v=" + miniFixture.id, false); true`);
+    await until(() => painted(867));
+    await read(`miniFixture.move("/@minifixture", true); true`);
+    await until(() => painted(400));
+  }
+  assert.deepEqual(await storedPosition(), position);
   assert.equal((await watchStatus()).sessionId, initial.sessionId);
   assert.equal(await readWorker("miniCalls.length"), 1);
   await read(`miniFixture.bar.style.display = "none";
@@ -890,21 +1028,24 @@ async function testSubtitlePosition({ read, readContent, readWorker, panelWorld,
   const verifyBounds = async (px, py, label, native = false) => {
     // Fullscreen transitions can resize the player before the overlay's ResizeObserver runs.
     let delta;
-    const { player, caption, lines } = await until(async () => {
+    const { video, caption, lines } = await until(async () => {
       const sample = await bounds(native);
-      const { player, caption, lines } = sample;
+      const { video, caption, lines } = sample;
       if (!lines.length) return false;
       const left = Math.min(caption.left, ...lines.map((line) => line.left));
       const top = Math.min(caption.top, ...lines.map((line) => line.top));
       const width = Math.max(caption.right, ...lines.map((line) => line.right)) - left;
       const height = Math.max(caption.bottom, ...lines.map((line) => line.bottom)) - top;
-      const marginX = Math.min(4, Math.max(0, (player.width - width) / 2));
-      const marginY = Math.min(4, Math.max(0, (player.height - height) / 2));
+      const expected = (start, extent, size, percent) => {
+        const margin = Math.min(4, Math.max(0, (extent - size) / 2));
+        return (
+          start +
+          Math.max(margin, Math.min(extent - size - margin, (percent / 100) * (extent - size)))
+        );
+      };
       delta = [
-        left -
-          (player.left + marginX + (px / 100) * Math.max(0, player.width - 2 * marginX - width)),
-        top -
-          (player.top + marginY + (py / 100) * Math.max(0, player.height - 2 * marginY - height))
+        left - expected(video.left, video.width, width, px),
+        top - expected(video.top, video.height, height, py)
       ];
       return delta.every((distance) => Math.abs(distance) <= 1) && sample;
     }).catch((error) => {
@@ -914,11 +1055,11 @@ async function testSubtitlePosition({ read, readContent, readWorker, panelWorld,
     });
     for (const box of [caption, ...lines]) {
       assert.ok(
-        box.left >= player.left - 0.75 &&
-          box.right <= player.right + 0.75 &&
-          box.top >= player.top - 0.75 &&
-          box.bottom <= player.bottom + 0.75,
-        `${label} caption outside the player: ${JSON.stringify(box)}`
+        box.left >= video.left - 0.75 &&
+          box.right <= video.right + 0.75 &&
+          box.top >= video.top - 0.75 &&
+          box.bottom <= video.bottom + 0.75,
+        `${label} caption outside the video picture: ${JSON.stringify(box)}`
       );
     }
     return caption;
@@ -998,7 +1139,7 @@ async function testSubtitlePosition({ read, readContent, readWorker, panelWorld,
     ["50", "93"]
   );
 
-  // Verify corners, edge midpoints, and center against 4px player bounds.
+  // Verify corners, edge midpoints, and center against the actual video bounds.
   for (const [px, py] of [
     [0, 0],
     [50, 0],
@@ -1021,8 +1162,8 @@ async function testSubtitlePosition({ read, readContent, readWorker, panelWorld,
   }
 
   const letterboxed = await bounds();
-  assert.ok(letterboxed.caption.right > letterboxed.video.right);
-  assert.ok(letterboxed.caption.bottom > letterboxed.video.bottom);
+  assert.ok(letterboxed.caption.right <= letterboxed.video.right);
+  assert.ok(letterboxed.caption.bottom <= letterboxed.video.bottom);
 
   // Measure wrapped inline background fragments as well as the outer caption box.
   await readContent(`subtitleLifecycle.positionFixture = {
@@ -1137,7 +1278,7 @@ async function testSubtitlePosition({ read, readContent, readWorker, panelWorld,
   assert.ok(
     Math.abs(
       (longCentered.caption.left + longCentered.caption.right) / 2 -
-        (longCentered.player.left + longCentered.player.right) / 2
+        (longCentered.video.left + longCentered.video.right) / 2
     ) < 1
   );
   assert.deepEqual(await readPosition(), [50, 50]);
@@ -1273,7 +1414,7 @@ async function testSubtitlePosition({ read, readContent, readWorker, panelWorld,
     )
   );
   console.log(
-    "Subtitle position: 4px player bounds and black bars, bilingual 16/26/38px, oversized captions, control visibility, resize, migration, reset, fullscreen, theater and native fallback verified"
+    "Subtitle position: actual video bounds and black bars, bilingual 16/26/38px, oversized captions, control visibility, resize, migration, reset, fullscreen, theater and native fallback verified"
   );
   return nativeSaved;
 }
@@ -1486,11 +1627,23 @@ async function testNativeCaptionFallback({ read, readContent, until }) {
   await until(() => read(`${visible} && !${marker}`));
   await read(`${overlay}.style.opacity = "1"; true`);
   await until(() => read(`${marker} && !${visible}`));
-  assert.equal(await read(`${overlay}.remove(); ${visible}`), true, "CSS restores CC on removal");
+  assert.equal(
+    await read(`(() => {
+    const parking = document.createElement("div");
+    parking.hidden = true;
+    document.body.append(parking);
+    parking.append(${overlay});
+    return ${visible};
+  })()`),
+    true,
+    "CSS restores CC when the Overlay leaves the player"
+  );
   await until(() => read(`${visible} && !${marker}`));
   await readContent(`(() => {
     const fallback = subtitleLifecycle.fallback;
+    const parking = fallback.element.parentElement;
     fallback.player.appendChild(fallback.element);
+    parking.remove();
     return true;
   })()`);
   await until(() => read(`${marker} && !${visible}`));
@@ -1599,8 +1752,120 @@ export async function testSubtitleSession({
     await read('document.querySelector(".ytp-caption-window-container").remove(); true');
     await cc(false);
     await until(async () => !(await status()).youtubeCaptionsEnabled);
+    const offBefore = await status();
+    const sessionCount = await readContent(
+      "[subtitleLifecycle.controllers.length, subtitleLifecycle.overlays.length]"
+    );
+    await read('document.getElementById("ytt-player-button").click(); true');
+    const independentPanel = await panelWorld();
+    await until(() =>
+      independentPanel('document.querySelector("#openPositionPage")?.checkVisibility()')
+    );
+    await independentPanel('document.querySelector("#openPositionPage").click(); true');
+    await independentPanel(`(() => {
+      for (const [id, value] of [["positionX", "31.7"], ["positionY", "62.3"]]) {
+        const input = document.getElementById(id);
+        input.value = value;
+        input.dispatchEvent(new Event("input", {bubbles: true}));
+      }
+      return true;
+    })()`);
+    const offPosition = [31.7, 62.3];
+    const readSaved = () =>
+      readWorker(`chrome.storage.local.get("subtitleAppearance")
+      .then(({subtitleAppearance: value}) => [value?.positionX, value?.positionY])`);
+    await until(async () => JSON.stringify(await readSaved()) === JSON.stringify(offPosition));
+    assert.equal((await status()).youtubeCaptionsEnabled, false);
+    assert.equal((await status()).sessionId, offBefore.sessionId);
+    assert.deepEqual(
+      await readContent(
+        "[subtitleLifecycle.controllers.length, subtitleLifecycle.overlays.length]"
+      ),
+      sessionCount
+    );
+
+    await readContent(`(() => {
+      const player = document.getElementById("movie_player");
+      const video = player.querySelector("video");
+      const host = document.createElement("div");
+      host.style.cssText = "position:absolute;left:34px;top:22px;width:65%;height:65%;transform:scale(.9);transform-origin:top left;pointer-events:none";
+      const caption = document.createElement("div");
+      caption.style.cssText = "position:absolute;left:0;top:0;width:80px;height:23px";
+      caption.textContent = "Test rendering layer";
+      host.append(caption);
+      player.append(host);
+      const position = YTT.SubtitlePosition;
+      const update = async (layout) => {
+        const result = await chrome.runtime.sendMessage({type:"GET_SUBTITLE_APPEARANCE"});
+        if (!layout?.region || !host.isConnected) return;
+        const renderer = position.innerFrame(host);
+        const box = caption.getBoundingClientRect();
+        const placement = position.place(layout.region, box.width/layout.frame.scaleX,
+          box.height/layout.frame.scaleY, result.appearance);
+        const anchor = position.toRenderer(layout.frame, renderer, placement);
+        caption.style.translate = anchor.x + "px " + anchor.y + "px";
+      };
+      const observer = position.connect(player, video, update, caption);
+      subtitleLifecycle.positionHarness = {host, caption, observer};
+      observer.invalidate();
+      return true;
+    })()`);
+    const measureIndependent = () =>
+      readContent(`(() => {
+      const {caption, host} = subtitleLifecycle.positionHarness;
+      const player = document.getElementById("movie_player").getBoundingClientRect();
+      const picture = document.querySelector("#movie_player video").getBoundingClientRect();
+      const box = caption.getBoundingClientRect();
+      const error = [box.left + box.width * 0.317 - picture.left - picture.width * 0.317,
+        box.top + box.height * 0.623 - picture.top - picture.height * 0.623];
+      return error.every(value => Math.abs(value) <= 1) && {error,
+        player: player.toJSON(), picture: picture.toJSON(), caption: box.toJSON(),
+        renderer: host.getBoundingClientRect().toJSON(), target:[0.317, 0.623],
+        painted: [(box.left+box.width*0.317-picture.left)/picture.width,
+          (box.top+box.height*0.623-picture.top)/picture.height]};
+    })()`);
+    const independentBefore = await until(measureIndependent);
+    await readContent(`subtitleLifecycle.positionHarness.host.style.left = "67px"; true`);
+    const measuredIndependent = await until(async () => {
+      const latest = await measureIndependent();
+      return latest && latest.renderer.x > independentBefore.renderer.x && latest;
+    });
+    console.log(
+      "Shared test renderer with CC and translation off:",
+      JSON.stringify({
+        ...measuredIndependent,
+        persisted: await readSaved()
+      })
+    );
+    await readContent(`subtitleLifecycle.positionHarness.observer.release();
+      subtitleLifecycle.positionHarness.host.remove(); true`);
+    await read('document.getElementById("ytt-player-button").click(); true');
+    await read(`document.getElementById("movie_player").insertAdjacentHTML("beforeend",
+      '<div class="ytp-caption-window-container" style="position:absolute;left:60%;top:30%"><span class="ytp-caption-segment">Native position</span></div>'); true`);
+    await cc(true);
+    await until(() =>
+      read(`(() => {
+      const player = document.querySelector("#movie_player");
+      const picture = player.querySelector("video").getBoundingClientRect();
+      const box = player.querySelector(".ytp-caption-segment").getBoundingClientRect();
+      return player.classList.contains("ytt-positioned-native-captions") &&
+        Math.abs(box.left + box.width * 0.317 - picture.left - picture.width * 0.317) < 1 &&
+        Math.abs(box.top + box.height * 0.623 - picture.top - picture.height * 0.623) < 1;
+    })()`)
+    );
+    assert.equal((await status()).sessionId, offBefore.sessionId);
+    assert.deepEqual(
+      await readContent(
+        "[subtitleLifecycle.controllers.length, subtitleLifecycle.overlays.length]"
+      ),
+      sessionCount
+    );
+    await read('document.querySelector(".ytp-caption-window-container").remove(); true');
+    await cc(false);
+    await until(async () => !(await status()).youtubeCaptionsEnabled);
+
     await readWorker(
-      'chrome.storage.local.set({ enabled: true, modelId: YTT.Constants.DEEPSEEK_MODEL_ID, targetLanguage: "zh-CN", subtitleAppearance: YTT.SubtitleAppearance.defaults })'
+      'chrome.storage.local.set({ enabled: true, modelId: YTT.Constants.DEEPSEEK_MODEL_ID, targetLanguage: "zh-CN" })'
     );
     await send({ type: "SETTINGS_UPDATED" });
     await until(async () => (await status()).extensionEnabled);
@@ -1629,6 +1894,14 @@ export async function testSubtitleSession({
         'document.querySelector("#ytt-subtitle-overlay")?.checkVisibility() && document.querySelector("#movie_player").classList.contains("ytt-native-captions-hidden")'
       )
     );
+    await until(() =>
+      readContent(`(() => {
+      const value = subtitleLifecycle.overlays.at(-1);
+      return value.appearance.positionX === 31.7 && value.appearance.positionY === 62.3 &&
+        value.layout?.placement.anchorX === 0.317 && value.layout?.placement.anchorY === 0.623;
+    })()`)
+    );
+    assert.deepEqual(await readSaved(), offPosition);
     const initial = await status();
     assert.equal(initial.cueCount, 1);
     assert.equal(initial.translatedCount, 1);
@@ -1716,7 +1989,7 @@ export async function testSubtitleSession({
     );
     assert.equal(
       await readContent(
-        "subtitleLifecycle.overlays.slice(0, -1).every((value) => value.stopped && value.frame === null && value.resizeObserver === null)"
+        "subtitleLifecycle.overlays.slice(0, -1).every((value) => value.stopped && value.frame === null && value.positionObserver === null)"
       ),
       true
     );

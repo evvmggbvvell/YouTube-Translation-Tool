@@ -94,6 +94,7 @@
         "src/content/subtitle-parser.js",
         "src/content/external-subtitle-parser.js",
         "src/content/youtube-caption-reader.js",
+        "src/content/subtitle-position.js",
         "src/content/subtitle-overlay.js",
         "src/content/subtitle-exporter.js",
         "src/content/translation-controller.js",

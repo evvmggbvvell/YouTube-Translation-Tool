@@ -101,6 +101,11 @@ class Element extends Events {
   checkVisibility() {
     return this.isConnected && this.style.display !== "none" && this.style.visibility !== "hidden";
   }
+  getBoundingClientRect() {
+    const width = this.offsetWidth ?? (this.id === "ytt-subtitle-overlay" ? 160 : 0);
+    const height = this.offsetHeight ?? (this.id === "ytt-subtitle-overlay" ? 32 : 0);
+    return { left: 0, top: 0, right: width, bottom: height, width, height };
+  }
   appendChild(child) {
     child.remove();
     this.children.push(child);
@@ -206,6 +211,9 @@ function environment() {
     observe(node) {
       this.nodes.add(node);
     }
+    unobserve(node) {
+      this.nodes.delete(node);
+    }
     disconnect() {
       this.nodes.clear();
     }
@@ -234,6 +242,7 @@ function environment() {
       }
     },
     performance: { now: () => now },
+    getComputedStyle: (node) => node.style,
     setTimeout: (fn, ms) => timer(fn, ms, 0),
     setInterval: (fn, ms) => timer(fn, ms, ms),
     clearTimeout: (id) => timers.delete(id),
@@ -283,6 +292,16 @@ function environment() {
     const video = new Element("video");
     video.currentTime = 0;
     video.paused = false;
+    for (const element of [player, video]) {
+      Object.assign(element, {
+        clientWidth: 800,
+        clientHeight: 450,
+        offsetWidth: 800,
+        offsetHeight: 450,
+        clientLeft: 0,
+        clientTop: 0
+      });
+    }
     const controls = new Element();
     const button = new Element("button");
     button.className = "ytp-subtitles-button";

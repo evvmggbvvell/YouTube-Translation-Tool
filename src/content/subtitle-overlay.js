@@ -4,11 +4,11 @@
 
   var nativeSegmentSelector = ".ytp-caption-window-container .ytp-caption-segment";
   var captionWidthRatio = 0.96;
-  var playerPositionMargin = 4;
+  var position = YTT.SubtitlePosition;
   var watchFrames = new WeakMap();
 
   function captionFit(frame, picture, box) {
-    var inset = 2 * playerPositionMargin;
+    var inset = 2 * position.margin;
     var width = Math.min(picture.width, frame.width > inset ? frame.width - inset : frame.width);
     var height = Math.min(
       picture.height,
@@ -27,10 +27,6 @@
       width: width,
       height: height
     };
-  }
-
-  function constrainPosition(start, size, extent, desired) {
-    return Math.max(start, Math.min(start + size - extent, desired));
   }
 
   function SubtitleOverlay(options) {
@@ -69,8 +65,6 @@
     this.layout = null;
     this.miniplayer = false;
     this.watchCaption = null;
-    this.nativeSegments = [];
-    this.nativeOffset = null;
     this.nativeStyle = null;
     this.nextSampleAt = 0;
     this.element = null;
@@ -82,11 +76,10 @@
     this.hasRendered = false;
     this.hasRenderError = false;
     this.lastSignature = "";
-    this.resizeObserver = null;
+    this.positionObserver = null;
     this.tick = this.tick.bind(this);
     this.resetIndex = this.resetIndex.bind(this);
     this.handleLayout = this.handleLayout.bind(this);
-    this.handleControlsTransition = this.handleControlsTransition.bind(this);
   }
   SubtitleOverlay.prototype.log = function (level, stage, message, code, details) {
     YTT.Logger.send(
@@ -120,7 +113,11 @@
       lineHeight: "1.5",
       whiteSpace: "pre-line",
       overflowWrap: "anywhere",
-      transformOrigin: "top left"
+      transformOrigin: "top left",
+      left: "0px",
+      top: "0px",
+      width: "fit-content",
+      margin: "0"
     });
     this.originalElement = document.createElement("span");
     this.originalElement.className = "ytt-subtitle-original";
@@ -136,19 +133,16 @@
       this.element.appendChild(row);
     }, this);
     this.player.appendChild(this.element);
+    this.positionObserver = position.connect(
+      this.player,
+      this.video,
+      this.handleLayout,
+      this.element
+    );
     this.applyAppearance();
     this.video.addEventListener("seeking", this.resetIndex);
     this.video.addEventListener("seeked", this.resetIndex);
     this.video.addEventListener("loadedmetadata", this.resetIndex);
-    this.video.addEventListener("resize", this.handleLayout);
-    document.addEventListener("fullscreenchange", this.handleLayout);
-    window.addEventListener("resize", this.handleLayout);
-    if (typeof ResizeObserver === "function") {
-      this.resizeObserver = new ResizeObserver(this.handleLayout);
-      this.resizeObserver.observe(this.player);
-      this.resizeObserver.observe(this.video);
-      this.resizeObserver.observe(this.element);
-    }
     this.log("info", "overlay-started", "字幕显示层已准备", "", {});
     this.frame = requestAnimationFrame(this.tick);
   };
@@ -156,7 +150,7 @@
     if (this.cues === data.cues) {
       return false;
     }
-    this.renderNative(false);
+    this.renderNative();
     this.cues = data.cues;
     this.sourceLanguage = data.sourceLanguage || "";
     this.isPassthrough = isPassthrough;
@@ -166,6 +160,7 @@
   };
   SubtitleOverlay.prototype.setAppearance = function (value) {
     this.appearance = value;
+    this.expandedWidth = null;
     this.nextSampleAt = 0;
     if (this.element) {
       this.applyAppearance();
@@ -174,17 +169,7 @@
   SubtitleOverlay.prototype.setMiniplayer = function (value) {
     if (this.miniplayer !== value) {
       this.miniplayer = value;
-      if (value) {
-        this.player.addEventListener("transitionend", this.handleControlsTransition);
-      } else {
-        this.player.removeEventListener("transitionend", this.handleControlsTransition);
-      }
-      this.handleLayout();
-    }
-  };
-  SubtitleOverlay.prototype.handleControlsTransition = function (event) {
-    if (event.propertyName === "opacity" && event.target.matches?.(".ytp-chrome-bottom")) {
-      this.handleLayout();
+      this.positionObserver?.invalidate();
     }
   };
   SubtitleOverlay.prototype.applyAppearance = function () {
@@ -245,73 +230,15 @@
     if (captionWindow) {
       native.windowBackground = getComputedStyle(captionWindow).backgroundColor;
     }
+    if (Object.keys(native).every((key) => native[key] === this.nativeStyle?.[key])) {
+      return;
+    }
     this.nativeStyle = native;
+    this.expandedWidth = null;
     this.applyAppearance();
   };
   SubtitleOverlay.prototype.resetIndex = function () {
-    this.renderNative(false);
-  };
-  SubtitleOverlay.prototype.getPlayerFrame = function () {
-    var player = this.player;
-    if (!player.clientWidth || !player.clientHeight) {
-      return null;
-    }
-    var playerRect = player.getBoundingClientRect();
-    var scaleX = playerRect.width / player.offsetWidth,
-      scaleY = playerRect.height / player.offsetHeight;
-    if (!(scaleX > 0 && scaleY > 0 && Number.isFinite(scaleX) && Number.isFinite(scaleY))) {
-      return null;
-    }
-    return {
-      width: player.clientWidth,
-      height: player.clientHeight,
-      scaleX: scaleX,
-      scaleY: scaleY,
-      originX: playerRect.left + player.clientLeft * scaleX,
-      originY: playerRect.top + player.clientTop * scaleY
-    };
-  };
-  SubtitleOverlay.prototype.getVideoFrame = function (playerFrame) {
-    var video = this.video;
-    var videoRect = video.getBoundingClientRect();
-    if (!videoRect.width || !videoRect.height) {
-      return null;
-    }
-    var { scaleX, scaleY, originX, originY } = playerFrame;
-    var left = (videoRect.left - originX) / scaleX;
-    var top = (videoRect.top - originY) / scaleY;
-    var width = videoRect.width / scaleX,
-      height = videoRect.height / scaleY;
-    var fit = getComputedStyle(video).objectFit;
-    // YouTube can size the video element itself or center the picture inside it.
-    if (video.videoWidth && video.videoHeight && ["contain", "scale-down", "none"].includes(fit)) {
-      var fitScale = Math.min(width / video.videoWidth, height / video.videoHeight);
-      if (fit === "scale-down") {
-        fitScale = Math.min(1, fitScale);
-      }
-      if (fit === "none") {
-        fitScale = 1;
-      }
-      var pictureWidth = Math.min(width, video.videoWidth * fitScale);
-      var pictureHeight = Math.min(height, video.videoHeight * fitScale);
-      left += (width - pictureWidth) / 2;
-      top += (height - pictureHeight) / 2;
-      width = pictureWidth;
-      height = pictureHeight;
-    }
-    var right = Math.min(playerFrame.width, left + width),
-      bottom = Math.min(playerFrame.height, top + height);
-    left = Math.max(0, left);
-    top = Math.max(0, top);
-    if (right <= left || bottom <= top) {
-      return null;
-    }
-    return {
-      left: left,
-      top: top,
-      width: right - left,
-      height: bottom - top
-    };
+    this.renderNative();
   };
   SubtitleOverlay.prototype.rememberWatchFrame = function (frame, picture) {
     var videoId = this.context.videoId;
@@ -351,6 +278,7 @@
     }
     if (
       this.miniplayer ||
+      this.player.classList.contains("ytp-player-minimized") ||
       document.querySelector?.("ytd-miniplayer-info-bar")?.checkVisibility({
         visibilityProperty: true,
         opacityProperty: true
@@ -360,7 +288,7 @@
     }
     return globalThis.location && location.pathname !== "/watch" ? "pending" : "watch";
   };
-  SubtitleOverlay.prototype.handleLayout = function () {
+  SubtitleOverlay.prototype.handleLayout = function (geometry = this.positionObserver?.read()) {
     var element = this.element;
     if (!element) {
       return;
@@ -368,8 +296,8 @@
     var mode = this.getLayoutMode();
     var shown = element.style.display !== "none";
     var isWatchSurface = mode === "watch" && !document.fullscreenElement;
-    var frame = shown || isWatchSurface ? this.getPlayerFrame() : null;
-    var picture = frame && this.getVideoFrame(frame);
+    var frame = geometry?.frame;
+    var picture = geometry?.picture;
     var current = this.isCurrent();
     var recorded = current && isWatchSurface && picture && this.rememberWatchFrame(frame, picture);
     if (!shown) {
@@ -377,7 +305,8 @@
     }
     if (
       mode === "pending" ||
-      (!picture && (mode === "mini" || watchFrames.has(this.player))) ||
+      !geometry?.region ||
+      (!picture && mode === "mini") ||
       !current ||
       !this.isCaptionsEnabled()
     ) {
@@ -385,51 +314,38 @@
       element.style.visibility = "hidden";
       if (!current || !this.forceHideNative) {
         this.player.classList.remove("ytt-native-captions-hidden");
-        this.applyNativePosition(current);
       }
-      return;
-    }
-    if (!frame) {
-      if (this.layout?.native) {
-        return;
-      }
-      this.layout = null;
-      Object.assign(element.style, {
-        left: "0",
-        right: "0",
-        top: "",
-        bottom: document.fullscreenElement ? "10%" : "9%",
-        margin: "0 auto",
-        width: "fit-content",
-        maxWidth: captionWidthRatio * 100 + "%",
-        translate: "",
-        scale: "",
-        visibility: ""
-      });
       return;
     }
     var miniplayer = mode === "mini";
-    var typesettingFrame = picture || frame;
+    var region = geometry.region;
     var reference = miniplayer
-      ? this.getMiniplayerReference(picture)
-      : { frame: frame, picture: typesettingFrame };
-    Object.assign(element.style, {
-      left: "0px",
-      top: "0px",
-      right: "",
-      bottom: "",
-      margin: "0",
-      // 迷你播放器按基准画面换行，整体缩放后才进入当前可用空间。
-      width: miniplayer ? "max-content" : "fit-content",
-      maxWidth: reference.picture.width * captionWidthRatio + "px"
-    });
-    var box = this.measureCaption(frame);
-    if (box.height > reference.picture.height) {
-      // 超高时先使用完整画面宽度减少换行。
-      element.style.maxWidth = reference.picture.width + "px";
-      box = this.measureCaption(frame);
+      ? this.getMiniplayerReference(region)
+      : { frame: frame, picture: region };
+    var renderer = position.innerFrame(element.offsetParent || this.player) || frame;
+    var ratioX = renderer.scaleX / frame.scaleX;
+    var ratioY = renderer.scaleY / frame.scaleY;
+    var cssWidth = reference.picture.width / ratioX;
+    // 迷你播放器按基准画面换行，整体缩放后才进入当前可用空间。
+    var width = miniplayer ? "max-content" : "fit-content";
+    if (element.style.width !== width) {
+      element.style.width = width;
     }
-    var scale = Math.min(1, captionFit(reference.frame, reference.picture, box));
+    var expandedWidth =
+      this.expandedWidth === cssWidth && this.expandedSignature === this.lastSignature;
+    var maxWidth = (expandedWidth ? cssWidth : cssWidth * captionWidthRatio) + "px";
+    if (element.style.maxWidth !== maxWidth) {
+      element.style.maxWidth = maxWidth;
+    }
+    var box = this.measureCaption(renderer);
+    if (!expandedWidth && box.height * ratioY > reference.picture.height) {
+      element.style.maxWidth = cssWidth + "px";
+      this.expandedWidth = cssWidth;
+      this.expandedSignature = this.lastSignature;
+      box = this.measureCaption(renderer);
+    }
+    var measured = { width: box.width * ratioX, height: box.height * ratioY };
+    var scale = Math.min(1, captionFit(reference.frame, reference.picture, measured));
     if (miniplayer) {
       var caption = this.watchCaption;
       if (
@@ -437,91 +353,72 @@
         caption.signature === this.lastSignature &&
         caption.appearance === this.appearance &&
         caption.nativeStyle === this.nativeStyle &&
-        box.width > 0 &&
-        box.height > 0
+        measured.width > 0 &&
+        measured.height > 0
       ) {
-        scale = Math.min(caption.width / box.width, caption.height / box.height);
+        scale = Math.min(caption.width / measured.width, caption.height / measured.height);
       }
-      this.layout = this.getMiniplayerLayout(frame, reference, picture, box, scale);
-    } else if (recorded && box.width > 0 && box.height > 0) {
+      scale = Math.min(
+        scale *
+          Math.min(
+            region.width / reference.picture.width,
+            region.height / reference.picture.height
+          ),
+        captionFit(region, region, measured)
+      );
+    } else if (recorded && measured.width > 0 && measured.height > 0) {
       this.watchCaption = {
         reference: recorded,
         signature: this.lastSignature,
         appearance: this.appearance,
         nativeStyle: this.nativeStyle,
-        width: box.width * scale,
-        height: box.height * scale
+        width: measured.width * scale,
+        height: measured.height * scale
       };
     }
-    if (!miniplayer) {
-      this.layout = {
-        scale: scale,
-        x: { size: frame.width, start: box.left * scale, extent: box.width * scale },
-        y: { size: frame.height, start: box.top * scale, extent: box.height * scale }
-      };
-    }
-    this.setNativeOffset(null);
-    this.applyPosition();
-  };
-  SubtitleOverlay.prototype.getMiniplayerLayout = function (frame, reference, picture, box, scale) {
-    var appearance = this.appearance;
-    function center(percent, origin, size) {
-      var extent = box[size] * scale;
-      var offset = YTT.SubtitleAppearance.positionOffset(
-        percent,
-        reference.frame[size],
-        playerPositionMargin,
-        extent
-      );
-      return (offset + extent / 2 - reference.picture[origin]) / reference.picture[size];
-    }
-    // 先把 Watch 字幕盒中心映射到画面，再用迷你态最终字幕盒尺寸定位。
-    var centerX = picture.left + center(appearance.positionX, "left", "width") * picture.width;
-    var centerY = picture.top + center(appearance.positionY, "top", "height") * picture.height;
-    var pictureScale = Math.min(
-      picture.width / reference.picture.width,
-      picture.height / reference.picture.height
+    var placement = position.place(
+      region,
+      measured.width * scale,
+      measured.height * scale,
+      this.appearance
     );
-    scale = Math.min(scale * pictureScale, captionFit(picture, picture, box));
-    var left = constrainPosition(
-      picture.left,
-      picture.width,
-      box.width * scale,
-      centerX - (box.width * scale) / 2
-    );
-    var top = constrainPosition(
-      picture.top,
-      picture.height,
-      box.height * scale,
-      centerY - (box.height * scale) / 2
-    );
-    var safe = this.getMiniplayerSafeFrame(
-      frame,
-      picture,
-      left,
-      top,
-      box.width * scale,
-      box.height * scale
-    );
-    if (safe !== picture) {
-      scale = Math.min(scale, captionFit(safe, picture, box));
-      left = constrainPosition(
-        picture.left,
-        picture.width,
-        box.width * scale,
-        centerX - (box.width * scale) / 2
-      );
-      top = constrainPosition(
-        safe.top,
-        safe.height,
-        box.height * scale,
-        centerY - (box.height * scale) / 2
+    var safe = miniplayer
+      ? this.getMiniplayerSafeFrame(
+          frame,
+          region,
+          placement.x,
+          placement.y,
+          measured.width * scale,
+          measured.height * scale
+        )
+      : region;
+    if (safe !== region) {
+      scale = Math.min(scale, captionFit(safe, safe, measured));
+      placement = position.place(
+        region,
+        measured.width * scale,
+        measured.height * scale,
+        this.appearance,
+        safe
       );
     }
-    return {
-      scale: scale,
-      x: { start: box.left * scale, offset: left },
-      y: { start: box.top * scale, offset: top }
+    var origin = position.toRenderer(frame, renderer, placement);
+    var translate = origin.x - box.left * scale + "px " + (origin.y - box.top * scale) + "px";
+    var cssScale = scale === 1 ? "" : String(scale);
+    if (element.style.scale !== cssScale) {
+      element.style.scale = cssScale;
+    }
+    if (element.style.translate !== translate) {
+      element.style.translate = translate;
+    }
+    if (element.style.visibility) {
+      element.style.visibility = "";
+    }
+    this.layout = {
+      geometry: geometry,
+      renderer: renderer,
+      placement: placement,
+      constrained: safe !== region
     };
   };
   SubtitleOverlay.prototype.getMiniplayerSafeFrame = function (
@@ -576,93 +473,6 @@
       height: (bottom - top) / (playerFrame.scaleY * scale)
     };
   };
-  SubtitleOverlay.prototype.applyPosition = function () {
-    if (!this.layout) {
-      return;
-    }
-    var prefs = YTT.SubtitleAppearance;
-    var defaults = prefs.defaults;
-    var position = this.appearance;
-    var { x, y, native, scale } = this.layout;
-    var offsetX =
-      x.offset ?? prefs.positionOffset(position.positionX, x.size, playerPositionMargin, x.extent);
-    var offsetY =
-      y.offset ?? prefs.positionOffset(position.positionY, y.size, playerPositionMargin, y.extent);
-    if (native) {
-      var isDefault =
-        position.positionX === defaults.positionX && position.positionY === defaults.positionY;
-      this.setNativeOffset(isDefault ? null : { x: offsetX - x.start, y: offsetY - y.start });
-    } else {
-      Object.assign(this.element.style, {
-        scale: scale === 1 ? "" : String(scale),
-        translate: offsetX - x.start + "px " + (offsetY - y.start) + "px",
-        visibility: ""
-      });
-    }
-  };
-  SubtitleOverlay.prototype.applyNativePosition = function (visible) {
-    var defaults = YTT.SubtitleAppearance.defaults;
-    var { positionX, positionY } = this.appearance;
-    var isDefault = positionX === defaults.positionX && positionY === defaults.positionY;
-    var frame = visible && !isDefault ? this.getPlayerFrame() : null;
-    var segments = (frame && this.player.querySelectorAll(nativeSegmentSelector)) || [];
-    var left = Infinity,
-      top = Infinity,
-      right = -Infinity,
-      bottom = -Infinity;
-    this.nativeSegments = Array.from(segments).filter(function (segment) {
-      var rect = segment.getBoundingClientRect();
-      if (
-        !rect.width ||
-        !rect.height ||
-        !segment.textContent.trim() ||
-        !segment.checkVisibility({ visibilityProperty: true, opacityProperty: true })
-      ) {
-        return false;
-      }
-      left = Math.min(left, rect.left);
-      top = Math.min(top, rect.top);
-      right = Math.max(right, rect.right);
-      bottom = Math.max(bottom, rect.bottom);
-      return true;
-    });
-    if (!this.nativeSegments.length) {
-      if (this.layout?.native) {
-        this.layout = null;
-      }
-      this.setNativeOffset(null);
-      return;
-    }
-    this.layout = {
-      native: true,
-      x: {
-        size: frame.width,
-        start: (left - frame.originX) / frame.scaleX - (this.nativeOffset?.x || 0),
-        extent: (right - left) / frame.scaleX
-      },
-      y: {
-        size: frame.height,
-        start: (top - frame.originY) / frame.scaleY - (this.nativeOffset?.y || 0),
-        extent: (bottom - top) / frame.scaleY
-      }
-    };
-    this.applyPosition();
-  };
-  SubtitleOverlay.prototype.setNativeOffset = function (next) {
-    if (next) {
-      if (next.x !== this.nativeOffset?.x || next.y !== this.nativeOffset?.y) {
-        this.player.style.setProperty(
-          "--ytt-native-caption-position",
-          next.x + "px " + next.y + "px"
-        );
-        this.player.classList.add("ytt-positioned-native-captions");
-      }
-    } else if (this.nativeOffset) {
-      this.player.style.removeProperty("--ytt-native-caption-position");
-      this.player.classList.remove("ytt-positioned-native-captions");
-    }
-    this.nativeOffset = next;
-  };
   SubtitleOverlay.prototype.setTimelineOffset = function (offsetMs) {
     var next = Number.isInteger(offsetMs) ? offsetMs : 0;
     if (this.timelineOffsetMs === next) {
@@ -674,7 +484,7 @@
       if (this.isCaptionsEnabled()) {
         this.render(this.getActiveCues(this.video.currentTime * 1000));
       } else {
-        this.renderNative(false);
+        this.renderNative();
       }
     }
   };
@@ -716,7 +526,7 @@
     });
     return active;
   };
-  SubtitleOverlay.prototype.renderNative = function (visible, current = true) {
+  SubtitleOverlay.prototype.renderNative = function (current = true) {
     if (current && this.forceHideNative && !this.stopped) {
       this.player.classList.add("ytt-native-captions-hidden");
     } else {
@@ -733,7 +543,6 @@
       this.layout = null;
       this.element.style.display = "none";
     }
-    this.applyNativePosition(this.forceHideNative ? false : visible);
     this.lastSignature = "";
   };
   SubtitleOverlay.prototype.refresh = function () {
@@ -788,7 +597,6 @@
       changed = true;
     }
     if (showReplacement && changed) {
-      this.applyNativePosition(false);
       this.handleLayout();
     }
     if (showReplacement && this.element.style.visibility === "hidden") {
@@ -805,16 +613,13 @@
         contentVisibilityAuto: true
       })
     ) {
-      this.renderNative(true);
+      this.renderNative();
       return;
     }
     if (showReplacement || (this.forceHideNative && !this.stopped)) {
       this.player.classList.add("ytt-native-captions-hidden");
     } else {
       this.player.classList.remove("ytt-native-captions-hidden");
-    }
-    if (!showReplacement && !this.forceHideNative) {
-      this.applyNativePosition(true);
     }
     if (ready && showReplacement && !this.hasRendered) {
       this.hasRendered = true;
@@ -828,8 +633,17 @@
     }
     try {
       if (!this.isCurrent()) {
-        this.renderNative(false, false);
+        this.renderNative(false);
         return;
+      }
+      if (
+        this.element &&
+        !this.element.parentElement &&
+        this.player.contains(this.video) &&
+        !document.getElementById(this.element.id)
+      ) {
+        this.player.appendChild(this.element);
+        this.positionObserver?.invalidate();
       }
       if (
         !this.isCaptionsEnabled() ||
@@ -839,19 +653,19 @@
         this.element?.parentElement !== this.player ||
         (document.fullscreenElement && !document.fullscreenElement.contains(this.element))
       ) {
-        this.renderNative(false);
+        this.renderNative();
         return;
       }
       var active = this.getActiveCues(this.video.currentTime * 1000);
       this.sampleNativeAppearance(performance.now());
       if (!active.length) {
-        this.renderNative(true);
+        this.renderNative();
       } else {
         this.render(active);
       }
       this.hasRenderError = false;
     } catch (error) {
-      this.renderNative(false);
+      this.renderNative();
       if (!this.hasRenderError) {
         this.hasRenderError = true;
         this.log("warn", "overlay-render-failed", "字幕绘制失败，已恢复原生字幕", "", {});
@@ -875,16 +689,9 @@
     this.video.removeEventListener("seeking", this.resetIndex);
     this.video.removeEventListener("seeked", this.resetIndex);
     this.video.removeEventListener("loadedmetadata", this.resetIndex);
-    this.video.removeEventListener("resize", this.handleLayout);
-    this.player.removeEventListener("transitionend", this.handleControlsTransition);
-    document.removeEventListener("fullscreenchange", this.handleLayout);
-    window.removeEventListener("resize", this.handleLayout);
-    if (this.resizeObserver) {
-      this.resizeObserver.disconnect();
-    }
-    this.resizeObserver = null;
+    this.positionObserver?.release();
+    this.positionObserver = null;
     this.player.classList.remove("ytt-native-captions-hidden");
-    this.applyNativePosition(false);
     if (this.element) {
       this.element.remove();
     }
@@ -897,8 +704,7 @@
   SubtitleOverlay.prototype.destroy = SubtitleOverlay.prototype.stop;
   SubtitleOverlay.clearPlayerMarkup = function (player) {
     player.querySelector(":scope > #ytt-subtitle-overlay")?.remove();
-    player.classList.remove("ytt-native-captions-hidden", "ytt-positioned-native-captions");
-    player.style.removeProperty("--ytt-native-caption-position");
+    player.classList.remove("ytt-native-captions-hidden");
   };
   YTT.SubtitleOverlay = SubtitleOverlay;
 })();

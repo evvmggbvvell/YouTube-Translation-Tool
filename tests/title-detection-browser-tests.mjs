@@ -4730,11 +4730,15 @@ async function main() {
         try {
           overlay.setAppearance(${JSON.stringify(appearance.appearance)});
           overlay.render([{ id: "fixture", text: "Fixture" }]);
-          const frame = player.getBoundingClientRect();
+          const picture = video.getBoundingClientRect();
           const box = overlay.element.getBoundingClientRect();
+          const text = overlay.translationElement.getBoundingClientRect();
+          const left = Math.min(box.left, text.left), top = Math.min(box.top, text.top);
+          const width = Math.max(box.right, text.right) - left;
+          const height = Math.max(box.bottom, text.bottom) - top;
           return [
-            100 * (box.left - frame.left - 4) / (frame.width - 8 - box.width),
-            100 * (box.top - frame.top - 4) / (frame.height - 8 - box.height)
+            100 * (left - picture.left) / (picture.width - width),
+            100 * (top - picture.top) / (picture.height - height)
           ];
         } finally {
           overlay.stop();

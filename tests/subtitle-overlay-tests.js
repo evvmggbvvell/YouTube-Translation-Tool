@@ -87,6 +87,12 @@ function element() {
     style: {},
     classList: classList(),
     children: [],
+    contains: function (child) {
+      return this.children.includes(child);
+    },
+    querySelector: function () {
+      return null;
+    },
     checkVisibility: function () {
       return Boolean(this.parentElement && this.style.visibility !== "hidden");
     },
@@ -95,14 +101,11 @@ function element() {
       return this.clientRects || [];
     },
     getBoundingClientRect: function () {
-      return {
-        left: this.offsetLeft + 10,
-        top: this.offsetTop + 20,
-        right: this.offsetLeft + 10 + this.offsetWidth,
-        bottom: this.offsetTop + 20 + this.offsetHeight,
-        width: this.offsetWidth,
-        height: this.offsetHeight
-      };
+      var left = (this.offsetLeft || 0) + 10;
+      var top = (this.offsetTop || 0) + 20;
+      var width = this.offsetWidth ?? (this.id === "ytt-subtitle-overlay" ? 100 : 0);
+      var height = this.offsetHeight ?? (this.id === "ytt-subtitle-overlay" ? 60 : 0);
+      return { left, top, right: left + width, bottom: top + height, width, height };
     },
     appendChild: function (child) {
       this.children.push(child);
@@ -129,6 +132,7 @@ vm.runInThisContext(fs.readFileSync(root + "src/shared/messages.js", "utf8"));
 vm.runInThisContext(fs.readFileSync(root + "src/shared/utils.js", "utf8"));
 vm.runInThisContext(fs.readFileSync(root + "src/shared/logger.js", "utf8"));
 vm.runInThisContext(fs.readFileSync(root + "src/shared/subtitle-appearance.js", "utf8"));
+vm.runInThisContext(fs.readFileSync(root + "src/content/subtitle-position.js", "utf8"));
 vm.runInThisContext(fs.readFileSync(root + "src/content/subtitle-overlay.js", "utf8"));
 
 var captionWindow = {},
@@ -157,6 +161,15 @@ globalThis.getComputedStyle = function (node) {
       };
 };
 var player = {
+    clientWidth: 800,
+    clientHeight: 450,
+    offsetWidth: 800,
+    offsetHeight: 450,
+    clientLeft: 0,
+    clientTop: 0,
+    getBoundingClientRect: function () {
+      return { left: 10, top: 20, width: 800, height: 450 };
+    },
     classList: classList(),
     contains: function (node) {
       return node === video;
@@ -176,6 +189,9 @@ var player = {
   video = {
     currentTime: 0,
     isConnected: true,
+    getBoundingClientRect: function () {
+      return { left: 10, top: 20, width: 800, height: 450 };
+    },
     addEventListener: function () {},
     removeEventListener: function () {}
   },
@@ -250,8 +266,7 @@ overlay.tick();
 assert.strictEqual(player.classList.contains("ytt-native-captions-hidden"), true);
 overlay.element.remove();
 overlay.tick();
-assert.strictEqual(player.classList.contains("ytt-native-captions-hidden"), false);
-player.appendChild(overlay.element);
+assert.strictEqual(overlay.element.parentElement, player);
 overlay.tick();
 assert.strictEqual(player.classList.contains("ytt-native-captions-hidden"), true);
 const currentCue = overlay.cues[0];
@@ -313,6 +328,24 @@ assert.strictEqual(appearance.positionOffset(50, 1000, 4, 992), 4);
 assert.strictEqual(appearance.positionOffset(0, 1000, 4, 998), 1);
 assert.strictEqual(appearance.positionOffset(100, 1000, 4, 998), 1);
 assert.strictEqual(appearance.positionOffset(100, 300, 4, 350), 0);
+const square = { left: 0, top: 0, width: 800, height: 450 };
+for (const percent of [0, 23.4, 50, 67.8, 93, 100]) {
+  for (const lines of [1, 2, 3]) {
+    const ratio = percent / 100;
+    const height = lines * 32;
+    const placed = YTT.SubtitlePosition.place(square, 120, height, {
+      positionX: percent,
+      positionY: percent
+    });
+    assert.ok(Math.abs(placed.x - appearance.positionOffset(percent, 800, 4, 120)) <= 4);
+    assert.ok(Math.abs(placed.y - appearance.positionOffset(percent, 450, 4, height)) <= 4);
+    if (percent > 0 && percent < 100) {
+      assert.ok(Math.abs(placed.x + ratio * 120 - ratio * 800) < 1e-9);
+      assert.ok(Math.abs(placed.y + ratio * height - ratio * 450) < 1e-9);
+    }
+  }
+}
+
 overlay.setAppearance(
   appearance.normalize({
     enabled: true,
@@ -331,22 +364,6 @@ assert.strictEqual(overlay.translationElement.style.fontWeight, "700");
 assert.strictEqual(overlay.translationElement.style.textShadow.split(",").length, 12);
 assert.strictEqual(overlay.originalElement.textContent, "source");
 assert.strictEqual(overlay.translationElement.textContent, "译文");
-Object.assign(player, {
-  clientWidth: 800,
-  clientHeight: 450,
-  offsetWidth: 800,
-  offsetHeight: 450,
-  clientLeft: 0,
-  clientTop: 0,
-  getBoundingClientRect: function () {
-    return {
-      left: 10,
-      top: 20,
-      width: 800,
-      height: 450
-    };
-  }
-});
 video.getBoundingClientRect = function () {
   return {
     left: 260,
@@ -362,6 +379,7 @@ Object.assign(overlay.element, {
   offsetHeight: 60
 });
 overlay.element.style.transform = "scale(1)";
+overlay.positionObserver.invalidate();
 overlay.setAppearance(
   appearance.normalize({
     enabled: true,
@@ -373,7 +391,7 @@ overlay.setAppearance(
 assert.strictEqual(overlay.element.style.left, "0px");
 assert.strictEqual(overlay.element.style.top, "0px");
 assert.strictEqual(overlay.element.style.maxWidth, "288px");
-assert.strictEqual(overlay.element.style.translate, "4px 4px");
+assert.strictEqual(overlay.element.style.translate, "254px 4px");
 assert.strictEqual(overlay.element.style.transform, "scale(1)");
 assert.strictEqual(overlay.originalElement.textContent, "source");
 assert.strictEqual(overlay.translationElement.textContent, "译文");
@@ -394,12 +412,12 @@ overlay.setAppearance(
     positionY: 100
   })
 );
-assert.strictEqual(overlay.element.style.translate, "696px 386px");
+assert.strictEqual(overlay.element.style.translate, "446px 386px");
 overlay.setAppearance(appearance.defaults);
 assert.strictEqual(overlay.element.style.left, "0px");
 var defaultTranslate = overlay.element.style.translate.split(" ").map(parseFloat);
 assert.strictEqual(defaultTranslate[0], 350);
-assert.ok(Math.abs(defaultTranslate[1] - 359.26) < 1e-6);
+assert.ok(Math.abs(defaultTranslate[1] - 362.7) < 1e-6);
 assert.strictEqual(overlay.translationElement.style.fontSize, "19px");
 assert.strictEqual(overlay.translationElement.style.color, "yellow");
 assert.strictEqual(overlay.translationElement.style.textShadow, "none");
@@ -498,6 +516,9 @@ function verifyNoDragSupport() {
     classList: classList(),
     style: { setProperty: function () {}, removeProperty: function () {} },
     appendChild: function () {},
+    contains: function () {
+      return false;
+    },
     querySelectorAll: function () {
       return [];
     },
@@ -523,7 +544,7 @@ function verifyNoDragSupport() {
     }
   });
   testOverlay.start();
-  assert.strictEqual(testPlayer.listenerCount(), 0);
+  assert.strictEqual(testPlayer.listenerCount(), 1);
   testOverlay.stop();
   assert.strictEqual(testPlayer.listenerCount(), 0);
   assert.strictEqual(testVideo.listenerCount(), 0);

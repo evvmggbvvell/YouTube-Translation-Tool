@@ -88,6 +88,7 @@ async function setup(options = {}) {
   };
   for (const file of [
     "translation-controller",
+    "subtitle-position",
     "subtitle-overlay",
     "subtitle-exporter",
     "youtube-player-controls"
@@ -183,7 +184,7 @@ function released(env, controller, overlay) {
     assert.equal(overlay.stopped, true);
     assert.equal(overlay.frame, null);
     assert.equal(overlay.element, null);
-    assert.equal(overlay.resizeObserver, null);
+    assert.equal(overlay.positionObserver, null);
     assert.equal(overlay.player.classList.contains("ytt-native-captions-hidden"), false);
   }
 }

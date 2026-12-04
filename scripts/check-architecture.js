@@ -122,6 +122,8 @@ function checkManifestAndContentScripts() {
     assertRelativeOrder(
       mainIsolatedList,
       [
+        "src/content/subtitle-position.js",
+        "src/content/subtitle-overlay.js",
         "src/content/subtitle-exporter.js",
         "src/content/translation-controller.js",
         "src/content/subtitle-session.js",
