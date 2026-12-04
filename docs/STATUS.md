@@ -1,5 +1,10 @@
 # 当前状态
 
+2026-12-03 · Watch 播放页窄窗口推荐标题翻译修复：
+- **问题登记（2026-12-03，P2）**：普通 Watch 播放页在浏览器缩窄、右侧推荐转为播放器下方卡片布局时，部分推荐标题无法翻译却提示「当前已加载标题已翻译完成」。
+- **根因与修复**：实测真实 YouTube Watch 窄窗口下 `ytd-watch-flexy` 将 `#related` 从 `#secondary` 移入 `#primary #primary-inner #below`（800 px 为双列网格、480 px 为单列网格，且窄态仅展示前 9 张可见卡片并重建内部 `a.ytLockupMetadataViewModelTitle`）。[title-detector.js](../src/content/title-detector.js) 原硬编码 `#secondary #related` 导致窄态推荐及 Mix/播放列表卡片全部漏检，仅剩主标题时触发「当前已加载标题已翻译完成」。现将 Watch 推荐识别与校验范围放宽为 `ytd-watch-flexy #related`；[video-title-translation.js](../src/content/video-title-translation.js) 的 `reconcile` 改用 `includeLoaded: true` 以在视口外卡片被重建时同步保留原译文与切换状态；[page-translation-button.js](../src/content/page-translation-button.js) 为「当前已加载标题已翻译完成」补充无 `applied`/`cached`/`unchanged`/`invalid`/`deferred`/`filtered`/`unresolved`/`failed` 的防误报守卫并显式提示 `filtered`/`unresolved`。
+- **已验证**：`node tests/title-detector-tests.js`（11/11，含宽/窄 `#related` 互切与重建回归）、`node tests/title-translation-tests.js`（7/7）、`bash scripts/verify-fast.sh` 及静音 Chrome `--radio-title-only`；静音 Chrome 真实 YouTube Watch（`8XgLD4Rp0ms`，本地模拟 DeepSeek 回包、零真实付费请求）通过 1400 px 宽态（21/21）、800 px 双列（9/9 可见卡零请求恢复）、480 px 单列（9/9 保留）、回宽 1400 px（20/20 零请求恢复）、窄态刷新缓存恢复、滚动后增量翻译及 SPA 切换隔离。真实付费 API 与人工视觉待最终确认。
+
 2026-12-03 · 普通 Watch 简介收起渲染修复：在下一次绘制前合并原生预览子树重建，并以当前访问和显示意图渲染。静音简介专项覆盖一帧内 30 次替换只写最终节点一次。同一 IVE OFF 实页使用隔离配置的预置缓存复采，三轮展开与收起中译文写入由 129 降至 51，诊断不再出现 `native-write-cycle`，18 次收起后可见预览采样均显示译文。全程一次全文缓存命中、零简介翻译请求。用户正常 Chrome 配置的既有译文和人工视觉验收待复验。
 
 2026-12-03 · 普通 Watch 简介富文本映射修复：[IVE OFF](https://www.youtube.com/watch?v=8XgLD4Rp0ms) 实页中六个原生社媒卡片将作者正文从 528 缩为 427 个 UTF-16 单元。首次失败位于 TikTok 卡片，含 `@` 的原 URL 误走邮箱补全路径。映射现继续使用重定向的实际目标核验，全文缓存和分片不变。

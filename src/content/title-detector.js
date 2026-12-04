@@ -443,7 +443,7 @@
 
     if (
       !element.matches(cardTitle) ||
-      !element.closest(browseRoot || "#secondary #related") ||
+      !element.closest(browseRoot || `${watchRoot} #related`) ||
       (page.pageType === "watch" &&
         element.closest(watchRoot)?.getAttribute("video-id") !== page.videoId)
     ) {
@@ -699,7 +699,7 @@
         owner = element.closest(playlistRow);
       } else if (
         titleType === "sidebar" &&
-        element.closest("#secondary #related") &&
+        element.closest(`${watchRoot} #related`) &&
         !element.closest(playlistPanel)
       ) {
         owner = element.closest(sidebarCard);
@@ -827,8 +827,8 @@
         collect(watchRoot + " " + playlistPanel, playlistNextTitle, "playlist-next");
         collect(watchRoot + " " + playlistPanel, cardTitle, "playlist");
       }
-      collect(watchRoot + " #secondary #related", cardTitle, "playlist-name");
-      collect(watchRoot + " #secondary #related", cardTitle, "sidebar");
+      collect(watchRoot + " #related", cardTitle, "playlist-name");
+      collect(watchRoot + " #related", cardTitle, "sidebar");
     }
     if (page) {
       collect(miniplayerBar, miniplayerTitle, "miniplayer");

@@ -2214,3 +2214,140 @@ test("feed playlists detects and translates playlist names without native metada
   const youSandbox = createHarness("https://www.youtube.com/feed/you", youBrowse);
   assert.equal(youSandbox.YTT.TitleDetector.detect().length, 0);
 });
+
+test("watch page translates and restores #related cards across wide (#secondary) and narrow (#below) layouts", async () => {
+  const mainTitleEl = el("yt-formatted-string", {}, "Main Watch Video");
+  const makeTitleLink = (href, text) =>
+    el(
+      "a",
+      { class: "ytLockupMetadataViewModelTitle", href },
+      el("span", { class: "yt-core-attributed-string", role: "text" }, text)
+    );
+  const rec1LinkWide = makeTitleLink("/watch?v=recVid00001", "Recommended Video One");
+  const rec1Card = el(
+    "yt-lockup-view-model",
+    {},
+    el("yt-lockup-metadata-view-model", {}, el("h3", {}, rec1LinkWide))
+  );
+  const rec2LinkWide = makeTitleLink("/watch?v=recVid00002", "Recommended Offscreen Two");
+  rec2LinkWide._offViewport = true;
+  const rec2Card = el(
+    "yt-lockup-view-model",
+    {},
+    el("yt-lockup-metadata-view-model", {}, el("h3", {}, rec2LinkWide))
+  );
+  const mixLinkWide = makeTitleLink("/watch?v=mixVid00003&list=RDmixList03&start_radio=1", "My Mix Playlist");
+  const mixCard = el(
+    "yt-lockup-view-model",
+    {},
+    el("yt-collection-thumbnail-view-model", {}),
+    el("yt-lockup-metadata-view-model", {}, el("h3", {}, mixLinkWide))
+  );
+
+  // Override checkVisibility/getClientRects support for offscreen simulation if needed
+  const contents = el("div", { id: "contents" }, rec1Card, rec2Card, mixCard);
+  const related = el("div", { id: "related" }, contents);
+  const secondary = el("div", { id: "secondary" }, el("div", { id: "secondary-inner" }, related));
+  const below = el("div", { id: "below" });
+  const primary = el(
+    "div",
+    { id: "primary" },
+    el(
+      "div",
+      { id: "primary-inner" },
+      el("ytd-watch-metadata", {}, el("div", { id: "title" }, el("h1", {}, mainTitleEl))),
+      below
+    )
+  );
+  const watchEl = el("ytd-watch-flexy", { "video-id": "mainVid0001" }, primary, secondary);
+
+  let translateCalls = 0;
+  const sandbox = createHarness("https://www.youtube.com/watch?v=mainVid0001", watchEl, (msg) => {
+    translateCalls++;
+    return {
+      ok: true,
+      data: {
+        translations: msg.itemsToTranslate.map((item) => ({
+          id: item.id,
+          translatedText: "译文：" + item.text
+        }))
+      }
+    };
+  });
+
+  // 1. 宽窗口下首次翻译主标题与右侧推荐（含 Mix）
+  const wideResult = await sandbox.YTT.VideoTitleTranslation.translateLoaded();
+  assert.equal(wideResult.detected, 4);
+  assert.equal(wideResult.applied, 4);
+  assert.equal(translateCalls, 1);
+  assert.equal(rec1LinkWide.textContent, "译文：Recommended Video One");
+  assert.equal(rec2LinkWide.textContent, "译文：Recommended Offscreen Two");
+  assert.equal(mixLinkWide.textContent, "译文：My Mix Playlist");
+
+  // 2. 缩窄窗口：YouTube 将 #related 移入 #below，并重建卡片内部标题链接节点
+  below.append(related);
+  const rec1LinkNarrow = makeTitleLink("/watch?v=recVid00001", "Recommended Video One");
+  const rec2LinkNarrow = makeTitleLink("/watch?v=recVid00002", "Recommended Offscreen Two");
+  const mixLinkNarrow = makeTitleLink(
+    "/watch?v=mixVid00003&list=RDmixList03&start_radio=1",
+    "My Mix Playlist"
+  );
+  rec1LinkWide.remove();
+  rec1Card.querySelector("h3").append(rec1LinkNarrow);
+  rec2LinkWide.remove();
+  rec2Card.querySelector("h3").append(rec2LinkNarrow);
+  mixLinkWide.remove();
+  mixCard.querySelector("h3").append(mixLinkNarrow);
+
+  await sandbox.__flushFrames();
+  assert.equal(translateCalls, 1);
+  assert.equal(rec1LinkNarrow.textContent, "译文：Recommended Video One");
+  assert.equal(rec2LinkNarrow.textContent, "译文：Recommended Offscreen Two");
+  assert.equal(mixLinkNarrow.textContent, "译文：My Mix Playlist");
+
+  // 3. 窄窗口下点击翻译不应新增请求，且能检测到全部已加载卡片
+  const repeatNarrow = await sandbox.YTT.VideoTitleTranslation.translateLoaded();
+  assert.equal(repeatNarrow.detected, 4);
+  assert.equal(repeatNarrow.existing, 4);
+  assert.equal(translateCalls, 1);
+
+  // 4. 窄窗口下滚动追加新推荐卡片并再次翻译
+  const rec4LinkNarrow = makeTitleLink("/watch?v=recVid00004", "Loaded Later Narrow");
+  const rec4Card = el(
+    "yt-lockup-view-model",
+    {},
+    el("yt-lockup-metadata-view-model", {}, el("h3", {}, rec4LinkNarrow))
+  );
+  contents.append(rec4Card);
+  const appendNarrow = await sandbox.YTT.VideoTitleTranslation.translateLoaded();
+  assert.equal(appendNarrow.detected, 5);
+  assert.equal(appendNarrow.existing, 4);
+  assert.equal(appendNarrow.applied, 1);
+  assert.equal(translateCalls, 2);
+  assert.equal(rec4LinkNarrow.textContent, "译文：Loaded Later Narrow");
+
+  // 5. 由窄变宽：#related 移回 #secondary 并重建标题节点，零请求恢复译文
+  secondary.querySelector("#secondary-inner").append(related);
+  const rec1LinkWideBack = makeTitleLink("/watch?v=recVid00001", "Recommended Video One");
+  const rec4LinkWideBack = makeTitleLink("/watch?v=recVid00004", "Loaded Later Narrow");
+  rec1LinkNarrow.remove();
+  rec1Card.querySelector("h3").append(rec1LinkWideBack);
+  rec4LinkNarrow.remove();
+  rec4Card.querySelector("h3").append(rec4LinkWideBack);
+  await sandbox.__flushFrames();
+  assert.equal(translateCalls, 2);
+  assert.equal(rec1LinkWideBack.textContent, "译文：Recommended Video One");
+  assert.equal(rec4LinkWideBack.textContent, "译文：Loaded Later Narrow");
+
+  // 6. SPA 切换视频后清理旧译文，不污染新页面
+  sandbox.window.dispatchEvent(new sandbox.CustomEvent("yt-navigate-start"));
+  sandbox.location.href = "https://www.youtube.com/watch?v=mainVid0002";
+  watchEl.attrs.set("video-id", "mainVid0002");
+  mainTitleEl.children[0].data = "Next Watch Video";
+  rec1LinkWideBack.attrs.set("href", "/watch?v=recVid00009");
+  rec1LinkWideBack.querySelector("span").children[0].data = "Fresh Related Video";
+  sandbox.window.dispatchEvent(new sandbox.CustomEvent("yt-navigate-finish"));
+  await sandbox.__flushFrames();
+  assert.equal(mainTitleEl.textContent, "Next Watch Video");
+  assert.equal(rec1LinkWideBack.textContent, "Fresh Related Video");
+});

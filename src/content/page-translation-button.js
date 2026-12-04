@@ -423,11 +423,32 @@
     if (titles.status === "rejected") {
       messages.push("标题翻译失败");
     } else if (titles.value) {
-      const { detected, applied, unchanged, invalid, cached, skipped, deferred, failed, existing } =
-        titles.value;
+      const {
+        detected,
+        applied,
+        unchanged,
+        invalid,
+        cached,
+        skipped,
+        deferred,
+        filtered,
+        unresolved,
+        failed,
+        existing
+      } = titles.value;
+      const allExisting =
+        existing === detected &&
+        !applied &&
+        !cached &&
+        !unchanged &&
+        !invalid &&
+        !deferred &&
+        !filtered &&
+        !unresolved &&
+        !failed;
       if (!detected) {
         messages.push("当前没有检测到可翻译的标题");
-      } else if (existing === detected) {
+      } else if (allExisting) {
         messages.push("当前已加载标题已翻译完成");
       }
       if (applied) {
@@ -442,7 +463,13 @@
       if (invalid) {
         messages.push(invalid + " 个响应异常待重试");
       }
-      if (skipped && existing !== detected) {
+      if (filtered) {
+        messages.push(filtered + " 个内容受限已跳过");
+      }
+      if (unresolved) {
+        messages.push(unresolved + " 个待重试");
+      }
+      if (skipped && !allExisting) {
         messages.push(skipped + " 个已跳过");
       }
       if (deferred) {

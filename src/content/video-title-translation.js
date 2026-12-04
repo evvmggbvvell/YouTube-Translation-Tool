@@ -612,7 +612,10 @@
           const candidates =
             entry.record.titleType === "miniplayer-queue"
               ? detector.detect(page, { restoreQueue: true, queueRows: [entry.record.owner] })
-              : (records ??= loadedTitles(page));
+              : (records ??= detector.detect(page, {
+                  includeMainOutsideViewport: true,
+                  includeLoaded: true
+                }));
           const record = candidates.find(
             (record) =>
               (record.owner === entry.record.owner ||
