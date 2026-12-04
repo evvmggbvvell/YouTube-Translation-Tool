@@ -1820,13 +1820,25 @@ async function main() {
   const read = (expression) => evaluate(page, expression);
   fulfill = ({ requestId, request }, sessionId) => {
     const url = new URL(request.url);
-    if (process.argv.includes("--miniplayer-subtitle-only") && url.pathname === "/api/timedtext") {
+    const captionConflict = url.searchParams.has("ytt-caption-conflict");
+    if (
+      url.pathname === "/api/timedtext" &&
+      (captionConflict || process.argv.includes("--miniplayer-subtitle-only"))
+    ) {
       const id = url.searchParams.get("v");
       const captions = {
-        events: [0, 125000].map((tStartMs, i) => ({
+        events: (captionConflict ? [0] : [0, 125000]).map((tStartMs, i) => ({
           tStartMs,
           dDurationMs: 3000,
-          segs: [{ utf8: "日本語 " + id + " " + (i + 1) }]
+          segs: [
+            {
+              utf8: captionConflict
+                ? url.searchParams.has("tlang")
+                  ? "English auto translation"
+                  : "한국어 원본 자막"
+                : "日本語 " + id + " " + (i + 1)
+            }
+          ]
         }))
       };
       return command(
@@ -5084,6 +5096,114 @@ async function main() {
       assert.equal(await evaluate(session, 'window.__yttSourceTest.setCalls'), 1);
       assert.equal(await evaluate(session, 'document.querySelector(".ytp-subtitles-button").getAttribute("aria-pressed")'), "false");
       assert.equal(await iframe('document.getElementById("enabled").checked'), false);
+
+      await iframe('document.getElementById("openSourcePage").click(); true');
+      const koreanRow = 'document.querySelectorAll("#youtubeTrackList .source-track-row")[1]';
+      await until(() => iframe(`${koreanRow}?.getAttribute("aria-checked") === "true"`));
+      const setNativeAutoTranslation = () =>
+        evaluate(
+          session,
+          `(() => {
+            const player = document.getElementById("movie_player");
+            player.setOption("captions", "track", {
+              ...player.getOption("captions", "track"),
+              translationLanguage: { languageCode: "en", languageName: "English" }
+            });
+            return true;
+          })()`
+        );
+      await setNativeAutoTranslation();
+      await iframe(`${koreanRow}.click(); true`);
+      const nativeTrack = () =>
+        evaluate(session, 'document.getElementById("movie_player").getOption("captions", "track")');
+      await until(async () => (await nativeTrack()).translationLanguage === undefined);
+      assert.equal((await nativeTrack()).vssId, "a.ko");
+      await until(() => iframe('document.getElementById("mainPanelView").hidden === false'));
+      await setNativeAutoTranslation();
+      await iframe('document.getElementById("openSourcePage").click(); true');
+      await until(() => iframe(`${koreanRow}?.getAttribute("aria-checked") === "false"`));
+      await iframe(`${koreanRow}.click(); true`);
+      await until(async () => (await nativeTrack()).translationLanguage === undefined);
+      await until(() => iframe('document.getElementById("mainPanelView").hidden === false'));
+      await iframe('document.getElementById("openSourcePage").click(); true');
+      await until(() => iframe(`${koreanRow}?.getAttribute("aria-checked") === "true"`));
+      const writes = await evaluate(session, "window.__yttSourceTest.setCalls");
+      await iframe(`${koreanRow}.click(); true`);
+      await until(() => iframe('document.getElementById("mainPanelView").hidden === false'));
+      assert.equal(await evaluate(session, "window.__yttSourceTest.setCalls"), writes);
+
+      if (process.argv.includes("--player-subtitle-only")) {
+        const workerRead = (expression) => evaluate(activeWorker, expression);
+        const sourceMessage = (type) =>
+          workerRead(`chrome.tabs.query({url:${JSON.stringify(youtube + watch)}}).then(([tab]) =>
+            chrome.tabs.sendMessage(tab.id,{type:${JSON.stringify(type)}}))`);
+        const capture = (translated) =>
+          evaluate(
+            session,
+            `fetch(${JSON.stringify(
+              `/api/timedtext?v=${videoId}&lang=ko&kind=asr&ytt-caption-conflict=1${translated ? "&tlang=en" : ""}`
+            )}).then(response => response.ok)`
+          );
+        const original = async () => {
+          const track = await nativeTrack();
+          return track.vssId === "a.ko" && !track.translationLanguage;
+        };
+        const visible = () =>
+          evaluate(
+            session,
+            `document.querySelector("#ytt-subtitle-overlay")?.checkVisibility() &&
+              document.querySelector("#ytt-subtitle-overlay").textContent.includes("韩语原轨模拟译文")`
+          );
+        await workerRead(`(async () => {
+          const keys = ["enabled", "modelId", "targetLanguage", "apiKey"];
+          const previous = await chrome.storage.local.get(keys);
+          const previousFetch = globalThis.fetch;
+          globalThis.restoreSourceFixture = async () => {
+            globalThis.fetch = previousFetch;
+            await chrome.storage.local.remove(keys.filter(key => !(key in previous)));
+            await chrome.storage.local.set(previous);
+          };
+          globalThis.sourceFixtureBatches = [];
+          globalThis.fetch = async (url, options) => {
+            if (String(url) !== "https://api.deepseek.com/chat/completions") {
+              throw Error("Unexpected caption fixture network request");
+            }
+            const { itemsToTranslate } = JSON.parse(JSON.parse(options.body).messages[1].content);
+            sourceFixtureBatches.push(itemsToTranslate.map(item => item.text));
+            return Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify({
+              translations: itemsToTranslate.map(({id}) => ({id, translatedText:"韩语原轨模拟译文"}))
+            }) } }] });
+          };
+          await chrome.storage.local.set({ modelId:YTT.Constants.DEEPSEEK_MODEL_ID,
+            enabled:false, targetLanguage:"zh-CN", apiKey:crypto.randomUUID() });
+          return true;
+        })()`);
+        try {
+          await sourceMessage("SETTINGS_UPDATED");
+          await evaluate(session, 'document.querySelector(".ytp-subtitles-button").click(); true');
+          await setNativeAutoTranslation();
+          assert.equal(await capture(true), true);
+          await workerRead("chrome.storage.local.set({ enabled: true }).then(() => true)");
+          await sourceMessage("SETTINGS_UPDATED");
+          await until(original);
+          assert.equal(await capture(false), true);
+          await until(visible);
+          const active = await sourceMessage("GET_RUNTIME_STATUS");
+          assert.equal(active.sourceLanguage, "ko");
+          assert.equal(active.isAutoGenerated, true);
+          assert.deepEqual(await workerRead("sourceFixtureBatches"), [["한국어 원본 자막"]]);
+          await setNativeAutoTranslation();
+          await until(original);
+          await until(visible);
+          assert.equal((await sourceMessage("GET_RUNTIME_STATUS")).generation, active.generation);
+          assert.deepEqual(await workerRead("sourceFixtureBatches"), [["한국어 원본 자막"]]);
+        } finally {
+          await workerRead("restoreSourceFixture().then(() => true)");
+          await sourceMessage("SETTINGS_UPDATED");
+          await evaluate(session, 'document.querySelector(".ytp-subtitles-button").click(); true');
+        }
+        console.log("ASR recovery translated original input once and retained its active session");
+      }
 
       // 模拟原生菜单切换回 English，验证面板轮询同步
       await evaluate(session, 'document.getElementById("movie_player").setOption("captions", "track", { languageCode: "en", vssId: ".en", kind: "" }); true');

@@ -93,4 +93,11 @@ assert.equal(
   YTT.YouTubeCaptionReader.chooseTrack([manual, { ...automatic, isSelected: true }]).trackKey,
   "auto-en"
 );
+assert.equal(
+  YTT.YouTubeCaptionReader.chooseTrack([
+    { ...automatic, baseUrl: automatic.baseUrl + "&tlang=fr" },
+    { ...manual, translationLanguage: { languageCode: "fr" } }
+  ]),
+  null
+);
 console.log("caption track identity tests passed");

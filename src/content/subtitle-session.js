@@ -100,6 +100,49 @@
       ].join("|");
     }
 
+    async function readEffectiveTrack(value) {
+      var reader = YTT.YouTubeCaptionReader;
+      var state = await reader.getTracksState(value.videoId);
+      if (
+        !isSessionCurrent(value.sessionId, value.videoId, value.generation) ||
+        !subtitleDemand()
+      ) {
+        return {};
+      }
+      if (!state.isAutoTranslated) {
+        if (state.status !== "ready") {
+          return {};
+        }
+        var recovered = value.autoTranslationBlocked;
+        value.autoTranslationBlocked = false;
+        value.restoreAttemptKey = null;
+        return {
+          track: state.selectedTrack || reader.chooseTrack(state.tracks),
+          recovered: recovered
+        };
+      }
+      value.autoTranslationBlocked = true;
+      if (value.overlay) {
+        syncPlayback(value);
+      }
+      var base = state.baseTrack;
+      if (!playbackDemand() || !base || value.restoreAttemptKey === base.trackKey) {
+        return {};
+      }
+      value.restoreAttemptKey = base.trackKey;
+      var result = await reader.selectTrack(value.videoId, base, { restoreOriginal: true });
+      if (
+        !result.ok ||
+        !isSessionCurrent(value.sessionId, value.videoId, value.generation) ||
+        !subtitleDemand()
+      ) {
+        return {};
+      }
+      value.autoTranslationBlocked = false;
+      value.restoreAttemptKey = null;
+      return { track: result.selectedTrack, recovered: true };
+    }
+
     function stopSession(reason) {
       clearTimeout(navigationTimer);
       navigationTimer = null;
@@ -178,6 +221,8 @@
         trackWatchTimer: null,
         trackCheckPending: false,
         trackCheckTimer: null,
+        autoTranslationBlocked: false,
+        restoreAttemptKey: null,
         cancelPlayerWait: null,
         panelAccess: null
       };
@@ -237,12 +282,15 @@
         }
         value.trackCheckPending = true;
         try {
-          var selected = await YTT.YouTubeCaptionReader.getSelectedTrack(value.videoId);
+          var { track: selected, recovered } = await readEffectiveTrack(value);
           if (!isSessionCurrent(value.sessionId, value.videoId, value.generation) || !selected) {
             return;
           }
           var identity = trackIdentity(value.videoId, selected);
-          if (value.trackIdentity && identity !== value.trackIdentity) {
+          if (
+            (value.trackIdentity && identity !== value.trackIdentity) ||
+            (recovered && !value.captionData)
+          ) {
             value.statusMessage = "字幕语言已切换 · 正在重新翻译…";
             log(value, "info", "subtitle-track-changed", "Subtitle track changed", "", {
               languageCode:
@@ -253,6 +301,8 @@
             retainedSubtitles = null;
             stopSession("TRACK_CHANGED");
             scheduleStart(true, "track-change");
+          } else if (recovered) {
+            syncPlayback(value);
           }
         } catch (error) {
         } finally {
@@ -328,7 +378,17 @@
         value.fileHash = "";
         value.timelineOffsetMs = 0;
         try {
-          var initialTrack = await YTT.YouTubeCaptionReader.getSelectedTrack(value.videoId);
+          var { track: initialTrack } = await readEffectiveTrack(value);
+          if (value.autoTranslationBlocked) {
+            if (isSessionCurrent(value.sessionId, value.videoId, value.generation)) {
+              startTrackWatcher(value);
+              updateSession(value, {
+                state: YTT.Constants.SESSION_STATES.ERROR,
+                code: YTT.Messages.CAPTION_TRACK_UNAVAILABLE
+              });
+            }
+            return;
+          }
           if (isSessionCurrent(value.sessionId, value.videoId, value.generation) && initialTrack) {
             value.selectedTrack = initialTrack;
             value.trackIdentity = trackIdentity(value.videoId, initialTrack);
@@ -504,7 +564,11 @@
 
     function syncPlayback(value) {
       var controller = value.translationController;
-      var enabled = playbackDemand();
+      var requested = playbackDemand();
+      if (!requested) {
+        value.restoreAttemptKey = null;
+      }
+      var enabled = requested && !value.autoTranslationBlocked;
       var miniplayer = dependencies.isMiniplayer?.() === true;
       if (!enabled && value.overlay) {
         value.overlay.stop();
@@ -561,7 +625,7 @@
       if (miniplayer) {
         controller?.clearWatchOnlyDemand();
       }
-      controller?.setPlaybackDemand(enabled);
+      controller?.setPlaybackDemand(requested);
     }
 
     async function startCurrent(force, reason) {
@@ -1002,15 +1066,22 @@
         return hadExternal;
       },
       isExternalActive: isExternalActive,
-      notifyTrackSelection: function (selectedTrack) {
+      notifyTrackSelection: function (selectedTrack, correctedAutoTranslation) {
         var videoId = getVideoId();
         if (!videoId || isExternalActive() || !subtitleDemand()) {
           return false;
         }
         var current = session && session.videoId === videoId && !session.stopped ? session : null,
           nextIdentity = selectedTrack ? trackIdentity(videoId, selectedTrack) : "";
-        if (current && current.trackIdentity && nextIdentity && current.trackIdentity === nextIdentity) {
-          return false;
+        if (current && nextIdentity && current.trackIdentity === nextIdentity) {
+          if (!correctedAutoTranslation || current.captionData) {
+            if (correctedAutoTranslation) {
+              current.autoTranslationBlocked = false;
+              current.restoreAttemptKey = null;
+              syncPlayback(current);
+            }
+            return false;
+          }
         }
         if (current) {
           current.statusMessage = "字幕语言已切换 · 正在重新翻译…";

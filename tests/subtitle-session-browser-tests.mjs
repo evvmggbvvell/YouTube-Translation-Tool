@@ -1552,7 +1552,7 @@ export async function testSubtitleSession({
         captionData: { videoId: new URL(location.href).searchParams.get("v"), sourceLanguage: "zh-CN", trackKey: fixture.track, cues: [{ id: "cue-000001", startMs: 0, endMs: 1000, durationMs: 1000, sourceIndex: 0, text: "生命周期字幕" }] }
       });
       YTT.YouTubeCaptionReader = {
-        getSelectedTrack: async () => fixture.result().selectedTrack,
+        getTracksState: async () => ({ status: "ready", selectedTrack: fixture.result().selectedTrack }),
         load: async () => {
           await fixture.initialReaderDelay;
           return fixture.result();

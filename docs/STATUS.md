@@ -1,5 +1,9 @@
 # 当前状态
 
+2026-12-04 · 修复字幕来源与 YouTube 自动翻译冲突：[页面桥](../src/injected/page-bridge.js) 根据播放器有效轨的 `translationLanguage` 核对原轨，以真实选轨确认显式切换和自动恢复。[字幕会话](../src/content/subtitle-session.js) 仅在启用 YouTube 字幕翻译且原生 CC 打开时自动恢复已确认的基础轨，保留同轨已经读取的字幕和译文。实站 `mY50nS0CdyU` 验证同一 `a.ko` 可处于韩语原轨或实时英语翻译状态，显式重选及启用 YTT 后恢复韩语原轨，关闭后原生自动翻译可以生效。临时配置下原生请求出现空响应、中止或限流，实站有效原文与运行中稳定播放下的译文待验收；相应数据链路由静音 Chrome 模拟回归覆盖，零真实付费调用。
+
+- 字幕读取、身份、解析、离线缓存、会话专项和 `bash scripts/verify-fast.sh` 通过。静音 Chrome `--player-subtitle-only` 覆盖重复点击已选原轨、启用时及运行中恢复 ASR、同轨复用会话与只向模拟模型提交一次原始韩语字幕。Prettier 3.9.10 的全仓告警文件与修复前基线相同。
+
 2026-12-03 · Watch 播放页窄窗口推荐标题翻译修复：
 - **问题登记（2026-12-03，P2）**：普通 Watch 播放页在浏览器缩窄、右侧推荐转为播放器下方卡片布局时，部分推荐标题无法翻译却提示「当前已加载标题已翻译完成」。
 - **根因与修复**：实测真实 YouTube Watch 窄窗口下 `ytd-watch-flexy` 将 `#related` 从 `#secondary` 移入 `#primary #primary-inner #below`（800 px 为双列网格、480 px 为单列网格，且窄态仅展示前 9 张可见卡片并重建内部 `a.ytLockupMetadataViewModelTitle`）。[title-detector.js](../src/content/title-detector.js) 原硬编码 `#secondary #related` 导致窄态推荐及 Mix/播放列表卡片全部漏检，仅剩主标题时触发「当前已加载标题已翻译完成」。现将 Watch 推荐识别与校验范围放宽为 `ytd-watch-flexy #related`；[video-title-translation.js](../src/content/video-title-translation.js) 的 `reconcile` 改用 `includeLoaded: true` 以在视口外卡片被重建时同步保留原译文与切换状态；[page-translation-button.js](../src/content/page-translation-button.js) 为「当前已加载标题已翻译完成」补充无 `applied`/`cached`/`unchanged`/`invalid`/`deferred`/`filtered`/`unresolved`/`failed` 的防误报守卫并显式提示 `filtered`/`unresolved`。

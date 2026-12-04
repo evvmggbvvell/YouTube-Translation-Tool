@@ -668,7 +668,10 @@
                 })
                 .catch(function () {});
             } else {
-              subtitleSession.notifyTrackSelection(result.selectedTrack);
+              subtitleSession.notifyTrackSelection(
+                result.selectedTrack,
+                result.correctedAutoTranslation
+              );
             }
           }
           sendResponse(

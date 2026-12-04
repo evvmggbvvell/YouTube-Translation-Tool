@@ -75,6 +75,7 @@
 ## 页面桥与面板桥
 
 - [字幕页面桥](../src/injected/page-bridge.js) 在 MAIN world 单次安装只读捕获。fetch 原样返回原始 Promise，通过独立分支读取响应副本；XHR 旁听 `loadend`，记录当时的状态和响应类型。复制失败及过期页面访问的迟到响应只影响 YTT 候选。[字幕读取器](../src/content/youtube-caption-reader.js) 在 ISOLATED world 核对来源、命名空间、请求 ID、当前视频及选中轨道。桥接数据属于 YouTube 页面输入，校验后才能使用。DeepSeek 凭据和后台特权消息留在扩展侧。
+- 字幕桥以实际 `getOption("captions", "track")` 的 `translationLanguage` 等轨道信息区分生效轨和自动翻译的基础轨。自动翻译期间轨列表保留人工和 ASR 原轨，选中项为空。显式选轨重新应用原轨，确认基础身份一致且自动翻译消失后才返回成功；相同且已生效的原轨重复选择直接返回。自动恢复复用 `SET_CAPTION_TRACK`，写入前再次确认对应基础轨仍在自动翻译。含 `tlang` 的原生请求不采集响应，当前处于自动翻译时也不使用文字稿回退。
 - 同一 MAIN 页面桥通过 `ytt-miniplayer-title-request` / `ytt-miniplayer-title-response` 在连接中的 `ytd-miniplayer-info-bar` 上同步提供只读播放器快照。MAIN 校验顶层 YouTube origin、目标节点和 UUID，从 `#movie_player.getVideoData()` 读取 11 位视频 ID 及不超过 500 字符的原标题。隔离世界核对事件目标、请求 ID、字段与长度，再按当前路由、标题及队列进行交叉校验。桥接值属于页面输入，不涉及后台权限、凭据或字幕会话。
 - [播放器宿主](../src/content/player-panel-host.js) 与 [设置 iframe](../src/panel/panel.js) 通过 `YST_SETTINGS_PANEL` 通信，并双向核对窗口及 origin。独立设置页复用 `panel.html` 的控件与 `initializeSubtitlePanel`，变更控件 ID 或面板状态需验证两处。
 
@@ -273,7 +274,7 @@
 | 原生 CC | `YouTubePlayerControls` 的播放器/按钮观察器、`lastCaptionsState`；content 保存通知快照 | 控件只报告状态和播放器更换，不主动开启 CC。编排器消费 `settings.enabled && youtubeCaptionsEnabled` 的播放需求 |
 | 字幕来源、轨道身份 | `YouTubeCaptionReader` 的选轨、`getTracksState`、`selectTrack`、原生捕获、文字稿/直连/离线回退；`SubtitleSession` 保存 `selectedTrack`、`trackKey`、组合 `trackIdentity` | 读取器决定来源与轨道，过滤 `tlang` 自动翻译轨，区分有轨、确认无轨（`NO_CAPTION_TRACKS`）与读取失败，并通过 `SET_CAPTION_TRACK` 在写入后二次核对真实选轨；编排器比较返回身份并决定重启（`notifyTrackSelection` 在满足需求时按现有换轨语义重调度且保留旧轨道缓存，不强制开启 CC 或翻译）。组合身份包含视频、trackKey/fingerprint、languageCode、vssId/id、kind、name；同语言人工/自动轨不可合并 |
 | 会话、generation、创建序号 | `SubtitleSession` 的 `session`、`generation`、`translationSessionNumber`、`createSession` | 编排器独占可变会话。每次创建递增 generation，检查 sessionId + videoId + generation + 未停止 + 当前播放身份；禁止暴露可写会话对象 |
-| 启动、换轨轮询与短期保留 | `SubtitleSession` 的 `startPromise`、`startingVideoId`、启动合并定时器、轨道订阅/轮询、`retainedSubtitles` | 编排器管理重复启动、停止、重启与同步播放需求。仅同视频、同轨、同 video 元素、同目标语和模型复用已完成结果；不复用停止的控制器实例 |
+| 启动、换轨轮询与短期保留 | `SubtitleSession` 的 `startPromise`、`startingVideoId`、启动合并定时器、轨道订阅/轮询、`retainedSubtitles` | 编排器管理重复启动、停止、重启与同步播放需求。仅同视频、同轨、同 video 元素、同目标语和模型复用已完成结果；不复用停止的控制器实例。启用 YTT、打开原生 CC 且使用 YouTube 来源时，启动和既有轮询恢复可靠识别的原轨。无法确认或恢复失败时保留原生显示；一次连续的失败状态仅尝试一次自动恢复。已读取的相同原轨可复用当前会话及译文。外部字幕与仅文字稿面板需求不触发自动写轨 |
 | 读取异步任务 | Reader 的 pending 桥接请求、captureWaiters；`SubtitleSession.waitForPlayer` 与 content 的 `bridgePing` | Reader 管自己的超时及捕获检查器；每个 await 后守卫会话。播放器等待属于编排器，桥探活属于页面入口。当前桥请求无主动取消接口，旧视频回复被忽略后等原超时释放，不能宣称停止即中止全部桥请求 |
 | 批次与控制器 | `TranslationController` 的队列、缓存恢复、在途/取消集合、pumpTimer、video/online/offline 监听 | 控制器负责调度与取消，编排器创建实例并调用 `start/stop`，不复制队列或缓存规则。取消只发送现有 requestId/sessionId 消息；在途表在响应结算后释放，迟到结果不能更新译文 |
 | 播放时间同步 | Controller 的 `currentTime`、seeking/seeked/timeupdate/loadedmetadata/ratechange 监听；Overlay 的 rAF 及索引重置监听 | 会话 `syncPlayback` 只协调播放需求和 Overlay 生命周期。Controller 更新翻译窗口，Overlay 读取 video 时间渲染；没有第二份会话播放时钟，不新增跨模块可写时间状态，各自 stop 释放监听/rAF |
