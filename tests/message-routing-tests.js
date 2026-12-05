@@ -1622,3 +1622,150 @@ test("default config uses Chrome local, replace mode, and hides native comment t
     Object.assign(values, snapshot);
   }
 });
+
+test("reset authorization, storage boundary, failure results, and late editor writes", async () => {
+  const revisionKey = YTT.SettingsWrites.revisionKey;
+  const positionKey = YTT.SettingsWrites.positionKey;
+  const message = { type: YTT.Messages.RESET_DEFAULT_SETTINGS };
+  const preserved = {
+    apiKey: "synthetic-deepseek",
+    geminiApiKey: "synthetic-gemini",
+    futureProviderCredential: "synthetic-future",
+    ystCredentialMigrated: true,
+    cacheEnabled: false,
+    cacheTitles: false,
+    cacheComments: false,
+    cacheSubtitles: false,
+    cacheCapacityMB: 200,
+    cacheStrategy: "fifo",
+    [YTT.Constants.CACHE_INDEX_KEY]: [{ key: "ystTranslation:unmigrated" }],
+    "ystTranslation:unmigrated": { translations: { cue: "historical" } },
+    futureSetting: { unknown: true }
+  };
+  const constants = YTT.Constants;
+  const defaults = {
+    ...constants.DEFAULT_SETTINGS,
+    ...constants.DEFAULT_SETTINGS_UI_PREFERENCES,
+    ...constants.DEFAULT_DESCRIPTION_SETTINGS,
+    ...constants.DEFAULT_TITLE_SETTINGS,
+    ...constants.DEFAULT_COMMENT_SETTINGS,
+    ...constants.DEFAULT_POST_SETTINGS,
+    ...constants.DEFAULT_BUTTON_SETTINGS,
+    ...constants.DEFAULT_YOUTUBE_INTERFACE_SETTINGS,
+    ...constants.DEFAULT_LIVE_CHAT_TRANSLATION_SETTINGS,
+    ...constants.DEFAULT_COMMENT_COMPOSER_SETTINGS,
+    ...constants.DEFAULT_CHAT_COMPOSER_SETTINGS,
+    commentComposerTargetLanguage: constants.DEFAULT_COMMENT_COMPOSER_LANGUAGE,
+    chatComposerTargetLanguage: constants.DEFAULT_COMMENT_COMPOSER_LANGUAGE,
+    commentComposerModelId: constants.DEFAULT_COMMENT_COMPOSER_MODEL_ID,
+    composerCustomPrompt: constants.DEFAULT_COMPOSER_CUSTOM_PROMPT,
+    uiLanguage: constants.DEFAULT_UI_LANGUAGE,
+    subtitleAppearance: { ...YTT.SubtitleAppearance.defaults }
+  };
+  const changed = Object.fromEntries(
+    Object.entries(defaults).map(([key, value]) => [
+      key,
+      typeof value === "boolean" ? !value : typeof value === "number" ? value + 20 : "configured"
+    ])
+  );
+  changed.subtitleAppearance = { enabled: true, size: 35, oldProperty: true };
+  const position = { x: 70, y: 115 };
+  const snapshot = { ...values };
+  const get = local.get;
+  const set = local.set;
+  const remove = local.remove;
+  const roomKey = "liveChatRoom:" + chat.tab.id;
+  try {
+    Object.assign(values, changed, preserved, { [positionKey]: position });
+    const room = { room: "watch:" + videoId, enabled: true };
+    sessionValues.set(roomKey, room);
+    for (const sender of [
+      page,
+      panel,
+      chat,
+      legacySettings,
+      { ...settings, frameId: 2 },
+      { ...settings, id: "other" },
+      { ...settings, origin: youtube },
+      { ...settings, url: settings.url + "?extra" }
+    ]) {
+      await ignored(message, sender);
+    }
+    await ignored({ ...message, values: {} }, settings);
+    assert.deepEqual(await get(Object.keys(changed)), changed);
+
+    local.get = async (keys) => {
+      assert(
+        (typeof keys === "string" ? [keys] : Object.keys(keys)).every(
+          (key) => key === positionKey || key === revisionKey
+        ),
+        "reset reads only the revision or floating position"
+      );
+      return get(keys);
+    };
+    local.set = async () => {
+      throw new Error("synthetic write failure");
+    };
+    await answered(message, settings, { ok: false, outcome: "failed" });
+    assert.deepEqual(await get(Object.keys(changed)), changed);
+    local.set = set;
+    local.remove = async () => {
+      throw new Error("synthetic removal failure");
+    };
+    await answered(message, settings, { ok: false, outcome: "partial" });
+    assert.deepEqual(await get(Object.keys(defaults)), defaults);
+    assert.deepEqual(values[positionKey], position);
+
+    local.remove = remove;
+    await answered(message, settings, { ok: true });
+    assert.equal(Object.hasOwn(values, positionKey), false);
+    assert.deepEqual(await get(Object.keys(preserved)), preserved);
+    assert.equal(values[revisionKey], 2);
+    assert.deepEqual(sessionValues.get(roomKey), room);
+    local.get = get;
+    const lateAppearance = {
+      type: "UPDATE_SUBTITLE_APPEARANCE",
+      patch: { size: 38 },
+      resetRevision: 1
+    };
+    for (const [request, sender] of [
+      [lateAppearance, panel],
+      [{ type: "SAVE_PAGE_TRANSLATION_BUTTON_POSITION", position, resetRevision: 1 }, page],
+      [{ type: "SAVE_COMMENT_COMPOSER_LANGUAGE", targetLanguage: "ja", resetRevision: 1 }, page],
+      [{ type: "SAVE_CHAT_COMPOSER_LANGUAGE", targetLanguage: "ja", resetRevision: 1 }, chat],
+      [
+        { type: "SAVE_LIVE_CHAT_TRANSLATION_SETTINGS", videoId, enabled: true, resetRevision: 1 },
+        chat
+      ]
+    ]) {
+      await answered(request, sender, { ok: false, stale: true });
+    }
+    assert.deepEqual(await get(Object.keys(defaults)), defaults);
+    assert.equal(
+      (await dispatch({ type: "GET_LIVE_CHAT_TRANSLATION_SETTINGS" }, chat).reply).enabled,
+      false
+    );
+    const newEdit = { ...lateAppearance, resetRevision: 2 };
+    await answered(newEdit, panel, { ok: true });
+    assert.equal(values.subtitleAppearance.size, 38);
+
+    values[positionKey] = position;
+    local.set = async (entries) => {
+      await set(entries);
+      throw new Error("Synthetic lost acknowledgement");
+    };
+    await answered(message, settings, { ok: false, outcome: "uncertain" });
+    assert.equal(values[revisionKey], 3);
+    assert.deepEqual(await get(Object.keys(defaults)), defaults);
+    assert.deepEqual(values[positionKey], position);
+  } finally {
+    local.get = get;
+    local.set = set;
+    local.remove = remove;
+    for (const key of Object.keys(values)) {
+      delete values[key];
+    }
+    Object.assign(values, snapshot);
+    sessionValues.delete(roomKey);
+  }
+});

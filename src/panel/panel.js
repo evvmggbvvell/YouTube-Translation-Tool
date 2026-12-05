@@ -73,7 +73,9 @@ YTT.initializeSubtitlePanel = function ({ root = document, settingsPage = false,
   var panelRoot = queryRoot.classList?.contains("panel")
     ? queryRoot
     : queryRoot.querySelector(".panel") || document.querySelector(".panel");
-  var prefs = YTT.SubtitleAppearance,
+  var writes = YTT.SettingsWrites,
+    resetRevision = 0,
+    prefs = YTT.SubtitleAppearance,
     appearance = prefs.defaults,
     appearanceRevision = 0,
     appearancePending = false;
@@ -394,7 +396,10 @@ YTT.initializeSubtitlePanel = function ({ root = document, settingsPage = false,
       paintPreview();
     }
   }
-  async function changeAppearance(patch) {
+  async function changeAppearance(patch, generation = resetRevision) {
+    if (generation !== resetRevision) {
+      return;
+    }
     var revision = ++appearanceRevision;
     appearancePending = true;
     appearance = prefs.normalize(Object.assign({}, appearance, patch));
@@ -402,13 +407,16 @@ YTT.initializeSubtitlePanel = function ({ root = document, settingsPage = false,
     try {
       var result = await chrome.runtime.sendMessage({
         type: YTT.Messages.UPDATE_SUBTITLE_APPEARANCE,
-        patch: patch
+        patch: patch,
+        resetRevision: generation
       });
-      if (!result?.ok) {
+      if (!result?.ok && !result?.stale && revision === appearanceRevision) {
         reportSettingsError("字幕外观保存失败，请重试");
       }
     } catch (error) {
-      reportSettingsError("字幕外观保存失败，请重试");
+      if (revision === appearanceRevision) {
+        reportSettingsError("字幕外观保存失败，请重试");
+      }
     } finally {
       if (revision === appearanceRevision) {
         appearancePending = false;
@@ -615,6 +623,9 @@ YTT.initializeSubtitlePanel = function ({ root = document, settingsPage = false,
       if (prefs.key in changes) {
         initialChanges[prefs.key] = changes[prefs.key].newValue;
       }
+      if (writes.revisionKey in changes) {
+        initialChanges[writes.revisionKey] = changes[writes.revisionKey].newValue;
+      }
     }
     Object.keys(coreDefaults).forEach(function (key) {
       if (key in changes) {
@@ -624,6 +635,17 @@ YTT.initializeSubtitlePanel = function ({ root = document, settingsPage = false,
         elements[key].checked = normalized[key];
       }
     });
+    if (writes.revisionKey in changes) {
+      resetRevision = changes[writes.revisionKey].newValue;
+      ++appearanceRevision;
+      appearancePending = false;
+      clearTimeout(positionTimer);
+      positionTimer = null;
+      positionPatch = null;
+      if (!(prefs.key in changes)) {
+        void refreshAppearance();
+      }
+    }
     if (prefs.key in changes && !appearancePending && !positionPatch) {
       appearance = prefs.normalize(changes[prefs.key].newValue);
       renderAppearance();
@@ -937,8 +959,12 @@ YTT.initializeSubtitlePanel = function ({ root = document, settingsPage = false,
         void prepareLocalSubtitleLanguagePack();
       }
       try {
-        await chrome.storage.local.set({ [key]: elements[key].checked });
-        if (!settingsPage) {
+        var result = await writes.save(resetRevision, { [key]: elements[key].checked });
+        if (result.stale) {
+          var stored = await chrome.storage.local.get(key);
+          elements[key].checked = YTT.Constants.normalizeCoreSubtitleSettings(stored)[key];
+        }
+        if (result.ok && !settingsPage) {
           await refreshStatus();
         }
       } catch (error) {
@@ -1716,10 +1742,11 @@ YTT.initializeSubtitlePanel = function ({ root = document, settingsPage = false,
     input.disabled = true;
   });
   chrome.storage.local
-    .get(Object.assign({ [prefs.key]: prefs.defaults }, coreDefaults))
+    .get(Object.assign({ [prefs.key]: prefs.defaults }, coreDefaults, writes.revisionDefaults))
     .then(function (stored) {
       var merged = Object.assign({}, stored, initialChanges);
       initialChanges = null;
+      resetRevision = merged[writes.revisionKey];
       renderCore(merged);
       appearance = prefs.normalize(merged[prefs.key]);
       controls.forEach(function (input) {

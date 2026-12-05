@@ -23,6 +23,7 @@ function createWorkerHarness(initialLocal = {}) {
 
   const sandbox = {
     URL,
+    navigator,
     TextEncoder,
     TextDecoder,
     Uint8Array,

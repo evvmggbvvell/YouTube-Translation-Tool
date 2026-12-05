@@ -152,6 +152,8 @@
   let latestTranslationRun = null;
   let autoDim = YTT.Constants.DEFAULT_BUTTON_SETTINGS.autoDimPageTranslationButton;
   let settingsRevision = 0;
+  let resetRevision = 0;
+  let positionRequest = 0;
   let watchFeedbackLanguage = "zh-CN";
   let suspended = false;
 
@@ -199,8 +201,15 @@
 
   function onSettingsUpdated(message) {
     if (message?.type === SETTINGS_UPDATED && !suspended) {
+      if ((message.resetRevision ?? 0) > resetRevision) {
+        resetRevision = message.resetRevision;
+        cancelGesture();
+        refreshPosition();
+      }
       refreshSettings();
     } else if (message?.type === PAGE_TRANSLATION_BUTTON_POSITION_RESET && !suspended) {
+      ++positionRequest;
+      cancelGesture();
       position = null;
       renderPosition();
     }
@@ -264,7 +273,8 @@
       pointerId: event.pointerId,
       x: event.clientX,
       y: event.clientY,
-      origin: null
+      origin: null,
+      resetRevision
     };
     button.setPointerCapture(event.pointerId);
     resetIdleTimer();
@@ -287,22 +297,39 @@
     renderPosition();
   }
 
+  function cancelGesture() {
+    if (gesture) {
+      const { pointerId } = gesture;
+      gesture = null;
+      if (button.hasPointerCapture(pointerId)) {
+        button.releasePointerCapture(pointerId);
+      }
+    }
+  }
+
   function finishGesture(event) {
     if (!gesture || (event && gesture.pointerId !== event.pointerId)) {
       return;
     }
-    const { origin, pointerId } = gesture;
+    const { origin, pointerId, resetRevision: generation } = gesture;
     gesture = null;
     if (button.hasPointerCapture(pointerId)) {
       button.releasePointerCapture(pointerId);
     }
     if (origin) {
+      ++positionRequest;
       position = clampToViewport(position.x, position.y);
       renderPosition();
       chrome.runtime
         .sendMessage({
           type: SAVE_PAGE_TRANSLATION_BUTTON_POSITION,
-          position
+          position,
+          resetRevision: generation
+        })
+        .then((result) => {
+          if (result?.stale) {
+            refreshPosition();
+          }
         })
         .catch(() => {});
     }
@@ -667,6 +694,7 @@
         suspended = false;
         resetIdleTimer();
         refreshSettings();
+        refreshPosition();
       }
     },
     listenerOptions
@@ -696,20 +724,19 @@
   syncFullscreen();
   chrome.runtime.onMessage.addListener(onSettingsUpdated);
   refreshSettings();
-  chrome.runtime
-    .sendMessage({ type: GET_PAGE_TRANSLATION_BUTTON_POSITION })
-    .then((response) => {
-      const saved = response?.position;
-      if (
-        controller.signal.aborted ||
-        position ||
-        !Number.isFinite(saved?.x) ||
-        !Number.isFinite(saved?.y)
-      ) {
-        return;
-      }
-      position = saved;
-      renderPosition();
-    })
-    .catch(() => {});
+  refreshPosition();
+
+  async function refreshPosition() {
+    const request = ++positionRequest;
+    const response = await chrome.runtime
+      .sendMessage({ type: GET_PAGE_TRANSLATION_BUTTON_POSITION })
+      .catch(() => null);
+    if (controller.signal.aborted || request !== positionRequest || gesture || !response) {
+      return;
+    }
+    resetRevision = response.resetRevision ?? 0;
+    const saved = response.position;
+    position = Number.isFinite(saved?.x) && Number.isFinite(saved?.y) ? saved : null;
+    renderPosition();
+  }
 })();

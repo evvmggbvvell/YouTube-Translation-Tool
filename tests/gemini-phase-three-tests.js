@@ -22,6 +22,7 @@ function createPhaseThreeHarness(initialLocal = {}) {
 
   const sandbox = {
     URL,
+    navigator,
     TextEncoder,
     TextDecoder,
     Uint8Array,

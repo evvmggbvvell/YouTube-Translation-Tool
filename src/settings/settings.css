@@ -1245,3 +1245,39 @@ html:has(.settings-page) {
 .settings-page .setting-info {
   overflow-wrap: anywhere;
 }
+
+.reset-settings {
+  margin-top: 28px;
+}
+
+.reset-settings .setting-row {
+  padding-inline: 0;
+}
+
+.reset-settings h2,
+.reset-settings p,
+.reset-settings-dialog h2,
+.reset-settings-dialog p {
+  margin: 0;
+}
+
+.reset-settings-dialog:not([open]) {
+  display: none;
+}
+
+.reset-settings-dialog {
+  color: var(--ink);
+  max-width: calc(100% - 32px);
+  width: 380px;
+}
+
+.reset-settings-dialog::backdrop {
+  background: #0007;
+}
+
+.reset-settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}

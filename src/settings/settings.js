@@ -2,6 +2,10 @@
   "use strict";
   const locale = YTT.UILanguage;
   const constants = YTT.Constants;
+  const writes = YTT.SettingsWrites;
+  let resetRevision = 0;
+  let storageChanges = 0;
+
   const defaults = {
     modelId: constants.CHROME_LOCAL_MODEL_ID,
     targetLanguage: constants.TARGET_LANGUAGE,
@@ -19,7 +23,8 @@
     ...constants.DEFAULT_POST_SETTINGS,
     ...constants.DEFAULT_TITLE_SETTINGS,
     ...constants.DEFAULT_DESCRIPTION_SETTINGS,
-    ...constants.DEFAULT_CACHE_SETTINGS
+    ...constants.DEFAULT_CACHE_SETTINGS,
+    ...writes.revisionDefaults
   };
 
   const NAV_TITLES = {
@@ -58,6 +63,7 @@
   const settingsPageWidth = document.getElementById("settingsPageWidth");
   const settingsPageWidthValue = document.getElementById("settingsPageWidthValue");
   let widthEditing = false;
+  let widthRevision = 0;
   let widthWrites = 0;
   let widthSaveQueue = Promise.resolve();
 
@@ -76,11 +82,12 @@
   }
 
   async function restoreSettingsPageWidth() {
+    const revision = resetRevision;
     try {
       const stored = await chrome.storage.local.get({
         settingsPageWidth: defaults.settingsPageWidth
       });
-      if (!widthEditing && widthWrites === 0) {
+      if (revision === resetRevision && !widthEditing && widthWrites === 0) {
         renderSettingsPageWidth(stored.settingsPageWidth);
       }
     } catch {
@@ -89,19 +96,20 @@
   }
 
   settingsPageWidth.addEventListener("input", () => {
+    if (!widthEditing) {
+      widthRevision = resetRevision;
+    }
     widthEditing = true;
     renderSettingsPageWidth(Number(settingsPageWidth.value));
   });
   settingsPageWidth.addEventListener("change", () => {
     const width = normalizeSettingsPageWidth(Number(settingsPageWidth.value));
+    const revision = widthRevision;
     widthEditing = false;
     widthWrites += 1;
     widthSaveQueue = widthSaveQueue.then(async () => {
       try {
-        await chrome.storage.local.set({ settingsPageWidth: width });
-        showError("");
-      } catch {
-        showError("设置保存失败");
+        await savePreferences({ settingsPageWidth: width }, revision);
       } finally {
         widthWrites -= 1;
         if (widthWrites === 0 && !widthEditing) {
@@ -446,12 +454,7 @@
     if (!nextAdvanced && developerMode.checked) {
       developerMode.checked = false;
       renderModeVisibility();
-      await chrome.storage.local
-        .set({ advancedMode: false, developerMode: false })
-        .then(
-          () => showError(""),
-          () => showError("设置保存失败")
-        );
+      await savePreferences({ advancedMode: false, developerMode: false });
       return;
     }
     renderModeVisibility();
@@ -467,10 +470,15 @@
 
   resetButtonPosition.addEventListener("click", async () => {
     resetButtonPosition.disabled = true;
+    const revision = resetRevision;
     try {
       const result = await chrome.runtime.sendMessage({
-        type: YTT.Messages.RESET_PAGE_TRANSLATION_BUTTON_POSITION
+        type: YTT.Messages.RESET_PAGE_TRANSLATION_BUTTON_POSITION,
+        resetRevision
       });
+      if (revision !== resetRevision || result?.stale) {
+        return;
+      }
       if (!result?.ok) {
         throw new Error("Reset failed");
       }
@@ -913,8 +921,58 @@
     }
   });
 
+  const openReset = document.getElementById("openResetSettings");
+  const resetDialog = document.getElementById("resetSettingsDialog");
+  const cancelReset = document.getElementById("cancelResetSettings");
+  const confirmReset = document.getElementById("confirmResetSettings");
+  let resetting = false;
+
+  openReset.addEventListener("click", () => {
+    if (!resetDialog.open && !resetting) {
+      resetDialog.showModal();
+      cancelReset.focus();
+    }
+  });
+  cancelReset.addEventListener("click", () => resetDialog.close());
+  resetDialog.addEventListener("cancel", (event) => {
+    if (resetting) {
+      event.preventDefault();
+    }
+  });
+  confirmReset.addEventListener("click", async () => {
+    if (resetting || !resetDialog.open) {
+      return;
+    }
+    resetting = true;
+    confirmReset.disabled = true;
+    cancelReset.disabled = true;
+    try {
+      const result = await chrome.runtime.sendMessage({
+        type: YTT.Messages.RESET_DEFAULT_SETTINGS
+      });
+      await refreshStoredSettings();
+      const message = result?.ok
+        ? "已恢复默认设置"
+        : ({
+            failed: "恢复设置失败，请重试。",
+            partial: "部分设置未能恢复，请重试。"
+          }[result?.outcome] ?? "无法确认恢复结果，请重试。");
+      showError(message);
+    } catch {
+      await refreshStoredSettings().catch(() => {});
+      showError("无法确认恢复结果，请重试。");
+    } finally {
+      resetting = false;
+      confirmReset.disabled = false;
+      cancelReset.disabled = false;
+      resetDialog.close();
+      feedback.scrollIntoView({ block: "nearest" });
+    }
+  });
+
   function showError(message) {
     settingsError = message;
+    feedback.classList.toggle("is-error", message !== "已恢复默认设置");
     feedback.textContent = locale.text(settingsError);
   }
 
@@ -977,11 +1035,27 @@
     renderUsage();
   });
 
-  function saveSetting(name, value) {
-    return chrome.storage.local.set({ [name]: value }).then(
-      () => showError(""),
-      () => showError("设置保存失败")
-    );
+  async function savePreferences(values, revision = resetRevision) {
+    try {
+      const result = await writes.save(revision, values);
+      if (result.ok && revision === resetRevision) {
+        showError("");
+      }
+    } catch {
+      if (revision === resetRevision) {
+        showError("设置保存失败");
+      }
+    }
+  }
+
+  function saveSetting(name, value, revision = resetRevision) {
+    if (Object.hasOwn(constants.DEFAULT_CACHE_SETTINGS, name)) {
+      return chrome.storage.local.set({ [name]: value }).then(
+        () => showError(""),
+        () => showError("设置保存失败")
+      );
+    }
+    return savePreferences({ [name]: value }, revision);
   }
 
   [uiLanguage, model, target, commentTarget, commentBatch, hideNative, autoDim].forEach(
@@ -1039,16 +1113,11 @@
     titleState.titleTranslateMain = next;
     titleState.titleTranslateSidebar = next;
     renderTitleControls();
-    void chrome.storage.local
-      .set({
-        titleTranslateEnabled: next,
-        titleTranslateMain: next,
-        titleTranslateSidebar: next
-      })
-      .then(
-        () => showError(""),
-        () => showError("设置保存失败")
-      );
+    void savePreferences({
+      titleTranslateEnabled: next,
+      titleTranslateMain: next,
+      titleTranslateSidebar: next
+    });
   });
 
   function renderComposerVisibility() {
@@ -1071,25 +1140,28 @@
   if (composerCustomPromptInput) {
     composerCustomPromptInput.maxLength = constants.COMPOSER_CUSTOM_PROMPT_LIMIT;
     let promptSaveTimer = null;
-    let lastSavedPrompt = null;
+    let promptEdit;
 
     const flushComposerCustomPrompt = (syncValue = false) => {
       if (promptSaveTimer) {
         clearTimeout(promptSaveTimer);
         promptSaveTimer = null;
       }
+      if (!promptEdit || promptEdit.revision !== resetRevision) {
+        return;
+      }
       const normalized = constants.normalizeComposerCustomPrompt(composerCustomPromptInput.value);
       if (syncValue && composerCustomPromptInput.value !== normalized) {
         composerCustomPromptInput.value = normalized;
       }
-      if (normalized === lastSavedPrompt) {
-        return;
+      if (promptEdit.saved !== normalized) {
+        promptEdit.saved = normalized;
+        void saveSetting("composerCustomPrompt", normalized, promptEdit.revision);
       }
-      lastSavedPrompt = normalized;
-      void saveSetting("composerCustomPrompt", normalized);
     };
 
     composerCustomPromptInput.addEventListener("input", () => {
+      promptEdit = { revision: resetRevision };
       if (promptSaveTimer) {
         clearTimeout(promptSaveTimer);
       }
@@ -1115,29 +1187,30 @@
     control.addEventListener("change", (event) => {
       const value = event.target.value;
       const current = ++revision;
+      const generation = resetRevision;
       pendingDisplays.add(name);
       save = save.then(async () => {
         try {
-          await chrome.storage.local.set({ [name]: value });
-          if (current === revision) {
+          const result = await writes.save(generation, { [name]: value });
+          if (result.ok && current === revision && generation === resetRevision) {
             showError("");
           }
         } catch {
-          if (current === revision) {
+          if (current === revision && generation === resetRevision) {
             showError("设置保存失败");
           }
         }
-        if (current !== revision) {
+        if (current !== revision || generation !== resetRevision) {
           return;
         }
         try {
           const stored = await chrome.storage.local.get(name);
-          if (current === revision) {
+          if (current === revision && generation === resetRevision) {
             pendingDisplays.delete(name);
             renderSettings({ [name]: { newValue: stored[name] } });
           }
         } catch {
-          if (current === revision) {
+          if (current === revision && generation === resetRevision) {
             pendingDisplays.delete(name);
             showError("设置读取失败");
           }
@@ -1415,6 +1488,17 @@
   theme.addEventListener("change", applyTheme);
   applyTheme();
 
+  async function refreshStoredSettings() {
+    const request = storageChanges;
+    const stored = await chrome.storage.local.get(defaults);
+    if (request === storageChanges) {
+      resetRevision = stored[writes.revisionKey];
+      renderSettings(
+        Object.fromEntries(Object.entries(stored).map(([key, newValue]) => [key, { newValue }]))
+      );
+    }
+  }
+
   async function initialize() {
     try {
       await loadPanel();
@@ -1425,6 +1509,15 @@
     let changes = {};
     chrome.storage.onChanged.addListener((updates, area) => {
       if (area === "local") {
+        if (Object.keys(updates).some((key) => Object.hasOwn(defaults, key))) {
+          storageChanges += 1;
+        }
+        if (updates[writes.revisionKey]) {
+          resetRevision = updates[writes.revisionKey].newValue;
+          pendingDisplays.clear();
+          widthEditing = false;
+          void refreshStoredSettings().catch(() => showError("设置读取失败"));
+        }
         if (changes) {
           for (const setting of Object.keys(defaults)) {
             if (Object.hasOwn(updates, setting)) {
@@ -1439,6 +1532,7 @@
     Object.entries(stored).forEach(([key, value]) => {
       changes[key] ??= { newValue: value };
     });
+    resetRevision = changes[writes.revisionKey]?.newValue ?? resetRevision;
     renderSettings(changes);
     changes = null;
     [
@@ -1464,6 +1558,7 @@
       hideNative,
       autoDim,
       resetButtonPosition,
+      openReset,
       advancedMode,
       developerMode,
       ...settingSwitches,

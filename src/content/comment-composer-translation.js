@@ -1487,7 +1487,9 @@
         syncComposerEnabled();
       }
     }
-    if (message?.type === codes.COMMENT_COMPOSER_LANGUAGE_CHANGED) {
+    if (message?.type === codes.SETTINGS_UPDATED && message.resetRevision) {
+      language.reset(message.resetRevision);
+    } else if (message?.type === codes.COMMENT_COMPOSER_LANGUAGE_CHANGED) {
       language.refresh();
     }
     if (message?.type === codes.COMPOSER_ENGINE_CHANGED) {

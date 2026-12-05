@@ -48,6 +48,7 @@
   var appearance = YTT.SubtitleAppearance.defaults,
     appearanceRevision = 0,
     settingsRevision = 0,
+    subtitleRestartAfterReset = null,
     styledPlayer = null;
   var nativePosition = YTT.SubtitlePosition.createNativePosition();
   var fontLoader = YTT.SubtitleFonts?.createLoader(YTT.SubtitleFonts.readChunks, refreshAppearance);
@@ -299,7 +300,11 @@
     });
   }
 
-  async function loadSettings(credentialsChanged = false, translationIdentityChanged = false) {
+  async function loadSettings(
+    credentialsChanged = false,
+    translationIdentityChanged = false,
+    reset = false
+  ) {
     if (translationIdentityChanged) {
       subtitleSession.stop("SETTINGS_CHANGED");
     }
@@ -316,7 +321,10 @@
       previous.targetLanguage !== settings.targetLanguage ||
       credentialsChanged ||
       translationIdentityChanged;
-    if (identityChanged) {
+    var enabledChanged = previous.enabled !== settings.enabled;
+    var tokenSavingChanged = previous.tokenSaving !== settings.tokenSaving;
+    var deferRestart = reset && (identityChanged || enabledChanged || tokenSavingChanged);
+    if (identityChanged || deferRestart) {
       subtitleSession.stop("SETTINGS_CHANGED");
     }
     nativePanel.setContext(
@@ -325,13 +333,18 @@
       settings.targetLanguage,
       identityChanged
     );
-    if (previous.tokenSaving !== settings.tokenSaving) {
+    if (deferRestart) {
+      subtitleRestartAfterReset = getPlaybackVideoId();
+      return true;
+    }
+    if (tokenSavingChanged) {
       subtitleSession.setTokenSaving(settings.tokenSaving);
     }
-    if (subtitleSession.isExternalActive() && previous.enabled !== settings.enabled) {
+    if (subtitleSession.isExternalActive() && enabledChanged) {
       subtitleSession.setTranslationEnabled(settings.enabled === true);
     }
-    if (identityChanged || (!subtitleSession.isExternalActive() && previous.enabled !== settings.enabled)) {
+    if (identityChanged || (!subtitleSession.isExternalActive() && enabledChanged)) {
+      subtitleRestartAfterReset = null;
       subtitleSession.start("settings").catch(function () {});
     }
     return true;
@@ -445,6 +458,7 @@
       return revision === navigationRevision && next === getPlaybackVideoId() && !pageSuspended;
     }
     if (previousVideo !== next) {
+      subtitleRestartAfterReset = null;
       externalRestoredFor = null;
       panelHost.setOpen(false);
       playerControls?.setExternalCaptionsMode({ active: false });
@@ -533,7 +547,11 @@
       return false;
     }
     if (message.type === YTT.Messages.SETTINGS_UPDATED) {
-      loadSettings(message.credentialsChanged === true, message.translationIdentityChanged === true)
+      loadSettings(
+        message.credentialsChanged === true,
+        message.translationIdentityChanged === true,
+        Boolean(message.resetRevision)
+      )
         .then(function (ok) {
           sendResponse({ ok: ok });
         })
@@ -827,9 +845,27 @@
       {}
     );
     if (!subtitleSession.isExternalActive()) {
+      subtitleRestartAfterReset = null;
       subtitleSession.start(next ? "captions-on" : "captions-off").catch(function () {});
     }
   }
+
+  // 恢复只应用配置。字幕读取及缓存访问由下一次正常播放驱动。
+  function resumeSubtitlesAfterReset(event) {
+    if (
+      !subtitleRestartAfterReset ||
+      pageSuspended ||
+      event.target !== playbackPlayer?.querySelector("video") ||
+      event.target.paused ||
+      subtitleRestartAfterReset !== getPlaybackVideoId()
+    ) {
+      return;
+    }
+    subtitleRestartAfterReset = null;
+    subtitleSession.start("playback").catch(function () {});
+  }
+  document.addEventListener("playing", resumeSubtitlesAfterReset, true);
+  document.addEventListener("timeupdate", resumeSubtitlesAfterReset, true);
 
   panelHost.start();
 

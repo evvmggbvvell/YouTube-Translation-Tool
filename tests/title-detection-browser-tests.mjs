@@ -1,3 +1,4 @@
+import { testResetSettings } from "./reset-settings-browser-tests.mjs";
 import { testSubtitleFonts } from "./subtitle-fonts-browser-tests.mjs";
 import { testDebugContext } from "./debug-context-browser-tests.mjs";
 import {
@@ -81,7 +82,10 @@ async function launchChrome() {
       ...(process.argv.includes("--inspect-debug-context") ? [] : ["--headless"]),
       "--mute-audio",
       ...(process.argv.some(
-        (arg) => arg.startsWith("--playlist-description-") || arg === "--miniplayer-subtitle-only"
+        (arg) =>
+          arg.startsWith("--playlist-description-") ||
+          arg === "--miniplayer-subtitle-only" ||
+          arg === "--reset-settings-only"
       )
         ? [
             "--host-resolver-rules=MAP api.deepseek.com ~NOTFOUND, MAP generativelanguage.googleapis.com ~NOTFOUND"
@@ -1912,6 +1916,23 @@ async function main() {
     );
   };
   await command("Fetch.enable", { patterns: [{ urlPattern: youtube + "/*" }] }, page);
+  if (process.argv.includes("--reset-settings-only")) {
+    await testResetSettings({
+      origin,
+      youtube,
+      watch,
+      page,
+      worker,
+      command,
+      attach,
+      evaluate,
+      until,
+      extensionWorld,
+      playerPanelWorld,
+      restartWorker
+    });
+    return;
+  }
   if (process.argv.includes("--subtitle-fonts-only")) {
     await testSubtitleFonts({
       origin, youtube, watch, page, command, attach, evaluate, until, extensionWorld,

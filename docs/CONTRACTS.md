@@ -27,7 +27,7 @@
 
 | 分支 | 可接收的请求 |
 | --- | --- |
-| 独立设置页 | `API_KEY_STATUS`、`SAVE_API_KEY`、`DELETE_API_KEY`、`TEST_API_CONNECTION`、`PROVIDER_API_KEY_STATUS`、`SAVE_PROVIDER_API_KEY`、`DELETE_PROVIDER_API_KEY`、`TEST_PROVIDER_CONNECTION`、`UPDATE_SUBTITLE_APPEARANCE`、`GET_DIAGNOSTIC_LOGS`、`CLEAR_DIAGNOSTIC_LOGS`、`TRANSLATION_CACHE_STATUS`、`TRANSLATION_CACHE_CLEAR`、`RESET_PAGE_TRANSLATION_BUTTON_POSITION`。 |
+| 独立设置页 | `API_KEY_STATUS`、`SAVE_API_KEY`、`DELETE_API_KEY`、`TEST_API_CONNECTION`、`PROVIDER_API_KEY_STATUS`、`SAVE_PROVIDER_API_KEY`、`DELETE_PROVIDER_API_KEY`、`TEST_PROVIDER_CONNECTION`、`UPDATE_SUBTITLE_APPEARANCE`、`GET_DIAGNOSTIC_LOGS`、`CLEAR_DIAGNOSTIC_LOGS`、`TRANSLATION_CACHE_STATUS`、`TRANSLATION_CACHE_CLEAR`、`RESET_PAGE_TRANSLATION_BUTTON_POSITION`。全局 `RESET_DEFAULT_SETTINGS` 另限新版独立设置页。 |
 | 播放器面板 | `OPEN_EXTENSION_SETTINGS`、`GET_PANEL_TAB`、`UPDATE_SUBTITLE_APPEARANCE`、`GET_RUNTIME_SETTINGS`。 |
 | 直播聊天 | `GET_CHAT_COMPOSER_LANGUAGE`、`SAVE_CHAT_COMPOSER_LANGUAGE`、`TRANSLATE_CHAT_DRAFT`、`GET_LIVE_CHAT_TRANSLATION_SETTINGS`、`SAVE_LIVE_CHAT_TRANSLATION_SETTINGS`、`OPEN_EXTENSION_SETTINGS`。草稿翻译请求的视频标识需与聊天所属视频匹配。接收使用 `GET_LIVE_CHAT_FOREGROUND`、`TRANSLATE_LIVE_CHAT_RECEIVE_BATCH` 与 `CANCEL_LIVE_CHAT_RECEIVE_BATCH`，另外核对有效视频 ID、受信任的 documentId 和绑定会话。 |
 | 回放聊天 | 仅支持 `GET_LIVE_CHAT_TRANSLATION_SETTINGS`、`SAVE_LIVE_CHAT_TRANSLATION_SETTINGS`、`GET_LIVE_CHAT_FOREGROUND`、`TRANSLATE_LIVE_CHAT_RECEIVE_BATCH` 和 `CANCEL_LIVE_CHAT_RECEIVE_BATCH`。 |
@@ -144,6 +144,13 @@
 
 - 新版设置页的 `settingsPageWidth` 是 `chrome.storage.local` 界面偏好，默认 1000 CSS px，按 20 px 步长限制在 800–1400；仅设置页读取并用于整体最大宽度，实际宽度受视口约束。滑动时预览，提交时保存并监听同源变更；无效值回退默认或归一化。旧版、播放器和消息协议不受影响。
 - 工具栏点击复用 Worker 的设置页打开流程（默认打开/聚焦新版 `src/settings/settings.html`）。并发调用共享同一打开请求，已存在的设置页会激活标签及聚焦所在窗口。新版与旧版 `src/settings/legacy-settings.html` 支持同一标签页内双向切换并共享全部设置、凭据与缓存；`advancedMode` 与 `developerMode` 为独立界面偏好，关闭 `advancedMode` 时联动关闭 `developerMode` 而不重置已保存高级设置。标题检测与清除标记保留开发调试消息。
+
+### 恢复默认设置
+
+- `RESET_DEFAULT_SETTINGS` 仅接受可信扩展来源、新版独立设置页精确路径、顶层文档及仅含 `type` 的负载。Worker 调用 `BackgroundSettings.resetDefaults`。设置模块使用显式白名单及已有默认值，整体替换 `subtitleAppearance`。凭据、安全状态及缓存配置沿用各自的所有权，导入的字幕、绑定校准、字体和历史缓存继续存于原位置。
+- 新版、旧版和播放器面板保留原直接保存路径。[共享写入锁](../src/shared/settings-writes.js) 将普通设置写入、后台外观合并及场景偏好写入与恢复串行化。编辑时捕获 `settingsResetRevision`，写入前在锁内比对当前持久修订。缺省修订等于首次恢复前的 0。旧异步保存无写入，返回 `{ ok: false, stale: true }`。缓存配置保存沿用原路径。
+- 普通默认值和新修订在一次 `storage.local.set` 中持久化，随后 `remove` 悬浮按钮位置。两步均成功才返回 `{ ok: true }`。失败响应通过 `outcome` 区分未写入、位置未清除和结果无法确认（`failed`、`partial`、`uncertain`）。界面重新读取实际设置，失败后可重试。旧房间自动开关在读取时按修订失效，房间记录以外的会话状态继续按原合同管理。
+- 现有设置广播同步页面和取消过期任务。需要重建的字幕会话等待下一次正常播放或字幕需求，恢复的设置同步无需启动翻译、连接测试或语言包下载。悬浮按钮位置沿用原有移除通知。
 
 ### 悬浮翻译按钮
 

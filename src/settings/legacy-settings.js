@@ -2,6 +2,10 @@
   "use strict";
   var locale = YTT.UILanguage;
   var constants = YTT.Constants;
+  const writes = YTT.SettingsWrites;
+  let resetRevision = 0;
+  let storageChanges = 0;
+
   var defaults = {
     modelId: constants.CHROME_LOCAL_MODEL_ID,
     targetLanguage: constants.TARGET_LANGUAGE,
@@ -15,7 +19,8 @@
     ...constants.DEFAULT_POST_SETTINGS,
     ...constants.DEFAULT_TITLE_SETTINGS,
     ...constants.DEFAULT_DESCRIPTION_SETTINGS,
-    ...constants.DEFAULT_CACHE_SETTINGS
+    ...constants.DEFAULT_CACHE_SETTINGS,
+    ...writes.revisionDefaults
   };
   var uiLanguage = document.getElementById("uiLanguage");
   var model = document.getElementById("modelId");
@@ -213,12 +218,7 @@
       ) {
         legacyState.titleTranslateEnabled = true;
         legacyTitleMasterNotice.hidden = true;
-        chrome.storage.local
-          .set({ [control.id]: true, titleTranslateEnabled: true })
-          .then(
-            () => showError(""),
-            () => showError("设置保存失败")
-          );
+        void savePreferences({ [control.id]: true, titleTranslateEnabled: true });
         return;
       }
       saveSetting(control.id, control.checked);
@@ -230,12 +230,7 @@
       legacyState.commentComposerEnabled = true;
       legacyState.chatComposerEnabled = true;
       legacyComposerDisabledNotice.hidden = true;
-      chrome.storage.local
-        .set({ commentComposerEnabled: true, chatComposerEnabled: true })
-        .then(
-          () => showError(""),
-          () => showError("设置保存失败")
-        );
+      void savePreferences({ commentComposerEnabled: true, chatComposerEnabled: true });
     });
   }
   titleBatch.addEventListener("change", function () {
@@ -593,15 +588,27 @@
     renderUsage();
   });
 
-  function saveSetting(name, value) {
-    return chrome.storage.local.set({ [name]: value }).then(
-      function () {
+  async function savePreferences(values, revision = resetRevision) {
+    try {
+      const result = await writes.save(revision, values);
+      if (result.ok && revision === resetRevision) {
         showError("");
-      },
-      function () {
+      }
+    } catch {
+      if (revision === resetRevision) {
         showError("设置保存失败");
       }
-    );
+    }
+  }
+
+  function saveSetting(name, value, revision = resetRevision) {
+    if (Object.hasOwn(constants.DEFAULT_CACHE_SETTINGS, name)) {
+      return chrome.storage.local.set({ [name]: value }).then(
+        () => showError(""),
+        () => showError("设置保存失败")
+      );
+    }
+    return savePreferences({ [name]: value }, revision);
   }
 
   [uiLanguage, model, target, commentTarget, commentBatch, hideNative, autoDim].forEach(
@@ -639,29 +646,30 @@
     control.addEventListener("change", (event) => {
       const value = event.target.value;
       const current = ++revision;
+      const generation = resetRevision;
       pendingDisplays.add(name);
       save = save.then(async () => {
         try {
-          await chrome.storage.local.set({ [name]: value });
-          if (current === revision) {
+          const result = await writes.save(generation, { [name]: value });
+          if (result.ok && current === revision && generation === resetRevision) {
             showError("");
           }
         } catch (error) {
-          if (current === revision) {
+          if (current === revision && generation === resetRevision) {
             showError("设置保存失败");
           }
         }
-        if (current !== revision) {
+        if (current !== revision || generation !== resetRevision) {
           return;
         }
         try {
           const stored = await chrome.storage.local.get(name);
-          if (current === revision) {
+          if (current === revision && generation === resetRevision) {
             pendingDisplays.delete(name);
             renderSettings({ [name]: { newValue: stored[name] } });
           }
         } catch (error) {
-          if (current === revision) {
+          if (current === revision && generation === resetRevision) {
             pendingDisplays.delete(name);
             showError("设置读取失败");
           }
@@ -869,6 +877,17 @@
   theme.addEventListener("change", applyTheme);
   applyTheme();
 
+  async function refreshStoredSettings() {
+    const request = storageChanges;
+    const stored = await chrome.storage.local.get(defaults);
+    if (request === storageChanges) {
+      resetRevision = stored[writes.revisionKey];
+      renderSettings(
+        Object.fromEntries(Object.entries(stored).map(([key, newValue]) => [key, { newValue }]))
+      );
+    }
+  }
+
   async function initialize() {
     try {
       await loadPanel();
@@ -879,6 +898,14 @@
     var changes = {};
     chrome.storage.onChanged.addListener(function (updates, area) {
       if (area === "local") {
+        if (Object.keys(updates).some((key) => Object.hasOwn(defaults, key))) {
+          storageChanges += 1;
+        }
+        if (updates[writes.revisionKey]) {
+          resetRevision = updates[writes.revisionKey].newValue;
+          pendingDisplays.clear();
+          void refreshStoredSettings().catch(() => showError("设置读取失败"));
+        }
         if (changes) {
           for (const setting of Object.keys(defaults)) {
             if (Object.hasOwn(updates, setting)) {
@@ -893,6 +920,7 @@
     Object.entries(stored).forEach(function ([key, value]) {
       changes[key] ??= { newValue: value };
     });
+    resetRevision = changes[writes.revisionKey]?.newValue ?? resetRevision;
     renderSettings(changes);
     changes = null;
     [

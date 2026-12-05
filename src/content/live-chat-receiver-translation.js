@@ -88,6 +88,7 @@
   let targetLanguage = constants.DEFAULT_LIVE_CHAT_TRANSLATION_SETTINGS.liveChatTargetLanguage;
   let settingsReady = false;
   let settingsRevision = 0;
+  let resetRevision = 0;
   let generation = 0;
   let activeCount = 0;
   let toolbar = null;
@@ -1082,7 +1083,8 @@
       updateControls();
       const saved = send(codes.SAVE_LIVE_CHAT_TRANSLATION_SETTINGS, {
         enabled,
-        videoId: owner.videoId
+        videoId: owner.videoId,
+        resetRevision
       });
       if (enabled && !isCloud()) {
         syncAutoTimer(true);
@@ -1092,7 +1094,9 @@
       const response = await saved;
       if (revision === settingsRevision && frameVisible()) {
         if (!response?.ok) {
-          showFeedback("实时翻译开关保存失败");
+          if (!response?.stale) {
+            showFeedback("实时翻译开关保存失败");
+          }
           void refreshSettings();
         } else if (isCloud() && enabled) {
           applySettings(response);
@@ -1173,6 +1177,7 @@
   }
 
   function applySettings(response) {
+    resetRevision = response.resetRevision ?? 0;
     uiLanguage = response.uiLanguage;
     autoIntervalMs = constants.liveChatAutoInterval(response.autoIntervalMs);
     const wasReady = settingsReady;

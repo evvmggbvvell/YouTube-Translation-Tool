@@ -30,6 +30,7 @@
     const defaults = constants.DEFAULT_LIVE_CHAT_TRANSLATION_SETTINGS;
     const stored = await chrome.storage.local.get({
       ...defaults,
+      ...YTT.SettingsWrites.revisionDefaults,
       modelId: constants.CHROME_LOCAL_MODEL_ID,
       uiLanguage: "zh-CN"
     });
@@ -42,9 +43,86 @@
       targetLanguage: constants.TARGET_LANGUAGES.includes(stored.liveChatTargetLanguage)
         ? stored.liveChatTargetLanguage
         : defaults.liveChatTargetLanguage,
-      uiLanguage: typeof stored.uiLanguage === "string" ? stored.uiLanguage : "zh-CN"
+      uiLanguage: typeof stored.uiLanguage === "string" ? stored.uiLanguage : "zh-CN",
+      ...revisionField(stored[YTT.SettingsWrites.revisionKey])
     };
   }
 
-  YTT.BackgroundSettings = Object.freeze({ normalizeSettings, getSettings, getLiveChatSettings });
+  function revisionField(resetRevision) {
+    return resetRevision ? { resetRevision } : {};
+  }
+
+  function defaultPreferences() {
+    const c = YTT.Constants;
+    const appearance = YTT.SubtitleAppearance;
+    return {
+      ...normalizeSettings(c.DEFAULT_SETTINGS),
+      uiLanguage: c.DEFAULT_UI_LANGUAGE,
+      advancedMode: c.DEFAULT_SETTINGS_UI_PREFERENCES.advancedMode,
+      developerMode: c.DEFAULT_SETTINGS_UI_PREFERENCES.developerMode,
+      settingsPageWidth: c.DEFAULT_SETTINGS_UI_PREFERENCES.settingsPageWidth,
+      [appearance.key]: appearance.normalize(),
+      titleTranslateEnabled: c.DEFAULT_TITLE_SETTINGS.titleTranslateEnabled,
+      titleTranslateMain: c.DEFAULT_TITLE_SETTINGS.titleTranslateMain,
+      titleTranslateSidebar: c.DEFAULT_TITLE_SETTINGS.titleTranslateSidebar,
+      titleBatchSize: c.DEFAULT_TITLE_SETTINGS.titleBatchSize,
+      translateVideoDescription: c.DEFAULT_DESCRIPTION_SETTINGS.translateVideoDescription,
+      commentTargetLanguage: c.DEFAULT_COMMENT_SETTINGS.commentTargetLanguage,
+      commentBatchSize: c.DEFAULT_COMMENT_SETTINGS.commentBatchSize,
+      commentDisplayMode: c.DEFAULT_COMMENT_SETTINGS.commentDisplayMode,
+      hideNativeCommentTranslation: c.DEFAULT_COMMENT_SETTINGS.hideNativeCommentTranslation,
+      postDisplayMode: c.DEFAULT_POST_SETTINGS.postDisplayMode,
+      postBatchSize: c.DEFAULT_POST_SETTINGS.postBatchSize,
+      commentComposerEnabled: c.DEFAULT_COMMENT_COMPOSER_SETTINGS.commentComposerEnabled,
+      chatComposerEnabled: c.DEFAULT_CHAT_COMPOSER_SETTINGS.chatComposerEnabled,
+      commentComposerModelId: c.DEFAULT_COMMENT_COMPOSER_MODEL_ID,
+      commentComposerTargetLanguage: c.DEFAULT_COMMENT_COMPOSER_LANGUAGE,
+      chatComposerTargetLanguage: c.DEFAULT_COMMENT_COMPOSER_LANGUAGE,
+      composerCustomPrompt: c.normalizeComposerCustomPrompt(c.DEFAULT_COMPOSER_CUSTOM_PROMPT),
+      liveChatTranslateEnabled: c.DEFAULT_LIVE_CHAT_TRANSLATION_SETTINGS.liveChatTranslateEnabled,
+      liveChatAutoTranslateIntervalMs: c.liveChatAutoInterval(),
+      liveChatReceiveModelId: c.DEFAULT_LIVE_CHAT_TRANSLATION_SETTINGS.liveChatReceiveModelId,
+      liveChatTargetLanguage: c.DEFAULT_LIVE_CHAT_TRANSLATION_SETTINGS.liveChatTargetLanguage,
+      autoDimPageTranslationButton: c.DEFAULT_BUTTON_SETTINGS.autoDimPageTranslationButton,
+      hideYouTubeHomeShorts: c.DEFAULT_YOUTUBE_INTERFACE_SETTINGS.hideYouTubeHomeShorts,
+      hideYouTubeGuideShorts: c.DEFAULT_YOUTUBE_INTERFACE_SETTINGS.hideYouTubeGuideShorts
+    };
+  }
+
+  function resetDefaults() {
+    const writes = YTT.SettingsWrites;
+    return writes.run(async () => {
+      const before = await writes.readRevision().catch(() => null);
+      if (before === null) {
+        return { ok: false, outcome: "failed" };
+      }
+      try {
+        await chrome.storage.local.set({
+          ...defaultPreferences(),
+          [writes.revisionKey]: before + 1
+        });
+      } catch {
+        const actual = await writes.readRevision().catch(() => null);
+        return { ok: false, outcome: actual === before ? "failed" : "uncertain" };
+      }
+      try {
+        await chrome.storage.local.remove(writes.positionKey);
+      } catch {
+        const stored = await chrome.storage.local.get(writes.positionKey).catch(() => null);
+        return {
+          ok: false,
+          outcome: stored && writes.positionKey in stored ? "partial" : "uncertain"
+        };
+      }
+      return { ok: true };
+    });
+  }
+
+  YTT.BackgroundSettings = Object.freeze({
+    normalizeSettings,
+    getSettings,
+    getLiveChatSettings,
+    revisionField,
+    resetDefaults
+  });
 })();

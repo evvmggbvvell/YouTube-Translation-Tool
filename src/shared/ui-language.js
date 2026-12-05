@@ -3,6 +3,47 @@
   var languages = Object.freeze({ "zh-CN": "简体中文", en: "English", ja: "日本語", ko: "한국어" });
   var translatedLanguages = ["en", "ja", "ko", "zh-CN"];
   var strings = {
+    恢复默认设置: ["Restore defaults", "既定の設定に戻す", "기본 설정 복원"],
+    "恢复默认设置？": [
+      "Restore default settings?",
+      "既定の設定に戻しますか？",
+      "기본 설정을 복원할까요?"
+    ],
+    "恢复个性化设置，保留 API Key、翻译缓存、缓存管理设置及已导入的数据。": [
+      "Restore preferences and keep API keys, translation caches, cache settings, and imported data.",
+      "設定を既定値に戻し、API キー、翻訳キャッシュ、キャッシュ設定、インポートしたデータは保持します。",
+      "환경설정을 복원하고 API 키, 번역 캐시, 캐시 관리 설정 및 가져온 데이터는 유지합니다."
+    ],
+    "翻译设置、字幕样式及其他个性化偏好将恢复为默认值。": [
+      "Translation settings, subtitle styles, and other preferences will return to their defaults.",
+      "翻訳設定、字幕スタイル、その他の設定を既定値に戻します。",
+      "번역 설정, 자막 스타일 및 기타 환경설정을 기본값으로 복원합니다."
+    ],
+    "API Key、翻译缓存、缓存管理设置及已导入的数据将保留。": [
+      "API keys, translation caches, cache settings, and imported data will be kept.",
+      "API キー、翻訳キャッシュ、キャッシュ設定、インポートしたデータは保持されます。",
+      "API 키, 번역 캐시, 캐시 관리 설정 및 가져온 데이터는 유지됩니다."
+    ],
+    已恢复默认设置: [
+      "Default settings restored",
+      "既定の設定に戻しました",
+      "기본 설정을 복원했습니다"
+    ],
+    "恢复设置失败，请重试。": [
+      "Could not restore settings. Try again.",
+      "設定を復元できませんでした。もう一度お試しください。",
+      "설정을 복원하지 못했습니다. 다시 시도하세요."
+    ],
+    "部分设置未能恢复，请重试。": [
+      "Some settings could not be restored. Try again.",
+      "一部の設定を復元できませんでした。もう一度お試しください。",
+      "일부 설정을 복원하지 못했습니다. 다시 시도하세요."
+    ],
+    "无法确认恢复结果，请重试。": [
+      "Could not confirm the restore. Try again.",
+      "復元結果を確認できませんでした。もう一度お試しください。",
+      "복원 결과를 확인하지 못했습니다. 다시 시도하세요."
+    ],
     设置页面宽度: ["Settings page width", "設定ページの幅", "설정 페이지 너비"],
     社区帖子翻译: ["Community post translation", "コミュニティ投稿の翻訳", "커뮤니티 게시물 번역"],
     社区帖子: ["Community posts", "コミュニティ投稿", "커뮤니티 게시물"],
@@ -940,7 +981,7 @@
   };
   var bindings = [];
   var listeners = [];
-  var language = "zh-CN";
+  var language = YTT.Constants.DEFAULT_UI_LANGUAGE;
 
   function text(source, ...values) {
     return textFor(language, source, ...values);
@@ -973,7 +1014,7 @@
   }
 
   function apply(value) {
-    language = Object.hasOwn(languages, value) ? value : "zh-CN";
+    language = Object.hasOwn(languages, value) ? value : YTT.Constants.DEFAULT_UI_LANGUAGE;
     document.documentElement.lang = language;
     bindings.forEach(function (binding) {
       var label = text(binding.source);

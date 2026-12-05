@@ -957,11 +957,40 @@
               </div>
             </div>
           </section>
+          <section class="settings-section reset-settings" aria-labelledby="resetSettingsTitle">
+            <div class="setting-row">
+              <div class="setting-info">
+                <h2 class="setting-label" id="resetSettingsTitle">恢复默认设置</h2>
+                <p class="setting-desc"
+                  >恢复个性化设置，保留 API Key、翻译缓存、缓存管理设置及已导入的数据。</p
+                >
+              </div>
+              <button id="openResetSettings" class="btn-secondary" type="button" disabled
+                >恢复默认设置</button
+              >
+            </div>
+          </section>
         </div>
       </main>
     </div>
 
+    <dialog
+      id="resetSettingsDialog"
+      class="dialog reset-settings-dialog"
+      aria-labelledby="resetSettingsDialogTitle"
+      aria-describedby="resetSettingsDescription resetSettingsPreserved"
+    >
+      <h2 id="resetSettingsDialogTitle">恢复默认设置？</h2>
+      <p id="resetSettingsDescription">翻译设置、字幕样式及其他个性化偏好将恢复为默认值。</p>
+      <p id="resetSettingsPreserved">API Key、翻译缓存、缓存管理设置及已导入的数据将保留。</p>
+      <div class="reset-settings-actions">
+        <button id="cancelResetSettings" class="btn-secondary" type="button" autofocus>取消</button>
+        <button id="confirmResetSettings" class="btn-secondary" type="button">恢复默认设置</button>
+      </div>
+    </dialog>
+
     <script src="../shared/constants.js"></script>
+    <script src="../shared/settings-writes.js"></script>
     <script src="../shared/messages.js"></script>
     <script src="../shared/utils.js"></script>
     <script src="../shared/debug-context.js"></script>

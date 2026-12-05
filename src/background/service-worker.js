@@ -5,6 +5,7 @@ importScripts(
   "../shared/subtitle-appearance.js",
   "../background/subtitle-fonts-handler.js",
   "../shared/constants.js",
+  "../shared/settings-writes.js",
   "../shared/messages.js",
   "../shared/utils.js",
   "../shared/logger.js",
@@ -34,7 +35,8 @@ importScripts(
   "../background/gemini.js"
 );
 
-const { normalizeSettings, getSettings } = YTT.BackgroundSettings;
+const { normalizeSettings, getSettings, revisionField } = YTT.BackgroundSettings;
+const settingsWrites = YTT.SettingsWrites;
 const localDispatcher = YTT.ChromeLocalDispatch.createDispatcher();
 const translateLocal = YTT.TranslationEngines.createLocalAdapter(localDispatcher);
 
@@ -162,6 +164,7 @@ if (chrome.storage.onChanged) {
     }
     var messages = [],
       key = YTT.SubtitleAppearance.key;
+    const reset = changes[settingsWrites.revisionKey];
     if (
       ["modelId", "targetLanguage", "commentTargetLanguage", "commentComposerModelId"].some(
         (key) => key in changes
@@ -179,6 +182,7 @@ if (chrome.storage.onChanged) {
       messages.push({ type: YTT.Messages.SUBTITLE_APPEARANCE_CHANGED });
     }
     if (
+      reset ||
       [
         "enabled",
         "tokenSaving",
@@ -192,6 +196,7 @@ if (chrome.storage.onChanged) {
     ) {
       messages.push({
         type: YTT.Messages.SETTINGS_UPDATED,
+        ...revisionField(reset?.newValue),
         credentialsChanged: "apiKey" in changes,
         translationIdentityChanged: "modelId" in changes || "targetLanguage" in changes
       });
@@ -234,7 +239,7 @@ if (chrome.storage.onChanged) {
     if ("uiLanguage" in changes) {
       messages.push({ type: YTT.Messages.COMMENT_COMPOSER_SETTINGS_CHANGED, localeChanged: true });
     }
-    if ("chatComposerEnabled" in changes) {
+    if ("chatComposerEnabled" in changes || "chatComposerTargetLanguage" in changes) {
       messages.push({ type: YTT.Messages.CHAT_COMPOSER_SETTINGS_CHANGED });
     }
     if (Object.keys(YTT.Constants.DEFAULT_CACHE_SETTINGS).some((key) => key in changes)) {
@@ -270,7 +275,7 @@ if (chrome.storage.onChanged) {
     }
     const liveIdentityChanged =
       "liveChatReceiveModelId" in changes || "liveChatTargetLanguage" in changes;
-    if (liveIdentityChanged || "liveChatTranslateEnabled" in changes) {
+    if (reset || liveIdentityChanged || "liveChatTranslateEnabled" in changes) {
       liveChatCloud.cancelMatching(() => true);
     } else {
       if ("apiKey" in changes) {
@@ -298,6 +303,7 @@ if (chrome.storage.onChanged) {
       void liveChatCloudAdmission.credentialsChanged(YTT.Constants.PROVIDERS.GEMINI).catch(() => {});
     }
     if (
+      reset ||
       liveIdentityChanged ||
       "liveChatAutoTranslateIntervalMs" in changes ||
       "liveChatTranslateEnabled" in changes ||
@@ -307,7 +313,7 @@ if (chrome.storage.onChanged) {
     ) {
       messages.push({
         type: YTT.Messages.LIVE_CHAT_TRANSLATION_SETTINGS_CHANGED,
-        reset: liveIdentityChanged || "liveChatTranslateEnabled" in changes,
+        reset: Boolean(reset) || liveIdentityChanged || "liveChatTranslateEnabled" in changes,
         globalChanged: "modelId" in changes,
         credentialsChanged: "apiKey" in changes
       });
@@ -423,11 +429,13 @@ async function getCommentComposerLanguage(key = "commentComposerTargetLanguage")
     enabledKey,
     "commentComposerModelId",
     "modelId",
-    "uiLanguage"
+    "uiLanguage",
+    settingsWrites.revisionKey
   ]);
   const targetLanguage = stored[key];
   return {
     ok: true,
+    ...revisionField(stored[settingsWrites.revisionKey]),
     enabled: stored[enabledKey] !== false,
     targetLanguage: constants.TARGET_LANGUAGES.includes(targetLanguage)
       ? targetLanguage
@@ -437,9 +445,12 @@ async function getCommentComposerLanguage(key = "commentComposerTargetLanguage")
   };
 }
 
-async function saveCommentComposerLanguage(targetLanguage, key = "commentComposerTargetLanguage") {
-  await chrome.storage.local.set({ [key]: targetLanguage });
-  return { ok: true };
+function saveCommentComposerLanguage(
+  targetLanguage,
+  resetRevision,
+  key = "commentComposerTargetLanguage"
+) {
+  return settingsWrites.save(resetRevision, { [key]: targetLanguage });
 }
 
 function liveChatRoomKey(url) {
@@ -506,28 +517,35 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 });
 
 async function getLiveChatTranslationSettings(tabId, room, override) {
-  const [settings, record] = await Promise.all([
-    YTT.BackgroundSettings.getLiveChatSettings(),
-    withLiveChatRoom(tabId, async (key) => {
-      if (typeof override === "boolean") {
-        const next = { room, enabled: override };
-        await chrome.storage.session.set({ [key]: next });
-        return next;
-      }
-      return readLiveChatRoom(key, room);
-    })
-  ]);
-  return { ...settings, ok: true, enabled: record?.enabled ?? settings.enabled };
+  const settings = await YTT.BackgroundSettings.getLiveChatSettings();
+  const record = await withLiveChatRoom(tabId, async (key) => {
+    if (typeof override === "boolean") {
+      const next = { room, enabled: override, ...revisionField(settings.resetRevision) };
+      await chrome.storage.session.set({ [key]: next });
+      return next;
+    }
+    return readLiveChatRoom(key, room);
+  });
+  const enabled =
+    (record?.resetRevision ?? 0) === (settings.resetRevision ?? 0)
+      ? (record?.enabled ?? settings.enabled)
+      : settings.enabled;
+  return { ...settings, ok: true, enabled };
 }
 
-async function liveChatSettingsReply(sender, tab, videoId, override) {
-  const settings = await getLiveChatTranslationSettings(
-    sender.tab.id,
-    liveChatRoomKey(tab),
-    override
-  );
-  const sessionId = liveChatCloud.open(sender, videoId, settings);
-  return { ...settings, ...(sessionId ? { sessionId } : {}) };
+function liveChatSettingsReply(sender, tab, videoId, override, resetRevision) {
+  async function reply() {
+    const settings = await getLiveChatTranslationSettings(
+      sender.tab.id,
+      liveChatRoomKey(tab),
+      override
+    );
+    const sessionId = liveChatCloud.open(sender, videoId, settings);
+    return { ...settings, ...(sessionId ? { sessionId } : {}) };
+  }
+  return typeof override === "boolean"
+    ? settingsWrites.guarded(resetRevision, reply)
+    : settingsWrites.run(reply);
 }
 
 function logKey(tabId) {
@@ -1296,13 +1314,12 @@ async function clearTranslationCache() {
 }
 
 // Serialize partial updates from every surface against the same stored appearance.
-var appearanceUpdates = Promise.resolve();
-function updateSubtitleAppearance(patch) {
+function updateSubtitleAppearance(patch, resetRevision, migration = false) {
   var prefs = YTT.SubtitleAppearance;
   if (!patch || typeof patch !== "object") {
     return Promise.resolve({ ok: false });
   }
-  return queueAppearanceUpdate(async function () {
+  const write = async function () {
     var stored = await chrome.storage.local.get(prefs.key);
     var current = prefs.normalize(stored[prefs.key]);
     var next = Object.assign({}, current, patch, {
@@ -1325,13 +1342,8 @@ function updateSubtitleAppearance(patch) {
     }
     await chrome.storage.local.set({ [prefs.key]: appearance });
     return { ok: true };
-  });
-}
-
-function queueAppearanceUpdate(work) {
-  var update = appearanceUpdates.then(work);
-  appearanceUpdates = update.catch(function () {});
-  return update;
+  };
+  return migration ? settingsWrites.run(write) : settingsWrites.guarded(resetRevision, write);
 }
 
 function migrateLegacySubtitleAppearance() {
@@ -1342,7 +1354,7 @@ function migrateLegacySubtitleAppearance() {
       .then(function (stored) {
         var raw = stored[prefs.key];
         if (raw && raw.positionVersion !== prefs.defaults.positionVersion) {
-          return updateSubtitleAppearance({});
+          return updateSubtitleAppearance({}, undefined, true);
         }
         return null;
       })
@@ -1354,14 +1366,19 @@ function migrateLegacySubtitleAppearance() {
   ]);
 }
 
-const pageTranslationButtonPositionKey = "pageTranslationButtonPosition";
+const pageTranslationButtonPositionKey = settingsWrites.positionKey;
 
 async function getPageTranslationButtonPosition() {
-  const stored = await chrome.storage.local.get(pageTranslationButtonPositionKey);
-  return { position: stored[pageTranslationButtonPositionKey] ?? null };
+  const stored = await settingsWrites.run(() =>
+    chrome.storage.local.get([pageTranslationButtonPositionKey, settingsWrites.revisionKey])
+  );
+  return {
+    position: stored[pageTranslationButtonPositionKey] ?? null,
+    ...revisionField(stored[settingsWrites.revisionKey])
+  };
 }
 
-async function savePageTranslationButtonPosition(position) {
+async function savePageTranslationButtonPosition(position, resetRevision) {
   if (
     !hasOnlyFields(position, ["x", "y"]) ||
     !Number.isFinite(position.x) ||
@@ -1371,13 +1388,12 @@ async function savePageTranslationButtonPosition(position) {
   ) {
     return { ok: false };
   }
-  await chrome.storage.local.set({
+  return settingsWrites.save(resetRevision, {
     [pageTranslationButtonPositionKey]: {
       x: Math.max(0, position.x),
       y: Math.max(0, position.y)
     }
   });
-  return { ok: true };
 }
 
 const codes = YTT.Messages;
@@ -1391,7 +1407,7 @@ const contentRequestFields = {
   [codes.TRANSLATE_COMMUNITY_POST]: ["text", "targetLanguage", "modelId", "routeKey", "truncated"],
   [codes.GET_COMMENT_SETTINGS]: [],
   [codes.GET_COMMENT_COMPOSER_LANGUAGE]: [],
-  [codes.SAVE_COMMENT_COMPOSER_LANGUAGE]: ["targetLanguage"],
+  [codes.SAVE_COMMENT_COMPOSER_LANGUAGE]: ["targetLanguage", "resetRevision"],
   [codes.GET_VIDEO_TITLE_SETTINGS]: [],
   [codes.GET_VIDEO_DESCRIPTION_SETTINGS]: [],
   [codes.LOOKUP_VIDEO_DESCRIPTION]: [
@@ -1432,7 +1448,7 @@ const contentRequestFields = {
     "lookupOnly"
   ],
   [codes.GET_PAGE_TRANSLATION_BUTTON_POSITION]: [],
-  [codes.SAVE_PAGE_TRANSLATION_BUTTON_POSITION]: ["position"],
+  [codes.SAVE_PAGE_TRANSLATION_BUTTON_POSITION]: ["position", "resetRevision"],
   [codes.APPEND_DIAGNOSTIC_LOG]: ["entry"],
   [codes.FETCH_YOUTUBE_CAPTIONS]: ["captionUrl", "videoId"],
   [codes.TRANSLATE_COMMENT]: [
@@ -1534,6 +1550,10 @@ async function getVideoTitleSettings() {
 
 function settingsRequest(message, sender) {
   switch (message.type) {
+    case codes.RESET_DEFAULT_SETTINGS:
+      return sender.url === chrome.runtime.getURL(settingsPath) && hasOnlyFields(message, ["type"])
+        ? YTT.BackgroundSettings.resetDefaults()
+        : null;
     case codes.API_KEY_STATUS:
       return hasOnlyFields(message, ["type"]) ? apiKeyStatus() : null;
     case codes.SAVE_API_KEY: {
@@ -1572,10 +1592,12 @@ function settingsRequest(message, sender) {
           )
         : null;
     case codes.UPDATE_SUBTITLE_APPEARANCE:
-      return updateSubtitleAppearance(message.patch);
+      return hasOnlyFields(message, ["type", "patch", "resetRevision"])
+        ? updateSubtitleAppearance(message.patch, message.resetRevision)
+        : null;
     case codes.DELETE_SUBTITLE_FONT:
       return hasOnlyFields(message, ["type", "id"]) && YTT.SubtitleFonts.isManaged(message.id)
-        ? queueAppearanceUpdate(() => YTT.SubtitleFontsHandler.remove(message.id))
+        ? settingsWrites.run(() => YTT.SubtitleFontsHandler.remove(message.id))
         : null;
     case codes.GET_DIAGNOSTIC_LOGS:
       return getLogs(message.tabId);
@@ -1608,8 +1630,11 @@ function settingsRequest(message, sender) {
           })
         : null;
     case codes.RESET_PAGE_TRANSLATION_BUTTON_POSITION:
-      return hasOnlyFields(message, ["type"])
-        ? chrome.storage.local.remove(pageTranslationButtonPositionKey).then(() => ({ ok: true }))
+      return hasOnlyFields(message, ["type", "resetRevision"])
+        ? settingsWrites.guarded(message.resetRevision, async () => {
+            await chrome.storage.local.remove(pageTranslationButtonPositionKey);
+            return { ok: true };
+          })
         : null;
     default:
       return null;
@@ -1625,7 +1650,9 @@ function panelRequest(message, sender) {
     case codes.GET_SUBTITLE_FONT_CHOICES:
       return hasOnlyFields(message, ["type"]) ? YTT.SubtitleFontsHandler.choices() : null;
     case codes.UPDATE_SUBTITLE_APPEARANCE:
-      return updateSubtitleAppearance(message.patch);
+      return hasOnlyFields(message, ["type", "patch", "resetRevision"])
+        ? updateSubtitleAppearance(message.patch, message.resetRevision)
+        : null;
     case codes.GET_RUNTIME_SETTINGS:
       return runtimeSettings();
     default:
@@ -1686,8 +1713,10 @@ function chatRequest(message, sender) {
     case codes.GET_CHAT_COMPOSER_LANGUAGE:
       return !replay && hasOnlyFields(message, ["type"]) ? getCommentComposerLanguage(key) : null;
     case codes.SAVE_CHAT_COMPOSER_LANGUAGE:
-      return !replay && validLanguage && hasOnlyFields(message, ["type", "targetLanguage"])
-        ? saveCommentComposerLanguage(message.targetLanguage, key)
+      return !replay &&
+        validLanguage &&
+        hasOnlyFields(message, ["type", "targetLanguage", "resetRevision"])
+        ? saveCommentComposerLanguage(message.targetLanguage, message.resetRevision, key)
         : null;
     case codes.TRANSLATE_CHAT_DRAFT:
       return !replay &&
@@ -1717,8 +1746,8 @@ function chatRequest(message, sender) {
     case codes.SAVE_LIVE_CHAT_TRANSLATION_SETTINGS:
       return typeof message.enabled === "boolean" &&
         message.videoId === videoId &&
-        hasOnlyFields(message, ["type", "enabled", "videoId"])
-        ? liveChatSettingsReply(sender, tab, videoId, message.enabled)
+        hasOnlyFields(message, ["type", "enabled", "videoId", "resetRevision"])
+        ? liveChatSettingsReply(sender, tab, videoId, message.enabled, message.resetRevision)
         : null;
     case codes.TRANSLATE_LIVE_CHAT_RECEIVE_BATCH:
       return videoId &&
@@ -1882,7 +1911,7 @@ function contentRequest(message, sender) {
         const raw = value[YTT.SubtitleAppearance.key];
         const appearance = YTT.SubtitleAppearance.normalize(raw);
         if (raw && raw.positionVersion !== appearance.positionVersion) {
-          updateSubtitleAppearance({}).catch(() => {});
+          updateSubtitleAppearance({}, undefined, true).catch(() => {});
         }
         return {
           ok: true,
@@ -1892,7 +1921,7 @@ function contentRequest(message, sender) {
     case codes.GET_PAGE_TRANSLATION_BUTTON_POSITION:
       return getPageTranslationButtonPosition();
     case codes.SAVE_PAGE_TRANSLATION_BUTTON_POSITION:
-      return savePageTranslationButtonPosition(message.position);
+      return savePageTranslationButtonPosition(message.position, message.resetRevision);
     case codes.APPEND_DIAGNOSTIC_LOG:
       return hasOnlyFields(message.entry, [
         "id",
@@ -1941,7 +1970,7 @@ function contentRequest(message, sender) {
       return getCommentComposerLanguage();
     case codes.SAVE_COMMENT_COMPOSER_LANGUAGE:
       return YTT.Constants.TARGET_LANGUAGES.includes(message.targetLanguage)
-        ? saveCommentComposerLanguage(message.targetLanguage)
+        ? saveCommentComposerLanguage(message.targetLanguage, message.resetRevision)
         : invalid();
     case codes.TRANSLATE_COMMENT_DRAFT:
       return matchesCommentRoute(videoId) &&

@@ -1476,6 +1476,10 @@
       syncComposerEnabled();
       return;
     }
+    if (message?.type === codes.SETTINGS_UPDATED && message.resetRevision) {
+      language.reset(message.resetRevision);
+      return;
+    }
     if (!mounted) {
       return;
     }

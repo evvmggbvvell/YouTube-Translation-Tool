@@ -163,6 +163,7 @@
     let language = DEFAULT_COMMENT_COMPOSER_LANGUAGE;
     let languageReady = false;
     let languageRevision = 0;
+    let resetRevision = 0;
     let pendingSaves = 0;
     let saveQueue = Promise.resolve();
     const listeners = new Set();
@@ -180,8 +181,14 @@
       }
       const revision = ++languageRevision;
       const response = await send(getType);
-      if (revision === languageRevision) {
+      if (
+        revision === languageRevision &&
+        (!response?.ok || (response.resetRevision ?? 0) >= resetRevision)
+      ) {
         languageReady = true;
+        if (response?.ok) {
+          resetRevision = response.resetRevision ?? 0;
+        }
         onRefresh?.(response);
         applyLanguage(
           response?.ok && TARGET_LANGUAGES.includes(response.targetLanguage)
@@ -193,12 +200,13 @@
 
     function saveLanguage(value, report) {
       const revision = ++languageRevision;
+      const generation = resetRevision;
       pendingSaves++;
       applyLanguage(value);
       saveQueue = saveQueue.then(async () => {
-        const response = await send(saveType, { targetLanguage: value });
+        const response = await send(saveType, { targetLanguage: value, resetRevision: generation });
         pendingSaves--;
-        const failed = !response?.ok && revision === languageRevision;
+        const failed = !response?.ok && !response?.stale && revision === languageRevision;
         if (!pendingSaves) {
           await refreshLanguage();
         }
@@ -216,6 +224,13 @@
         return languageReady;
       },
       refresh: refreshLanguage,
+      reset(generation) {
+        if (generation > resetRevision) {
+          resetRevision = generation;
+          languageRevision++;
+          void refreshLanguage();
+        }
+      },
       save: saveLanguage,
       subscribe(update) {
         listeners.add(update);
