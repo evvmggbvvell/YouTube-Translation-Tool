@@ -783,9 +783,9 @@
 
             <div id="advancedCacheGroup" class="section-group" hidden>
               <h2 class="group-title">分类控制与清理策略（高级）</h2>
-              <p class="group-desc">
-                视频、播放列表及章节标题与频道名称由「缓存标题」控制。评论与回复由「缓存评论」控制。视频字幕与外部字幕译文由「缓存字幕」控制。视频简介、频道说明与社区帖子只受总开关控制。
-              </p>
+              <p class="group-desc"
+                >视频、播放列表及章节标题与频道名称由「缓存标题」控制。评论与回复由「缓存评论」控制。视频字幕与外部字幕译文由「缓存字幕」控制。视频简介、频道说明与社区帖子只受总开关控制。</p
+              >
               <div class="setting-card">
                 <div class="setting-list">
                   <label class="setting-row is-switch">
@@ -851,6 +851,7 @@
                     <div class="setting-info">
                       <span class="setting-label">清除外部译文</span>
                       <span class="setting-desc">保留原始外部字幕文件与时间轴校准参数。</span>
+                      <p id="clearExternalFeedback" class="feedback" role="status"></p>
                     </div>
                     <div class="setting-control">
                       <button
@@ -867,6 +868,7 @@
                     <div class="setting-info">
                       <span class="setting-label">删除所有外部字幕</span>
                       <span class="setting-desc">同时删除已保存的外部字幕文件、视频关联、时间轴校准及对应译文。</span>
+                      <p id="deleteExternalFeedback" class="feedback" role="status"></p>
                     </div>
                     <div class="setting-control">
                       <button

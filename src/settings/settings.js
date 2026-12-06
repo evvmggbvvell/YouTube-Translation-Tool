@@ -233,6 +233,9 @@
   let usageBytes = null;
   let usageRevision = 0;
   let clearingCache = false;
+  let clearingExternal = false;
+  const CACHE_REQUEST_TIMEOUT_MS = 10000;
+  const cacheRequestTimeout = Symbol("cacheRequestTimeout");
   let configured = null;
   let keyBusy = false;
   let keyMessage = "";
@@ -584,54 +587,79 @@
     }
   }
 
-  if (clearExternalCache) {
-    clearExternalCache.addEventListener("click", async () => {
+  async function sendCacheMessage(type) {
+    let timer;
+    try {
+      return await Promise.race([
+        chrome.runtime.sendMessage({ type }),
+        new Promise((resolve) => {
+          timer = setTimeout(() => resolve(cacheRequestTimeout), CACHE_REQUEST_TIMEOUT_MS);
+        })
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function renderExternalFeedback(feedback) {
+    feedback.textContent = feedback.dataset.message ? locale.text(feedback.dataset.message) : "";
+  }
+
+  function bindExternalCleanup(button, feedbackId, type, success, failure, confirmation) {
+    const feedback = document.getElementById(feedbackId);
+    locale.onChange(() => renderExternalFeedback(feedback));
+    button.addEventListener("click", async () => {
+      if (clearingExternal || (confirmation && !window.confirm(locale.text(confirmation)))) {
+        return;
+      }
+      clearingExternal = true;
       clearExternalCache.disabled = true;
+      deleteAllExternal.disabled = true;
+      for (const id of ["clearExternalFeedback", "deleteExternalFeedback"]) {
+        const status = document.getElementById(id);
+        delete status.dataset.message;
+        renderExternalFeedback(status);
+      }
+      let message = failure;
       try {
-        const res = await chrome.runtime.sendMessage({
-          type: YTT.Messages.EXTERNAL_SUBTITLE_CLEAR_CACHE
-        });
-        if (res?.ok) {
-          renderExternalStats(res.stats);
-          showError("");
+        const result = await sendCacheMessage(type);
+        if (result === cacheRequestTimeout) {
+          message = "操作超时，无法确认外部字幕清理结果。";
+        } else if (result?.ok === true) {
+          message = success;
+          if (result.stats) {
+            renderExternalStats(result.stats);
+          }
         }
       } catch {
-        showError("清空缓存失败");
+        // 扩展通信异常沿用本操作的本地化失败文案。
       } finally {
+        feedback.dataset.message = message;
+        feedback.classList.toggle("is-error", message !== success);
+        renderExternalFeedback(feedback);
+        clearingExternal = false;
         clearExternalCache.disabled = false;
-        refreshUsage();
+        deleteAllExternal.disabled = false;
+        void refreshUsage();
       }
     });
   }
 
-  if (deleteAllExternal) {
-    deleteAllExternal.addEventListener("click", async () => {
-      if (
-        !window.confirm(
-          locale.text(
-            "确定删除所有外部字幕文件吗？此操作将同时删除所有已保存的外部字幕文件、视频关联、时间轴校准参数以及对应的外部字幕译文缓存，且不可恢复。"
-          )
-        )
-      ) {
-        return;
-      }
-      deleteAllExternal.disabled = true;
-      try {
-        const res = await chrome.runtime.sendMessage({
-          type: YTT.Messages.EXTERNAL_SUBTITLE_DELETE_ALL
-        });
-        if (res?.ok) {
-          renderExternalStats(res.stats);
-          showError("");
-        }
-      } catch {
-        showError("清空缓存失败");
-      } finally {
-        deleteAllExternal.disabled = false;
-        refreshUsage();
-      }
-    });
-  }
+  bindExternalCleanup(
+    clearExternalCache,
+    "clearExternalFeedback",
+    YTT.Messages.EXTERNAL_SUBTITLE_CLEAR_CACHE,
+    "已清除外部字幕译文。",
+    "清除外部字幕译文失败。"
+  );
+  bindExternalCleanup(
+    deleteAllExternal,
+    "deleteExternalFeedback",
+    YTT.Messages.EXTERNAL_SUBTITLE_DELETE_ALL,
+    "已删除所有外部字幕文件。",
+    "删除外部字幕文件失败。",
+    "确定删除所有外部字幕文件吗？此操作将同时删除所有已保存的外部字幕文件、视频关联、时间轴校准参数以及对应的外部字幕译文缓存，且不可恢复。"
+  );
 
   clearCache.addEventListener("click", async () => {
     if (!window.confirm(locale.text("确定清空所有翻译缓存吗？"))) {

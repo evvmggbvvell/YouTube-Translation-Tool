@@ -171,39 +171,39 @@
     "视频、播放列表及章节标题与频道名称": [
       "Video, playlist and chapter titles, and channel names",
       "動画・再生リスト・チャプターのタイトルとチャンネル名",
-      "동영상·재생목록·챕터 제목 및 채널 이름",
+      "동영상·재생목록·챕터 제목 및 채널 이름"
     ],
     评论与回复: ["Comments and replies", "コメントと返信", "댓글 및 답글"],
     视频字幕与外部字幕译文: [
       "Video captions and external subtitle translations",
       "動画字幕と外部字幕の訳文",
-      "동영상 자막 및 외부 자막 번역",
+      "동영상 자막 및 외부 자막 번역"
     ],
     "视频简介、频道说明与社区帖子": [
       "Video and channel descriptions, and community posts",
       "動画・チャンネルの説明とコミュニティ投稿",
-      "동영상·채널 설명 및 커뮤니티 게시물",
+      "동영상·채널 설명 및 커뮤니티 게시물"
     ],
     "视频、播放列表及章节标题与频道名称由「缓存标题」控制。评论与回复由「缓存评论」控制。视频字幕与外部字幕译文由「缓存字幕」控制。视频简介、频道说明与社区帖子只受总开关控制。":
       [
         "Title caching covers video, playlist and chapter titles and channel names. Comment caching covers comments and replies. Subtitle caching covers video captions and external subtitle translations. Video and channel descriptions and community posts follow the main cache switch.",
         "タイトルキャッシュは動画・再生リスト・チャプターのタイトルとチャンネル名、コメントキャッシュはコメントと返信、字幕キャッシュは動画字幕と外部字幕の訳文に適用されます。動画・チャンネルの説明とコミュニティ投稿はキャッシュ全体の設定に従います。",
-        "제목 캐시는 동영상·재생목록·챕터 제목 및 채널 이름에, 댓글 캐시는 댓글과 답글에, 자막 캐시는 동영상 자막과 외부 자막 번역에 적용됩니다. 동영상·채널 설명과 커뮤니티 게시물은 전체 캐시 설정을 따릅니다.",
+        "제목 캐시는 동영상·재생목록·챕터 제목 및 채널 이름에, 댓글 캐시는 댓글과 답글에, 자막 캐시는 동영상 자막과 외부 자막 번역에 적용됩니다. 동영상·채널 설명과 커뮤니티 게시물은 전체 캐시 설정을 따릅니다."
       ],
     "外部字幕译文与普通缓存使用相同的容量及清理策略设置，各自计算用量。": [
       "External subtitle translations and the general cache use the same capacity and eviction settings, with separate usage totals.",
       "外部字幕の訳文と通常のキャッシュは容量と削除方式の設定を共有し、使用量は個別に集計されます。",
-      "외부 자막 번역과 일반 캐시는 용량 및 정리 설정을 공유하며 사용량은 따로 집계됩니다.",
+      "외부 자막 번역과 일반 캐시는 용량 및 정리 설정을 공유하며 사용량은 따로 집계됩니다."
     ],
     "{0} 个文件，{1} 个视频关联（{2} MB）": [
       "{0} files, {1} video links ({2} MB)",
       "{0} ファイル、動画との関連付け {1} 件（{2} MB）",
-      "파일 {0}개, 동영상 연결 {1}개({2} MB)",
+      "파일 {0}개, 동영상 연결 {1}개({2} MB)"
     ],
     "{0} 条译文缓存（{1} MB）": [
       "{0} cached translations ({1} MB)",
       "キャッシュ済みの訳文 {0} 件（{1} MB）",
-      "저장된 번역 {0}개({1} MB)",
+      "저장된 번역 {0}개({1} MB)"
     ],
     已保存文件: ["Saved files", "保存済みファイル", "저장된 파일"],
     外部译文缓存: ["External translation cache", "外部翻訳キャッシュ", "외부 번역 캐시"],
@@ -709,6 +709,31 @@
       "모든 번역 캐시를 지우시겠습니까?"
     ],
     清空缓存: ["Clear cache", "キャッシュを消去", "캐시 지우기"],
+    "已清除外部字幕译文。": [
+      "External subtitle translations cleared.",
+      "外部字幕の訳文を削除しました。",
+      "외부 자막 번역을 지웠습니다."
+    ],
+    "清除外部字幕译文失败。": [
+      "Could not clear external subtitle translations.",
+      "外部字幕の訳文を削除できませんでした。",
+      "외부 자막 번역을 지우지 못했습니다."
+    ],
+    "已删除所有外部字幕文件。": [
+      "All external subtitle files deleted.",
+      "外部字幕ファイルをすべて削除しました。",
+      "외부 자막 파일을 모두 삭제했습니다."
+    ],
+    "删除外部字幕文件失败。": [
+      "Could not delete external subtitle files.",
+      "外部字幕ファイルを削除できませんでした。",
+      "외부 자막 파일을 삭제하지 못했습니다."
+    ],
+    "操作超时，无法确认外部字幕清理结果。": [
+      "The request timed out. The external subtitle cleanup result is unconfirmed.",
+      "操作がタイムアウトし、外部字幕の削除結果を確認できませんでした。",
+      "요청 시간이 초과되어 외부 자막 정리 결과를 확인할 수 없습니다."
+    ],
     清空缓存失败: [
       "Could not clear the cache",
       "キャッシュを消去できませんでした",
