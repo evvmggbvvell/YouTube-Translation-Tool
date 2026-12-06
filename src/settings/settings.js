@@ -232,6 +232,9 @@
   let activeView = "general";
   let usageBytes = null;
   let usageRevision = 0;
+  let usageTimer;
+  let usagePending = false;
+  let usageQueued = false;
   let clearingCache = false;
   let clearingExternal = false;
   const CACHE_REQUEST_TIMEOUT_MS = 10000;
@@ -291,6 +294,7 @@
     if (compactNavigation.matches) {
       navMenu.open = false;
     }
+    syncUsagePolling();
     if (viewId === "developer-tools") {
       void refreshDiagnosticTabs();
     }
@@ -439,14 +443,13 @@
     cacheCapacity.add(new Option(size + " MB", String(size)))
   );
   cacheControls.forEach((control) => {
-    control.addEventListener("change", async () => {
+    control.addEventListener("change", () => {
       renderCacheControls();
       renderUsage();
-      await saveSetting(
+      void saveSetting(
         control.id,
         control === cacheCapacity ? Number(control.value) : control.checked
       );
-      refreshUsage();
     });
   });
   cacheStrategies.forEach((control) => {
@@ -571,19 +574,48 @@
     );
   }
 
-  async function refreshUsage() {
-    if (clearingCache || document.hidden) {
+  function stopUsagePolling() {
+    clearInterval(usageTimer);
+    usageTimer = undefined;
+    usageQueued = false;
+    usageRevision += 1;
+  }
+
+  function syncUsagePolling() {
+    if (activeView !== "data" || document.hidden || cacheEnabled.disabled) {
+      stopUsagePolling();
+    } else if (usageTimer === undefined) {
+      usageTimer = setInterval(() => void refreshUsage(false), 5000);
+      void refreshUsage();
+    }
+  }
+
+  async function refreshUsage(queueIfPending = true) {
+    if (usageTimer === undefined || document.hidden || clearingCache || clearingExternal) {
       return;
     }
-    const revision = ++usageRevision;
-    const [result, extResult] = await Promise.all([
-      chrome.runtime.sendMessage({ type: YTT.Messages.TRANSLATION_CACHE_STATUS }).catch(() => null),
-      chrome.runtime.sendMessage({ type: YTT.Messages.EXTERNAL_SUBTITLE_STATS }).catch(() => null)
-    ]);
-    if (revision === usageRevision && !clearingCache) {
-      usageBytes = result?.ok ? result.bytes : null;
-      renderUsage();
-      renderExternalStats(extResult?.ok ? extResult.stats : null);
+    if (usagePending) {
+      usageQueued ||= queueIfPending;
+      return;
+    }
+    usagePending = true;
+    const revision = usageRevision;
+    try {
+      const [result, extResult] = await Promise.all([
+        sendCacheMessage(YTT.Messages.TRANSLATION_CACHE_STATUS).catch(() => null),
+        sendCacheMessage(YTT.Messages.EXTERNAL_SUBTITLE_STATS).catch(() => null)
+      ]);
+      if (revision === usageRevision && !document.hidden) {
+        usageBytes = result?.ok ? result.bytes : null;
+        renderUsage();
+        renderExternalStats(extResult?.ok ? extResult.stats : null);
+      }
+    } finally {
+      usagePending = false;
+      if (usageQueued) {
+        usageQueued = false;
+        void refreshUsage();
+      }
     }
   }
 
@@ -613,6 +645,7 @@
         return;
       }
       clearingExternal = true;
+      usageRevision += 1;
       clearExternalCache.disabled = true;
       deleteAllExternal.disabled = true;
       for (const id of ["clearExternalFeedback", "deleteExternalFeedback"]) {
@@ -666,6 +699,7 @@
       return;
     }
     clearingCache = true;
+    usageRevision += 1;
     clearCache.disabled = true;
     try {
       const result = await chrome.runtime.sendMessage({
@@ -1653,6 +1687,10 @@
           }
         }
         renderSettings(updates);
+        if (Object.keys(constants.DEFAULT_CACHE_SETTINGS).some((key) => key in updates)) {
+          usageRevision += 1;
+          void refreshUsage();
+        }
       }
     });
     const stored = await chrome.storage.local.get(defaults);
@@ -1703,11 +1741,22 @@
     renderCacheControls();
     refreshKey();
     refreshGeminiKey();
-    refreshUsage();
     window.addEventListener("focus", refreshKey);
     window.addEventListener("focus", refreshGeminiKey);
-    document.addEventListener("visibilitychange", refreshUsage);
-    setInterval(refreshUsage, 5000);
+    const usageLifecycle = new AbortController();
+    const listenerOptions = { signal: usageLifecycle.signal };
+    document.addEventListener("visibilitychange", syncUsagePolling, listenerOptions);
+    window.addEventListener("pageshow", syncUsagePolling, listenerOptions);
+    window.addEventListener(
+      "pagehide",
+      (event) => {
+        stopUsagePolling();
+        if (!event.persisted) {
+          usageLifecycle.abort();
+        }
+      },
+      listenerOptions
+    );
     showView("general");
   }
 

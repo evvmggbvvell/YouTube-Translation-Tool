@@ -87,7 +87,8 @@ async function launchChrome() {
           arg === "--miniplayer-subtitle-only" ||
           arg === "--reset-settings-only" ||
           arg === "--composer-prompt-settings-only" ||
-          arg === "--comment-composer-prompt-only"
+          arg === "--comment-composer-prompt-only" ||
+          arg === "--cache-management-settings-only"
       )
         ? [
             "--host-resolver-rules=MAP api.deepseek.com ~NOTFOUND, MAP generativelanguage.googleapis.com ~NOTFOUND"
@@ -1922,6 +1923,162 @@ async function main() {
     );
   };
   await command("Fetch.enable", { patterns: [{ urlPattern: youtube + "/*" }] }, page);
+  if (process.argv.includes("--cache-management-settings-only")) {
+    const work = (source) => evaluate(worker, source);
+    await work(`chrome.storage.local.set({
+      uiLanguage: "zh-CN", advancedMode: true, cacheEnabled: false, cacheTitles: true,
+      cacheComments: false, cacheSubtitles: true, cacheCapacityMB: 200, cacheStrategy: "fifo"
+    })`);
+    const { targetId: options } = await command("Target.createTarget", {
+      url: origin + "/src/settings/settings.html"
+    });
+    const settings = await attach(options);
+    const readSettings = (source) => evaluate(settings, source);
+    await until(() => readSettings('!document.getElementById("cacheEnabled")?.disabled'));
+    await readSettings(`(() => {
+      const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+      const after = window.setTimeout.bind(window);
+      const every = window.setInterval.bind(window);
+      const stop = window.clearInterval.bind(window);
+      const code = YTT.Messages;
+      const stats = { fileCount: 2, bindingCount: 3, translationCount: 4, fileBytes: 1048576, translationBytes: 2097152 };
+      const f = globalThis.cacheFixture = { status: 0, stats: 0, clears: 0, deletes: 0, timers: new Map(), hidden: false };
+      Object.defineProperty(document, "hidden", { get: () => f.hidden });
+      f.visibility = (value) => { f.hidden = value; document.dispatchEvent(new Event("visibilitychange")); };
+      window.setTimeout = (cb, ms, ...args) => after(cb, ms === 10000 ? 80 : ms, ...args);
+      window.setInterval = (cb, ms, ...args) => {
+        if (ms !== 5000) return every(cb, ms, ...args);
+        const id = -1 - f.timers.size;
+        f.timers.set(id, cb);
+        return id;
+      };
+      window.clearInterval = (id) => { if (!f.timers.delete(id)) stop(id); };
+      f.tick = () => f.timers.forEach(cb => cb());
+      window.confirm = () => true;
+      chrome.runtime.sendMessage = (message) => {
+        if (message.type === code.TRANSLATION_CACHE_STATUS) {
+          f.status++;
+          if (f.hold) return new Promise(resolve => { f.release = () => resolve({ ok: true, bytes: 99 * 1048576 }); });
+          return Promise.resolve({ ok: true, bytes: 1048576 });
+        }
+        if (message.type === code.EXTERNAL_SUBTITLE_STATS) {
+          f.stats++;
+          return Promise.resolve({ ok: true, stats });
+        }
+        if (message.type === code.TRANSLATION_CACHE_CLEAR) return Promise.resolve({ ok: true, bytes: 0 });
+        if (message.type === code.EXTERNAL_SUBTITLE_CLEAR_CACHE || message.type === code.EXTERNAL_SUBTITLE_DELETE_ALL) {
+          if (message.type === code.EXTERNAL_SUBTITLE_CLEAR_CACHE) f.clears++;
+          else f.deletes++;
+          if (f.mode === "reject") return Promise.reject(new Error("private fixture error"));
+          if (f.mode === "never") return new Promise(() => {});
+          if (f.mode === "empty") return Promise.resolve(undefined);
+          if (f.mode === "fail") return Promise.resolve({ ok: false, stats: {} });
+          if (message.type === code.EXTERNAL_SUBTITLE_DELETE_ALL) Object.assign(stats, { fileCount: 0, bindingCount: 0, fileBytes: 0 });
+          Object.assign(stats, { translationCount: 0, translationBytes: 0 });
+          return Promise.resolve({ ok: true, stats });
+        }
+        return send(message);
+      };
+      return true;
+    })()`);
+    const f = "cacheFixture";
+    const field = (id) => `document.getElementById("${id}")`;
+    const view = (id) => readSettings(`document.querySelector('[data-nav="${id}"]').click(); true`);
+    const click = (id) => readSettings(`${field(id)}.click(); true`);
+    const contents = (id) => readSettings(`${field(id)}.textContent`);
+    const counts = () => readSettings(`[${f}.status, ${f}.stats, ${f}.timers.size]`);
+    const childIds = ["cacheCapacityMB", "cacheTitles", "cacheComments", "cacheSubtitles"];
+    const childrenDisabled = (disabled) =>
+      readSettings(`[...${JSON.stringify(childIds)}.map(id => document.getElementById(id)),
+        ...document.querySelectorAll('input[name="cacheStrategy"]')].every(node => node.disabled === ${disabled})`);
+    assert.deepEqual(await counts(), [0, 0, 0]);
+    await view("data");
+    await until(async () => (await contents("cacheUsage")).includes("1.00 / 200"));
+    assert.deepEqual(await counts(), [1, 1, 1]);
+    assert.equal(await childrenDisabled(true), true);
+    assert.equal(await contents("cacheTypes"), "无");
+    assert.match(await contents("externalFilesUsage"), /2 个文件，3 个视频关联/);
+    assert.match(await contents("externalCacheUsage"), /4 条译文缓存/);
+    for (const id of [
+      "clearTranslationCache",
+      "clearExternalTranslationCache",
+      "deleteAllExternalSubtitles"
+    ]) {
+      assert.equal(await readSettings(`${field(id)}.disabled`), false);
+    }
+    await work("chrome.storage.local.set({cacheEnabled: true})");
+    await until(() => childrenDisabled(false));
+    assert.match(await contents("cacheTypes"), /频道名称.*视频字幕.*视频简介.*社区帖子/);
+    assert.equal(await readSettings(`${field("cacheComments")}.checked`), false);
+    assert.equal(await readSettings(`document.querySelector('input[value="fifo"]').checked`), true);
+    await work("chrome.storage.local.set({cacheEnabled: false})");
+    await until(() => childrenDisabled(true));
+    await readSettings(`${f}.visibility(true); true`);
+    const hidden = (await counts()).slice(0, 2);
+    await readSettings(`${f}.tick(); true`);
+    assert.deepEqual(await counts(), [...hidden, 0]);
+    await readSettings(`${f}.visibility(false); true`);
+    await until(async () => (await counts())[0] === hidden[0] + 1);
+    assert.equal((await counts())[2], 1);
+
+    await readSettings(`${f}.hold = true; ${f}.tick(); true`);
+    await until(() => readSettings(`typeof ${f}.release === "function"`));
+    const pending = await counts();
+    await readSettings(`${f}.tick(); ${f}.tick(); true`);
+    assert.deepEqual(await counts(), pending);
+    await view("general");
+    assert.equal((await counts())[2], 0);
+    await view("data");
+    assert.deepEqual(await counts(), pending);
+    await readSettings(`${f}.hold = false; ${f}.release(); true`);
+    await until(async () => (await counts())[0] === pending[0] + 1);
+    assert.match(await contents("cacheUsage"), /1.00 \/ 200/);
+
+    for (const [mode, button, feedback, message] of [
+      ["fail", "clearExternalTranslationCache", "clearExternalFeedback", "清除外部字幕译文失败。"],
+      ["reject", "deleteAllExternalSubtitles", "deleteExternalFeedback", "删除外部字幕文件失败。"],
+      ["empty", "deleteAllExternalSubtitles", "deleteExternalFeedback", "删除外部字幕文件失败。"],
+      [
+        "never",
+        "clearExternalTranslationCache",
+        "clearExternalFeedback",
+        "操作超时，无法确认外部字幕清理结果。"
+      ]
+    ]) {
+      await readSettings(`${f}.mode = "${mode}"; true`);
+      await readSettings(
+        `${field(button)}.click(); ${field(button)}.dispatchEvent(new MouseEvent("click")); true`
+      );
+      await until(async () => (await contents(feedback)) === message);
+      assert.equal(await readSettings(`${field(button)}.disabled`), false);
+      assert.match(await contents("externalCacheUsage"), /4 条译文缓存/);
+    }
+    assert.deepEqual(await readSettings(`[${f}.clears, ${f}.deletes]`), [2, 2]);
+    await readSettings(`${f}.mode = "ok"; true`);
+    await click("clearExternalTranslationCache");
+    await until(async () => (await contents("clearExternalFeedback")) === "已清除外部字幕译文。");
+    assert.match(await contents("externalFilesUsage"), /2 个文件/);
+    assert.match(await contents("externalCacheUsage"), /0 条译文缓存/);
+    await click("deleteAllExternalSubtitles");
+    await until(
+      async () => (await contents("deleteExternalFeedback")) === "已删除所有外部字幕文件。"
+    );
+    assert.match(await contents("externalFilesUsage"), /0 个文件/);
+    await click("clearTranslationCache");
+    await until(() => readSettings(`!${field("clearTranslationCache")}.disabled`));
+    await readSettings(
+      'dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })); true'
+    );
+    assert.equal((await counts())[2], 0);
+    await readSettings(
+      'dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); true'
+    );
+    assert.equal((await counts())[2], 1);
+    console.log(
+      "Cache settings classification, controls, cleanup results and visible polling passed"
+    );
+    return;
+  }
   if (process.argv.includes("--composer-prompt-settings-only")) {
     const workerRead = (source) => evaluate(worker, source);
     const store = (values) => workerRead(`chrome.storage.local.set(${JSON.stringify(values)})`);

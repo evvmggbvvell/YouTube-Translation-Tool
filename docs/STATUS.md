@@ -4,6 +4,10 @@
 
 - `bash scripts/verify-fast.sh` 全量通过（含 `tests/title-translation-tests.js`、`tests/title-detector-tests.js`、`tests/local-translator-tests.js`、`tests/api-key-boundary-tests.js` 等全部独立 Node 测试、文档与架构检查及 `git diff --check`）。Chrome 自动化套件与真实 YouTube/真实付费模型实测未运行。
 
+2026-12-06 · 新版设置第一阶段 1B：对齐缓存分类与用量说明，关闭缓存时锁定策略控件并保留数据管理。外部字幕清理显示行内结果，数据页统计按可见性刷新并隔离过期响应。详见[归档计划](plans/archive/settings-cache-management-1b.md)。
+
+- `bash scripts/verify-fast.sh` 与公共静音 Chrome `--cache-management-settings-only` 通过。模拟验证包含存储同步、明确失败、通信异常、空响应、超时、重复提交及导航与隐藏期间的统计隔离。未执行全量 Chrome、真实 YouTube 或真实模型请求。
+
 2026-12-06 · 第一阶段 1A 自定义翻译指令修复：新版设置页按发送前实际模型切换指令输入状态；全局指令变化使评论与直播发送前的旧译文和在途结果失效；已提交输入尽早通过设置写入锁保存。详见[草稿翻译合同](CONTRACTS.md#草稿翻译处理器)和[归档计划](plans/archive/settings-composer-prompt-1a.md)。
 
 - `bash scripts/verify-fast.sh` 通过（31 个独立 Node 测试入口）。静音 Chrome `--composer-prompt-settings-only`、`--comment-composer-prompt-only`、`--live-chat-prompt-only` 通过，覆盖模型与存储联动、旧任务失效、切页、清空、中日韩组合输入、刷新及复位竞争。较广的 `--comment-editor-only`、`--reset-settings-only` 在未修改基线也分别停于默认模型和主题断言。全仓 Prettier 告警文件与基线相同（49 个）。未执行完整 Chrome 套件、实站或真实模型请求，浏览器强制终止仍可打断未完成写入。
