@@ -210,6 +210,7 @@
   const cacheControls = Object.keys(constants.DEFAULT_CACHE_SETTINGS)
     .filter((id) => id !== "cacheStrategy")
     .map((id) => document.getElementById(id));
+  const cacheEnabled = document.getElementById("cacheEnabled");
   const cacheCapacity = document.getElementById("cacheCapacityMB");
   const cacheStrategies = [...document.querySelectorAll('input[name="cacheStrategy"]')];
   const cacheProgress = document.getElementById("cacheProgress");
@@ -436,6 +437,7 @@
   );
   cacheControls.forEach((control) => {
     control.addEventListener("change", async () => {
+      renderCacheControls();
       renderUsage();
       await saveSetting(
         control.id,
@@ -506,6 +508,14 @@
     }
   });
 
+  function renderCacheControls() {
+    for (const control of [...cacheControls, ...cacheStrategies]) {
+      if (control !== cacheEnabled) {
+        control.disabled = cacheEnabled.disabled || !cacheEnabled.checked;
+      }
+    }
+  }
+
   function renderUsage() {
     const max = Number(cacheCapacity.value) || defaults.cacheCapacityMB;
     const used = usageBytes / (1024 * 1024);
@@ -527,9 +537,7 @@
       .filter(([id]) => !id || document.getElementById(id).checked)
       .map(([, label]) => locale.text(label));
     cacheTypes.textContent =
-      document.getElementById("cacheEnabled").checked && types.length
-        ? types.join(locale.text("、"))
-        : locale.text("无");
+      cacheEnabled.checked && types.length ? types.join(locale.text("、")) : locale.text("无");
     const message = available ? `${used.toFixed(2)} / ${max} MB` : locale.text("无法读取缓存用量");
     if (cacheUsage.textContent !== message) {
       cacheUsage.textContent = message;
@@ -1486,6 +1494,7 @@
         control.checked = value !== false;
       }
     }
+    renderCacheControls();
     renderUsage();
   }
 
@@ -1663,6 +1672,7 @@
         control.disabled = false;
       });
     renderComposerPromptAvailability();
+    renderCacheControls();
     refreshKey();
     refreshGeminiKey();
     refreshUsage();
