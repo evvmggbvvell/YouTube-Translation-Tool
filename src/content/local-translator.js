@@ -758,6 +758,9 @@
           return strong;
         }
         if (nonLatinTarget) {
+          if (YTT.Utils?.hasForeignLatinProse) {
+            return YTT.Utils.hasForeignLatinProse(sample, target) ? "en" : null;
+          }
           const latinWords = sample.match(/[A-Za-z]{2,}/g) || [];
           if (
             latinWords.length >= 2 ||

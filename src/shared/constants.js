@@ -365,7 +365,7 @@
       cacheSubtitles: true
     }),
     CACHE_CAPACITIES_MB: Object.freeze([25, 50, 100, 200]),
-    TITLE_PROMPT_VERSION: "v1",
+    TITLE_PROMPT_VERSION: "v2",
     CHAPTER_PROMPT_VERSION: "v1",
     COMMENT_PROMPT_VERSION: "v1",
     TITLE_BATCH_SIZES: Object.freeze([10, 20, 30, 50, 100]),

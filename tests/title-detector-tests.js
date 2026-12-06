@@ -1472,9 +1472,10 @@ test("home Shorts accept server-truncated and ellipsis-ending titles while prese
   assert.equal(summary.applied, 3);
   assert.equal(summary.unchanged, 1);
   assert.equal(summary.failed, 0);
+  // 纯 Emoji（无省略号）直接识别为无需翻译并跳过模型请求，不报错
   assert.deepEqual(
     submitted.map((item) => item.videoId),
-    ["homeKo00001", "homeKo00002", "homeFull003", "homeEmoj005"]
+    ["homeKo00001", "homeKo00002", "homeFull003"]
   );
 
   // 非首页路由保持既有严格完整标题护栏：截断且无完整 title 属性时继续跳过

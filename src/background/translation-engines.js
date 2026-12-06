@@ -49,6 +49,11 @@
             )
             .map((item) => item.id)
         ),
+        sameLanguageIds: new Set(
+          translated
+            .filter((item) => item.outcome === "same-language")
+            .map((item) => item.id)
+        ),
         finishReason: "stop"
       };
     };

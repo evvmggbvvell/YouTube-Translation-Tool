@@ -398,6 +398,248 @@
     return width > 0 && height > 0;
   }
 
+  const TITLE_TRADITIONAL_ONLY_RE =
+    /[體標題後億賭蘋舊機換這個們為說時會來對發開關見現經過還進與無學應該點讓從樣東樂雲電話腦備測評區間門問網線車書買賣廣實業動傳圖國場報導專將屬歲歸歷氣決愛獨環產畫異證議論設計視頻繁詞請謝誰變豐貝財貨貴費資購賽轉輪輕較載輸農連運達選邊醫鐵錯錢銀錄鍵鏡長閃閉陰陽際離難雙響頁頂順須領頭顏願類顯風飛飯飲養館馬驗驚魚鳥黃龍龜]/u;
+  const TITLE_SIMPLIFIED_ONLY_RE =
+    /[体标题亿赌苹旧机换这个们为说时会来对发开关见现经过还进与无学应该点让从样东乐云电话脑备测评区间门问网线车书买卖广实业动传图国场报导专将属岁归历气决爱独环产画异证议论设计视频繁词请谢谁变丰贝财货贵费资购赛转轮轻较载输农连运达选边医铁错钱银录键镜长闪闭阴阳际离难双响页顶顺须领头颜愿类显风飞饭饮养馆马验惊鱼鸟黄龙龟]/u;
+  const TITLE_PRODUCT_MODIFIER_RE =
+    /^(?:mini|pro|max|ultra|air|plus|lite|nano|studio|se|fe|gt|ti|xt|gb|tb|mb|kb|hz|khz|mhz|ghz|fps|mm|cm|kg|vs|ver|ep|no|vol|pt)$/i;
+  const TITLE_LATIN_TOKEN_RE = /[A-Za-z0-9]+(?:[.'-][A-Za-z0-9]+)*/g;
+
+  function countMatches(text, regex) {
+    const matches = text.match(regex);
+    return matches ? matches.length : 0;
+  }
+
+  function classifyLatinTokens(text) {
+    const rawTokens = text.match(TITLE_LATIN_TOKEN_RE) || [];
+    const tokens = [];
+    for (const raw of rawTokens) {
+      if (!/[A-Za-z]/.test(raw)) {
+        tokens.push({ raw, kind: "number" });
+        continue;
+      }
+      const compact = raw.replace(/[.'-]/g, "");
+      if (/\d/.test(compact)) {
+        tokens.push({ raw, kind: "model" });
+      } else if (/^(?:[a-z]+[A-Z]|[A-Z][a-z]+[A-Z])[A-Za-z]*$/.test(compact)) {
+        tokens.push({ raw, kind: "brand" });
+      } else if (/^[A-Z]{2,}$/.test(compact) && compact.length <= 6) {
+        tokens.push({ raw, kind: "acronym" });
+      } else if (compact.length === 1) {
+        tokens.push({ raw, kind: "single" });
+      } else {
+        tokens.push({ raw, kind: "word", letters: compact.length, rawWord: compact });
+      }
+    }
+
+    const hasBrandOrNumber = tokens.some(
+      (token) => token.kind === "brand" || token.kind === "model" || token.kind === "number"
+    );
+    const allCapsWords = tokens.filter((t) => /^[A-Z]{2,}$/.test(t.rawWord || ""));
+    const hasAllCapsPhrase = allCapsWords.length >= 3;
+
+    let translatableWords = 0;
+    let translatableChars = 0;
+    let hasLowercaseWord = false;
+    let hasBrandOrModelToken = tokens.some(
+      (token) =>
+        token.kind === "brand" ||
+        token.kind === "model" ||
+        (token.kind === "acronym" && !hasAllCapsPhrase)
+    );
+
+    for (let i = 0; i < tokens.length; i++) {
+      const token = tokens[i];
+      if (token.kind === "acronym" && hasAllCapsPhrase) {
+        translatableWords++;
+        translatableChars += token.raw.replace(/[^A-Za-z]/g, "").length;
+        continue;
+      }
+      if (token.kind !== "word") {
+        continue;
+      }
+      const prev = tokens[i - 1];
+      const next = tokens[i + 1];
+      const adjacentBrandContext =
+        hasBrandOrNumber ||
+        (prev && prev.kind !== "word") ||
+        (next && next.kind !== "word");
+      if (TITLE_PRODUCT_MODIFIER_RE.test(token.rawWord) && adjacentBrandContext) {
+        hasBrandOrModelToken = true;
+        continue;
+      }
+      if (/^[a-z]{2,}$/.test(token.rawWord)) {
+        hasLowercaseWord = true;
+      }
+      translatableWords++;
+      translatableChars += token.letters;
+    }
+
+    return {
+      translatableWords,
+      translatableChars,
+      hasLowercaseWord,
+      hasBrandOrModelToken
+    };
+  }
+
+  function analyzeTitleScripts(text) {
+    const sample = String(text || "").trim();
+    return {
+      sample,
+      hasLetters: /\p{L}/u.test(sample),
+      hanCount: countMatches(sample, /\p{Script=Han}/gu),
+      kanaCount: countMatches(sample, /[\u3040-\u309f\u30a0-\u30ff\u31f0-\u31ff]/gu),
+      hangulCount: countMatches(sample, /[\uac00-\ud7af\u1100-\u11ff\u3130-\u318f]/gu),
+      cyrillicCount: countMatches(sample, /\p{Script=Cyrillic}/gu),
+      arabicCount: countMatches(sample, /\p{Script=Arabic}/gu),
+      devanagariCount: countMatches(sample, /\p{Script=Devanagari}/gu),
+      otherNonLatinCount: countMatches(sample, /[\p{Script=Thai}\p{Script=Greek}\p{Script=Hebrew}]/gu),
+      latin: classifyLatinTokens(sample)
+    };
+  }
+
+  function targetDominatesLatin(targetScriptCount, latin) {
+    if (latin.translatableWords === 0) {
+      return true;
+    }
+    if (latin.hasLowercaseWord) {
+      return false;
+    }
+    return (
+      targetScriptCount >= 6 &&
+      latin.translatableWords <= 3 &&
+      latin.translatableChars <= targetScriptCount * 2.5
+    );
+  }
+
+  function hasForeignLatinProse(text, targetLanguage) {
+    const target = normalizeLanguageCode(targetLanguage);
+    const info = analyzeTitleScripts(text);
+    if (!info.hasLetters || info.latin.translatableWords === 0) {
+      return false;
+    }
+    if (target === "zh-cn" || target === "zh-tw") {
+      return !targetDominatesLatin(info.hanCount, info.latin);
+    }
+    if (target === "ja") {
+      return !targetDominatesLatin(info.kanaCount + info.hanCount, info.latin);
+    }
+    if (target === "ko") {
+      return !targetDominatesLatin(info.hangulCount, info.latin);
+    }
+    if (target === "ru") {
+      return !targetDominatesLatin(info.cyrillicCount, info.latin);
+    }
+    if (target === "ar") {
+      return !targetDominatesLatin(info.arabicCount, info.latin);
+    }
+    if (target === "hi") {
+      return !targetDominatesLatin(info.devanagariCount, info.latin);
+    }
+    return false;
+  }
+
+  function isSameLanguageTitle(text, targetLanguage) {
+    const info = analyzeTitleScripts(text);
+    if (!info.hasLetters) {
+      return true;
+    }
+    const target = normalizeLanguageCode(targetLanguage);
+    if (target === "zh-cn" || target === "zh-tw") {
+      if (
+        info.kanaCount > 0 ||
+        info.hangulCount > 0 ||
+        info.cyrillicCount > 0 ||
+        info.arabicCount > 0 ||
+        info.devanagariCount > 0 ||
+        info.otherNonLatinCount > 0
+      ) {
+        return false;
+      }
+      if (target === "zh-cn" && TITLE_TRADITIONAL_ONLY_RE.test(info.sample)) {
+        return false;
+      }
+      if (target === "zh-tw" && TITLE_SIMPLIFIED_ONLY_RE.test(info.sample)) {
+        return false;
+      }
+      if (info.hanCount === 0) {
+        return info.latin.translatableWords === 0 && info.latin.hasBrandOrModelToken;
+      }
+      return targetDominatesLatin(info.hanCount, info.latin);
+    }
+    if (target === "ja") {
+      if (
+        info.hangulCount > 0 ||
+        info.cyrillicCount > 0 ||
+        info.arabicCount > 0 ||
+        info.devanagariCount > 0 ||
+        info.otherNonLatinCount > 0
+      ) {
+        return false;
+      }
+      if (info.kanaCount === 0) {
+        return (
+          info.hanCount === 0 && info.latin.translatableWords === 0 && info.latin.hasBrandOrModelToken
+        );
+      }
+      return targetDominatesLatin(info.kanaCount + info.hanCount, info.latin);
+    }
+    if (target === "ko") {
+      if (
+        info.kanaCount > 0 ||
+        info.cyrillicCount > 0 ||
+        info.arabicCount > 0 ||
+        info.devanagariCount > 0 ||
+        info.otherNonLatinCount > 0
+      ) {
+        return false;
+      }
+      if (info.hangulCount === 0) {
+        return (
+          info.hanCount === 0 && info.latin.translatableWords === 0 && info.latin.hasBrandOrModelToken
+        );
+      }
+      if (info.hanCount > 3 && info.hanCount >= info.hangulCount) {
+        return false;
+      }
+      return targetDominatesLatin(info.hangulCount, info.latin);
+    }
+    if (target === "ru" || target === "ar" || target === "hi") {
+      const targetCount =
+        target === "ru"
+          ? info.cyrillicCount
+          : target === "ar"
+            ? info.arabicCount
+            : info.devanagariCount;
+      const otherScripts =
+        info.hanCount +
+        info.kanaCount +
+        info.hangulCount +
+        info.otherNonLatinCount +
+        (target !== "ru" ? info.cyrillicCount : 0) +
+        (target !== "ar" ? info.arabicCount : 0) +
+        (target !== "hi" ? info.devanagariCount : 0);
+      if (otherScripts > 0 || targetCount === 0) {
+        return false;
+      }
+      return targetDominatesLatin(targetCount, info.latin);
+    }
+    if (
+      info.hanCount > 0 ||
+      info.kanaCount > 0 ||
+      info.hangulCount > 0 ||
+      info.cyrillicCount > 0 ||
+      info.arabicCount > 0 ||
+      info.devanagariCount > 0 ||
+      info.otherNonLatinCount > 0
+    ) {
+      return false;
+    }
+    return target === "en" && info.latin.translatableWords === 0 && info.latin.hasBrandOrModelToken;
+  }
+
   YTT.Utils = Object.freeze({
     decodeEntities: decodeEntities,
     normalizeCaptionText: normalizeCaptionText,
@@ -424,6 +666,9 @@
     youtubeShortsId,
     youtubeTheme,
     playerRootMenuBounds,
-    playerSettingsMenuIsVisible
+    playerSettingsMenuIsVisible,
+    analyzeTitleScripts,
+    hasForeignLatinProse,
+    isSameLanguageTitle
   });
 })();

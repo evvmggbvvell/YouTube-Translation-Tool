@@ -1054,7 +1054,8 @@ async function apiAttempt(
     }
     return {
       ...validate(result.data, message.itemsToTranslate, result.finishReason),
-      cacheableIds: result.cacheableIds
+      cacheableIds: result.cacheableIds,
+      sameLanguageIds: result.sameLanguageIds
     };
   }
 

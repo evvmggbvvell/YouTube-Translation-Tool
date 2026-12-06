@@ -220,10 +220,11 @@ function createTitleHandlerHarness(rawModelResponder, modelId = YTT.Constants.DE
   return { handlers, memCache, calls };
 }
 
-test("DeepSeek path removes heuristic language filters and submits all eligible titles in one combined request", async () => {
+test("DeepSeek path skips same-language titles and submits all other eligible titles in one combined request", async () => {
   assert.equal(YTT.TitleTranslation.needsTranslationWhenUnchanged, undefined);
   assert.equal(YTT.TitleTranslation.classifyResult, undefined);
   assert.equal(typeof YTT.TitleTranslation.validateVideoTitleResults, "function");
+  assert.equal(typeof YTT.TitleTranslation.detectTitleAnomaly, "function");
 
   const { handlers, memCache, calls } = createTitleHandlerHarness(async (items) => {
     const byText = new Map(
@@ -268,7 +269,7 @@ test("DeepSeek path removes heuristic language filters and submits all eligible 
   assert.equal(batch1.invalidIds, undefined);
   assert.equal(memCache.store.size, 12);
 
-  // 批次 2：普通中文与纯品牌型号同样直接交给模型判断，模型返回 unchanged 后不写入有效译文缓存
+  // 批次 2：同语言中文及纯品牌型号直接跳过模型请求，返回 unchanged 且不写入有效译文缓存
   const batch2 = await handlers.translateVideoTitles(
     {
       modelId: YTT.Constants.DEEPSEEK_MODEL_ID,
@@ -278,11 +279,7 @@ test("DeepSeek path removes heuristic language filters and submits all eligible 
     false
   );
   assert.equal(batch2.ok, true);
-  assert.equal(calls.length, 2);
-  assert.deepEqual(
-    calls[1].items.map(({ text }) => text),
-    ["GTA背后的千亿豪赌", "iPhone 17 Pro Max"]
-  );
+  assert.equal(calls.length, 1);
   assert.deepEqual(batch2.unchangedIds, ["title-0", "title-1"]);
   assert.deepEqual(batch2.cachedIds, []);
   assert.equal(batch2.invalidIds, undefined);
@@ -299,7 +296,7 @@ test("DeepSeek path removes heuristic language filters and submits all eligible 
     false
   );
   assert.equal(replay.ok, true);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 1);
   assert.deepEqual(replay.cachedIds, ["title-0"]);
   assert.equal(replay.data.translations[0].translatedText, REGRESSION_SAMPLES[0].translation);
 });
@@ -375,8 +372,8 @@ test("engineering validation rejects missing, duplicate, unknown, empty, legacy-
   );
   assert.equal(response.ok, true);
   assert.deepEqual(response.data.translations, [
-    { id: "title-0", translatedText: "IVE 2026 MAMA 舞台彩排" },
-    { id: "title-1", translatedText: "GTA背后的千亿豪赌" }
+    { id: "title-1", translatedText: "GTA背后的千亿豪赌" },
+    { id: "title-0", translatedText: "IVE 2026 MAMA 舞台彩排" }
   ]);
   assert.deepEqual(response.unchangedIds, ["title-1"]);
   assert.deepEqual(
@@ -608,7 +605,7 @@ test("frontend video-title-translation handles invalid responses without locking
   const fakeRecords = [
     { id: "vidA", text: ILLIT_SAMPLE },
     { id: "vidB", text: REGRESSION_SAMPLES[7].text },
-    { id: "vidC", text: UNCHANGED_SAMPLES[0].text },
+    { id: "vidC", text: "Hello World Official Video" },
     { id: "vidD", text: REGRESSION_SAMPLES[9].text }
   ].map(({ id, text }) => {
     const el = new FakeElement("a");
@@ -1353,4 +1350,185 @@ test("frontend video-title-translation skips confirmedFiltered on repeat clicks 
   await sandbox.YTT.VideoTitleTranslation.translateLoaded();
   assert.equal(sentBatches.length, 3);
   assert.ok(sentBatches[2].includes("vidRisk0002"));
+});
+
+test("same-language mixed-brand detection, anomaly rejection, local engine routing, and v2 cache isolation", async () => {
+  const MIXED_ZH_TITLE = "我用苹果手表和旧手机，以旧换新了 iPad mini 8 和 iPhone 18 Pro";
+
+  // 1. 主体语言与混合品牌/型号/缩写识别
+  assert.equal(YTT.Utils.isSameLanguageTitle(MIXED_ZH_TITLE, "zh-CN"), true);
+  assert.equal(YTT.Utils.isSameLanguageTitle("2026款 MacBook Pro M4 Max 深度评测", "zh-CN"), true);
+  assert.equal(YTT.Utils.isSameLanguageTitle("GTA背后的千亿豪赌", "zh-CN"), true);
+  assert.equal(YTT.Utils.isSameLanguageTitle("iPhone 17 Pro Max", "zh-CN"), true);
+  assert.equal(YTT.Utils.hasForeignLatinProse(MIXED_ZH_TITLE, "zh-CN"), false);
+
+  // 需翻译的混合语言、繁体及跨语种标题不得误判为同语言
+  assert.equal(YTT.Utils.isSameLanguageTitle(MIXED_ZH_TITLE, "zh-TW"), false);
+  assert.equal(YTT.Utils.isSameLanguageTitle(MIXED_ZH_TITLE, "en"), false);
+  assert.equal(YTT.Utils.isSameLanguageTitle("年度最佳 Keyboard Review", "zh-CN"), false);
+  assert.equal(YTT.Utils.hasForeignLatinProse("年度最佳 Keyboard Review", "zh-CN"), true);
+  assert.equal(YTT.Utils.isSameLanguageTitle("繁體中文標題", "zh-CN"), false);
+  assert.equal(YTT.Utils.isSameLanguageTitle("2026 Winter Travel Guide", "zh-CN"), false);
+  assert.equal(YTT.Utils.isSameLanguageTitle("今日は iPhone 18 Pro を買いました", "ja"), true);
+  assert.equal(YTT.Utils.isSameLanguageTitle("今日は iPhone 18 Pro を買いました", "zh-CN"), false);
+  assert.equal(YTT.Utils.isSameLanguageTitle("아이폰 18 Pro 개봉기 | Apple Watch", "ko"), true);
+  assert.equal(YTT.Utils.isSameLanguageTitle("아이폰 18 Pro 개봉기 | Apple Watch", "zh-CN"), false);
+
+  // 2. 异常截断与语义丢失校验（不得仅凭字符长度比例判断）
+  assert.equal(
+    YTT.TitleTranslation.detectTitleAnomaly(MIXED_ZH_TITLE, "iPad Mini 8 和 iPhone 18 Pro", "zh-CN"),
+    "ABNORMAL_TRUNCATION"
+  );
+  assert.equal(
+    YTT.TitleTranslation.detectTitleAnomaly(MIXED_ZH_TITLE, "我用苹果手表和旧手机...", "zh-CN"),
+    "ABNORMAL_TRUNCATION"
+  );
+  assert.equal(
+    YTT.TitleTranslation.detectTitleAnomaly(MIXED_ZH_TITLE, "新设备升级", "zh-CN"),
+    "SEMANTIC_LOSS"
+  );
+  // 合法跨语种短译文不得误判
+  assert.equal(
+    YTT.TitleTranslation.detectTitleAnomaly("2026 Winter Travel Guide", "2026 冬季旅行指南", "zh-CN"),
+    ""
+  );
+  assert.equal(
+    YTT.TitleTranslation.detectTitleAnomaly(
+      "IVE 아이브 2026 MAMA PERFORMANCE REHEARSAL",
+      "IVE 2026 MAMA 舞台彩排",
+      "zh-CN"
+    ),
+    ""
+  );
+
+  // 3. validateVideoTitleResults 拦截异常截断，且不写入缓存
+  const anomalyCheck = YTT.TitleTranslation.validateVideoTitleResults(
+    {
+      translations: [{ id: "title-0", translation: "iPad Mini 8 和 iPhone 18 Pro" }]
+    },
+    [{ id: "title-0", text: MIXED_ZH_TITLE }],
+    "stop",
+    "zh-CN"
+  );
+  assert.equal(anomalyCheck.data.translations.length, 0);
+  assert.equal(anomalyCheck.invalidIds.has("title-0"), true);
+  assert.equal(anomalyCheck.invalidDetails.get("title-0").reasonCode, "ABNORMAL_TRUNCATION");
+
+  // 4. 后台处理器跳过同语言标题、提示词防摘要与大小写要求、v1 脏缓存隔离
+  const { handlers, memCache, calls } = createTitleHandlerHarness(async (items) => ({
+    translations: items.map(({ id, text }) => ({
+      id,
+      translation: text === "2026 Winter Travel Guide" ? "2026 冬季旅行指南" : text
+    }))
+  }));
+  // 预埋 v1 历史脏缓存（含其它功能缓存），升级至 v2 后不得命中历史错误标题缓存
+  const v1BadKey = JSON.stringify([
+    "title",
+    "v1",
+    YTT.Constants.cacheTranslationModel(YTT.Constants.DEEPSEEK_MODEL_ID),
+    "zh-CN",
+    ["video", "vidMixed001"],
+    MIXED_ZH_TITLE
+  ]);
+  const subtitleCacheKey = JSON.stringify(["subtitle", "v3", "otherVid", "zh-CN"]);
+  memCache.store.set(v1BadKey, "iPad Mini 8 和 iPhone 18 Pro");
+  memCache.store.set(subtitleCacheKey, "保留其他模块缓存");
+
+  const lookupRes = await handlers.translateVideoTitles(
+    {
+      modelId: YTT.Constants.DEEPSEEK_MODEL_ID,
+      targetLanguage: "zh-CN",
+      itemsToTranslate: [{ id: "title-0", videoId: "vidMixed001", text: MIXED_ZH_TITLE }]
+    },
+    true
+  );
+  assert.equal(lookupRes.data.translations.length, 0);
+  assert.equal(memCache.store.get(subtitleCacheKey), "保留其他模块缓存");
+
+  const skipRes = await handlers.translateVideoTitles(
+    {
+      modelId: YTT.Constants.DEEPSEEK_MODEL_ID,
+      targetLanguage: "zh-CN",
+      itemsToTranslate: [{ id: "title-0", videoId: "vidMixed001", text: MIXED_ZH_TITLE }]
+    },
+    false
+  );
+  assert.equal(skipRes.ok, true);
+  assert.equal(calls.length, 0);
+  assert.deepEqual(skipRes.unchangedIds, ["title-0"]);
+
+  const mixedBatchRes = await handlers.translateVideoTitles(
+    {
+      modelId: YTT.Constants.DEEPSEEK_MODEL_ID,
+      targetLanguage: "zh-CN",
+      itemsToTranslate: [
+        { id: "title-0", videoId: "vidMixed001", text: MIXED_ZH_TITLE },
+        { id: "title-1", videoId: "vidEn000002", text: "2026 Winter Travel Guide" }
+      ]
+    },
+    false
+  );
+  assert.equal(mixedBatchRes.ok, true);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(
+    calls[0].items.map(({ text }) => text),
+    ["2026 Winter Travel Guide"]
+  );
+  assert.match(calls[0].prompt, /严禁进行摘要、缩写、关键词提取、标题重写或省略原文中的任何信息/);
+  assert.match(calls[0].prompt, /严格保留原文拼写及具有明确含义的大小写/);
+  assert.deepEqual(mixedBatchRes.unchangedIds, ["title-0"]);
+  assert.equal(
+    mixedBatchRes.data.translations.find(({ id }) => id === "title-1").translatedText,
+    "2026 冬季旅行指南"
+  );
+
+  // 5. Chrome 本地引擎对同语言混合品牌标题不得误判为 en 触发截断翻译
+  const prevTranslator = globalThis.Translator;
+  const prevDetector = globalThis.LanguageDetector;
+  try {
+    let translatorCalled = false;
+    globalThis.LanguageDetector = {
+      async availability() {
+        return "available";
+      },
+      async create() {
+        return {
+          async detect() {
+            return [{ detectedLanguage: "zh-CN", confidence: 0.96 }];
+          },
+          destroy() {}
+        };
+      }
+    };
+    globalThis.Translator = {
+      async availability() {
+        return "available";
+      },
+      async create() {
+        translatorCalled = true;
+        return {
+          async translate(text) {
+            return text;
+          },
+          destroy() {}
+        };
+      }
+    };
+    const engine = YTT.LocalTranslator.createEngine();
+    const localRes = await engine.translateGeneral({
+      text: MIXED_ZH_TITLE,
+      sourceLanguage: null,
+      targetLanguage: "zh-CN",
+      allowDownload: false,
+      signal: new AbortController().signal
+    });
+    assert.equal(localRes.ok, true);
+    assert.equal(localRes.outcome, "same-language");
+    assert.equal(localRes.translation, MIXED_ZH_TITLE);
+    assert.equal(translatorCalled, false);
+    engine.destroy();
+  } finally {
+    globalThis.Translator = prevTranslator;
+    globalThis.LanguageDetector = prevDetector;
+  }
 });

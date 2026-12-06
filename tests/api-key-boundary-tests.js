@@ -541,9 +541,22 @@ function output(data, finishReason = "stop") {
     assert.deepEqual(partial.data.translations, [{ id: "chapter-2", translatedText: "第二部分" }]);
     assert.equal(cacheEntries.size, 2);
 
-    const videoKey = '["title","v1","deepseek-flash","zh-CN",["video","fixture0001"],"Video"]';
-    const playlistKey =
-      '["title","v1","deepseek-flash","zh-CN",["playlist","PLfixture"],"Playlist"]';
+    const videoKey = JSON.stringify([
+      "title",
+      YTT.Constants.TITLE_PROMPT_VERSION,
+      "deepseek-flash",
+      "zh-CN",
+      ["video", "fixture0001"],
+      "Video"
+    ]);
+    const playlistKey = JSON.stringify([
+      "title",
+      YTT.Constants.TITLE_PROMPT_VERSION,
+      "deepseek-flash",
+      "zh-CN",
+      ["playlist", "PLfixture"],
+      "Playlist"
+    ]);
     cacheEntries.set(videoKey, "旧视频标题");
     const video = { id: "title-0", videoId, playlistId: "PLfixture", text: "Video" };
     const playlist = { id: "title-1", playlistId: "PLfixture", text: "Playlist" };

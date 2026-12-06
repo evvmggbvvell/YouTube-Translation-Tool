@@ -1,5 +1,9 @@
 # 当前状态
 
+2026-12-06 · 修复视频标题翻译语义丢失及同语言混合品牌重复翻译问题：在 [utils.js](../src/shared/utils.js) 新增品牌/型号/缩写/数字感知的 `isSameLanguageTitle` 与 `hasForeignLatinProse`，修复 [local-translator.js](../src/content/local-translator.js) 对同语言含英文品牌型号（如 `iPad mini 8`、`iPhone 18 Pro`）误回退至 `en` 导致 Chrome 本地引擎截断原文的问题；在 [video-title-translation.js](../src/content/video-title-translation.js) 与 [title-translation.js](../src/background/title-translation.js) 跳过主体语言与目标语言一致的标题请求（不标记已翻译、不显示「查看原文」、不写缓存、不消耗额度），优化标题提示词禁止摘要/重写/省略并要求保留品牌型号与大小写，新增 `detectTitleAnomaly` 拦截异常截断（`ABNORMAL_TRUNCATION`）与严重语义丢失（`SEMANTIC_LOSS`），并将 [constants.js](../src/shared/constants.js) 的 `TITLE_PROMPT_VERSION` 升至 `"v2"` 自然隔离历史错误标题缓存而不清空全部翻译缓存。
+
+- `bash scripts/verify-fast.sh` 全量通过（含 `tests/title-translation-tests.js`、`tests/title-detector-tests.js`、`tests/local-translator-tests.js`、`tests/api-key-boundary-tests.js` 等全部独立 Node 测试、文档与架构检查及 `git diff --check`）。Chrome 自动化套件与真实 YouTube/真实付费模型实测未运行。
+
 2026-12-06 · 第一阶段 1A 自定义翻译指令修复：新版设置页按发送前实际模型切换指令输入状态；全局指令变化使评论与直播发送前的旧译文和在途结果失效；已提交输入尽早通过设置写入锁保存。详见[草稿翻译合同](CONTRACTS.md#草稿翻译处理器)和[归档计划](plans/archive/settings-composer-prompt-1a.md)。
 
 - `bash scripts/verify-fast.sh` 通过（31 个独立 Node 测试入口）。静音 Chrome `--composer-prompt-settings-only`、`--comment-composer-prompt-only`、`--live-chat-prompt-only` 通过，覆盖模型与存储联动、旧任务失效、切页、清空、中日韩组合输入、刷新及复位竞争。较广的 `--comment-editor-only`、`--reset-settings-only` 在未修改基线也分别停于默认模型和主题断言。全仓 Prettier 告警文件与基线相同（49 个）。未执行完整 Chrome 套件、实站或真实模型请求，浏览器强制终止仍可打断未完成写入。

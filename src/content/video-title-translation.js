@@ -1245,6 +1245,16 @@
           }
           continue;
         }
+        if (YTT.Utils?.isSameLanguageTitle?.(record.originalText, settings.targetLanguage)) {
+          rememberUnchanged(key);
+          summary.unchanged++;
+          if (trace) {
+            trace.stage = "skipped";
+            trace.skipReason = "same-language";
+            trace.classification = "unchanged";
+          }
+          continue;
+        }
         if (confirmedFiltered.has(key)) {
           summary.filtered++;
           if (trace) {
