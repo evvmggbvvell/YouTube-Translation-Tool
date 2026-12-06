@@ -85,7 +85,8 @@ async function launchChrome() {
         (arg) =>
           arg.startsWith("--playlist-description-") ||
           arg === "--miniplayer-subtitle-only" ||
-          arg === "--reset-settings-only"
+          arg === "--reset-settings-only" ||
+          arg === "--composer-prompt-settings-only"
       )
         ? [
             "--host-resolver-rules=MAP api.deepseek.com ~NOTFOUND, MAP generativelanguage.googleapis.com ~NOTFOUND"
@@ -1554,6 +1555,10 @@ async function main() {
     }
     await evaluate(settings, 'document.querySelector(\'[data-nav="content"]\').click(); true');
     await until(() => evaluate(settings, '!document.getElementById("section-content").hidden'));
+    const promptEditable = await evaluate(
+      worker,
+      "getCommentComposerLanguage().then(({ engine }) => YTT.Constants.supportsComposerCustomPrompt(engine))"
+    );
     const contentChecks = await evaluate(
       settings,
       `(() => {
@@ -1576,7 +1581,7 @@ async function main() {
       })()`
     );
     assert.deepEqual(contentChecks, {
-      editable: true,
+      editable: promptEditable,
       commentVisible: true,
       chatVisible: true,
       childBorderColors: ["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)"],
@@ -1916,6 +1921,59 @@ async function main() {
     );
   };
   await command("Fetch.enable", { patterns: [{ urlPattern: youtube + "/*" }] }, page);
+  if (process.argv.includes("--composer-prompt-settings-only")) {
+    const workerRead = (source) => evaluate(worker, source);
+    const store = (values) => workerRead(`chrome.storage.local.set(${JSON.stringify(values)})`);
+    await store({
+      modelId: "chrome-local-translator",
+      commentComposerModelId: "follow-global",
+      composerCustomPrompt: "原有指令"
+    });
+    const { targetId: settingsTarget } = await command("Target.createTarget", {
+      url: origin + "/src/settings/settings.html"
+    });
+    const settingsTab = await attach(settingsTarget);
+    const readSettings = (source) => evaluate(settingsTab, source);
+    await until(() => readSettings('document.getElementById("modelId")?.disabled === false'));
+    await readSettings(`document.querySelector('[data-nav="content"]').click(); true`);
+    const snapshot = () =>
+      readSettings(`(() => {
+        const input = document.getElementById("composerCustomPrompt");
+        const hint = document.getElementById("composerCustomPromptLocalHint");
+        return { value: input.value, disabled: input.disabled, hint: hint.hidden ? "" : hint.textContent };
+      })()`);
+    const expectPrompt = async (disabled, hint = "") => {
+      await until(async () => {
+        const state = await snapshot();
+        return state.disabled === disabled && state.hint === hint;
+      });
+      assert.equal((await snapshot()).value, "原有指令");
+    };
+    const localHint = "当前使用 Chrome 本地翻译，不支持自定义指令。";
+    await expectPrompt(true, localHint);
+    await store({ commentComposerModelId: "deepseek-flash" });
+    await expectPrompt(false);
+    await store({ modelId: "deepseek-flash", commentComposerModelId: "chrome-local-translator" });
+    await expectPrompt(true, localHint);
+    await store({ commentComposerModelId: "follow-global" });
+    await expectPrompt(false);
+    await readSettings(`(() => {
+      const model = document.getElementById("modelId");
+      model.value = "chrome-local-translator";
+      model.dispatchEvent(new Event("change"));
+      return true;
+    })()`);
+    await expectPrompt(true, localHint);
+    await store({ uiLanguage: "en" });
+    await expectPrompt(
+      true,
+      "Chrome local translation is active and does not support custom instructions."
+    );
+    console.log(
+      "Composer prompt settings: effective engine, locale and preserved instructions passed"
+    );
+    return;
+  }
   if (process.argv.includes("--reset-settings-only")) {
     await testResetSettings({
       origin,

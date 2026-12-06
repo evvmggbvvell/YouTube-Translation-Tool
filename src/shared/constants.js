@@ -231,6 +231,17 @@
     return normalized.slice(0, COMPOSER_CUSTOM_PROMPT_LIMIT).trimEnd();
   }
 
+  function resolveComposerEngine(commentComposerModelId, globalModelId) {
+    const fallback = YTT.Constants.DEFAULT_COMMENT_COMPOSER_MODEL_ID;
+    return commentComposerModelId === FOLLOW_GLOBAL_MODEL_ID
+      ? Object.hasOwn(YTT.Constants.TRANSLATION_MODELS, globalModelId)
+        ? globalModelId
+        : fallback
+      : isTranslationEngine(commentComposerModelId)
+        ? commentComposerModelId
+        : fallback;
+  }
+
   function supportsComposerCustomPrompt(modelId) {
     return (
       typeof modelId === "string" &&
@@ -317,6 +328,7 @@
     DEFAULT_COMPOSER_CUSTOM_PROMPT: "",
     COMPOSER_CUSTOM_PROMPT_LIMIT,
     normalizeComposerCustomPrompt,
+    resolveComposerEngine,
     supportsComposerCustomPrompt,
     DEFAULT_COMMENT_COMPOSER_SETTINGS: Object.freeze({ commentComposerEnabled: true }),
     DEFAULT_CHAT_COMPOSER_SETTINGS: Object.freeze({ chatComposerEnabled: true }),

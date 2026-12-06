@@ -134,6 +134,7 @@
   const commentComposerLanguageRow = document.getElementById("commentComposerLanguageRow");
   const chatComposerLanguageRow = document.getElementById("chatComposerLanguageRow");
   const composerCustomPromptInput = document.getElementById("composerCustomPrompt");
+  const composerCustomPromptLocalHint = document.getElementById("composerCustomPromptLocalHint");
   const titleTranslateEnabled = document.getElementById("titleTranslateEnabled");
   const titleTranslateStatus = document.getElementById("titleTranslateStatus");
 
@@ -635,6 +636,22 @@
     modelStatus.textContent = locale.text("此引擎暂未接入，请选择 DeepSeek 或 Chrome 本地翻译。");
   }
 
+  function renderComposerPromptAvailability() {
+    const engine = constants.resolveComposerEngine(commentComposerModel.value, model.value);
+    composerCustomPromptInput.disabled =
+      model.disabled || !constants.supportsComposerCustomPrompt(engine);
+    const local = engine === constants.CHROME_LOCAL_MODEL_ID;
+    composerCustomPromptLocalHint.hidden = !local;
+    composerCustomPromptLocalHint.textContent = locale.text(
+      "当前使用 Chrome 本地翻译，不支持自定义指令。"
+    );
+    if (local) {
+      composerCustomPromptInput.setAttribute("aria-describedby", composerCustomPromptLocalHint.id);
+    } else {
+      composerCustomPromptInput.removeAttribute("aria-describedby");
+    }
+  }
+
   function renderProviderSummary() {
     const ds = configured === null ? "…" : locale.text(configured ? "已配置" : "未配置");
     const gm =
@@ -1025,6 +1042,7 @@
     renderGeminiKey();
     renderModel();
     renderLiveChatEngine();
+    renderComposerPromptAvailability();
     showError(settingsError);
     if (resetPositionStatusText) {
       resetButtonPositionStatus.textContent = locale.text(resetPositionStatusText);
@@ -1073,6 +1091,7 @@
         }
         renderModel();
         if (control === model) {
+          renderComposerPromptAvailability();
           renderLiveChatEngine();
         }
         saveSetting(control.id, value);
@@ -1086,6 +1105,7 @@
         (option) => option.value === commentComposerModel.value
       )
     ) {
+      renderComposerPromptAvailability();
       saveSetting(commentComposerModel.id, commentComposerModel.value);
     }
   });
@@ -1281,6 +1301,9 @@
         id === constants.FOLLOW_GLOBAL_MODEL_ID
           ? id
           : defaults.commentComposerModelId;
+    }
+    if (changes.modelId || changes.commentComposerModelId) {
+      renderComposerPromptAvailability();
     }
     if (changes.targetLanguage) {
       const code = changes.targetLanguage.newValue;
@@ -1545,7 +1568,6 @@
       chatComposerTarget,
       commentComposerEnabled,
       chatComposerEnabled,
-      composerCustomPromptInput,
       titleTranslateEnabled,
       commentTarget,
       liveChatTarget,
@@ -1573,6 +1595,7 @@
       .forEach((control) => {
         control.disabled = false;
       });
+    renderComposerPromptAvailability();
     refreshKey();
     refreshGeminiKey();
     refreshUsage();

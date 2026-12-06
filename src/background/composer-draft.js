@@ -1,17 +1,7 @@
 (function () {
   "use strict";
 
-  function resolveEngine(commentComposerModelId, globalModelId) {
-    const constants = YTT.Constants;
-    const fallback = constants.DEFAULT_COMMENT_COMPOSER_MODEL_ID;
-    return commentComposerModelId === constants.FOLLOW_GLOBAL_MODEL_ID
-      ? Object.hasOwn(constants.TRANSLATION_MODELS, globalModelId)
-        ? globalModelId
-        : fallback
-      : constants.isTranslationEngine(commentComposerModelId)
-        ? commentComposerModelId
-        : fallback;
-  }
+  const { resolveComposerEngine: resolveEngine } = YTT.Constants;
 
   function validCustomPrompt(value, limit) {
     return (

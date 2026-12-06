@@ -881,6 +881,11 @@
       "カスタム翻訳指示",
       "사용자 지정 번역 지침"
     ],
+    "当前使用 Chrome 本地翻译，不支持自定义指令。": [
+      "Chrome local translation is active and does not support custom instructions.",
+      "Chrome のローカル翻訳を使用中です。カスタム指示には対応していません。",
+      "현재 Chrome 로컬 번역을 사용 중이며 사용자 지정 지침을 지원하지 않습니다."
+    ],
     "指导 AI 按照指定的语气、风格和表达习惯进行翻译。": [
       "Guide the AI to translate with your preferred tone, style, and phrasing.",
       "指定した口調・スタイル・表現で翻訳するよう AI に指示します。",
