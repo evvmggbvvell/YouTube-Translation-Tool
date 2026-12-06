@@ -519,10 +519,10 @@
       ? locale.text("剩余 {0} MB", Math.max(0, max - used).toFixed(2))
       : "";
     const types = [
-      ["cacheTitles", "标题"],
-      ["cacheComments", "评论"],
-      ["cacheSubtitles", "字幕"],
-      [null, "社区帖子"]
+      ["cacheTitles", "视频、播放列表及章节标题与频道名称"],
+      ["cacheComments", "评论与回复"],
+      ["cacheSubtitles", "视频字幕与外部字幕译文"],
+      [null, "视频简介、频道说明与社区帖子"]
     ]
       .filter(([id]) => !id || document.getElementById(id).checked)
       .map(([, label]) => locale.text(label));
@@ -547,8 +547,17 @@
     }
     const fileMB = (stats.fileBytes || 0) / (1024 * 1024);
     const cacheMB = (stats.translationBytes || 0) / (1024 * 1024);
-    externalFilesUsage.textContent = `${stats.fileCount || 0} (${fileMB.toFixed(2)} MB)`;
-    externalCacheUsage.textContent = `${cacheMB.toFixed(2)} MB`;
+    externalFilesUsage.textContent = locale.text(
+      "{0} 个文件，{1} 个视频关联（{2} MB）",
+      stats.fileCount,
+      stats.bindingCount,
+      fileMB.toFixed(2)
+    );
+    externalCacheUsage.textContent = locale.text(
+      "{0} 条译文缓存（{1} MB）",
+      stats.translationCount,
+      cacheMB.toFixed(2)
+    );
   }
 
   async function refreshUsage() {

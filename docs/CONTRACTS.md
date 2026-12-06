@@ -344,6 +344,8 @@ Controller 的 `translateAllForExport()` 只负责补齐译文；同一在途导
 
 ## 持久缓存
 
+- 普通缓存按总开关及场景分类控制。标题分类涵盖视频、播放列表和章节标题及频道名称；评论分类涵盖评论与回复；字幕分类涵盖视频字幕，也控制独立计量的外部字幕译文缓存。视频简介、频道说明及社区帖子只依赖总开关。普通统计接口返回占用字节；外部统计接口分别返回文件数、绑定数、译文条目数与文件和译文字节。普通与外部字幕译文使用相同的容量和清理策略设置，各自在自己的存储范围执行淘汰，外部字幕原始文件不参与自动淘汰。
+
 - [translation-cache.js](../src/background/translation-cache.js) 管 IndexedDB、容量与两级代次；[subtitle-cache.js](../src/background/subtitle-cache.js) 管字幕 descriptor 键、业务数据清洗、读写合并、旧 local 迁移及清理协调。Worker 经经典 `importScripts` 在 IDB 模块之后加载适配器模块，创建唯一生产实例，并保留消息授权与清空成功后的标签页通知。适配器没有消息监听器，不调用模型。
 - `descriptorKey(descriptor)` 沿用 `ystTranslation:` 和 8 个 URI 编码字段的原顺序：视频、轨道、内容哈希、源语言、模型、目标语言、解析器版本、提示词版本。每个字段仍为非空且不超过 100 字符的字符串；不改变既有宽松校验。`matchesDescriptor(descriptor, message, settings)` 保留原字幕批次的关联校验，轨道和内容哈希由 descriptor 键隔离，不重新读取前端字幕或重算在线请求的哈希。前端 descriptor 生成与 `YTT.Utils.captionHash` 保持原位置。
 - `createAdapter({ isTranslation })` 返回 `cacheGet`、`cacheMerge`、`mergeSubtitleEntry`、`cacheGetCaptions`、`cacheDelete`、`translationCacheStatus`、`clearTranslationCache`。迁移 Promise 与清理屏障封装在实例内；生产调用必须复用 Worker 的同一实例。标题（含章节）、简介、评论和帖子的键由各自处理器维护。简介缓存详见[视频简介与快捷收起](#视频简介与快捷收起)。通用 `cacheIdentity` 同时用于请求与会话授权字段，继续留在 Worker。
