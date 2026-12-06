@@ -86,7 +86,8 @@ async function launchChrome() {
           arg.startsWith("--playlist-description-") ||
           arg === "--miniplayer-subtitle-only" ||
           arg === "--reset-settings-only" ||
-          arg === "--composer-prompt-settings-only"
+          arg === "--composer-prompt-settings-only" ||
+          arg === "--comment-composer-prompt-only"
       )
         ? [
             "--host-resolver-rules=MAP api.deepseek.com ~NOTFOUND, MAP generativelanguage.googleapis.com ~NOTFOUND"
@@ -5929,7 +5930,8 @@ async function main() {
     });
     return;
   }
-  if (commentEditorOnly || process.argv.includes("--comment-composer-only")) {
+  const commentPromptOnly = process.argv.includes("--comment-composer-prompt-only");
+  if (commentPromptOnly || commentEditorOnly || process.argv.includes("--comment-composer-only")) {
     const composerCredential = randomUUID();
     await evaluate(worker, `updateApiKey(${JSON.stringify(composerCredential)})`);
     const { targetId: composerOptions } = await command("Target.createTarget", {
@@ -5950,10 +5952,11 @@ async function main() {
       until,
       credential: composerCredential,
       videoId: currentId,
-      reload: () => command("Page.reload", {}, page)
+      reload: () => command("Page.reload", {}, page),
+      promptOnly: commentPromptOnly
     });
     await command("Target.closeTarget", { targetId: composerOptions });
-    if (!commentEditorOnly) {
+    if (!commentPromptOnly && !commentEditorOnly) {
       await liveChat(true);
     }
     return;

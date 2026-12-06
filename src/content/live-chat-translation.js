@@ -1473,7 +1473,13 @@
       return;
     }
     if (message?.type === codes.CHAT_COMPOSER_SETTINGS_CHANGED) {
-      syncComposerEnabled();
+      if (message.globalPromptChanged) {
+        if (YTT.Constants.supportsComposerCustomPrompt(engine)) {
+          mounted?.invalidate();
+        }
+      } else {
+        syncComposerEnabled();
+      }
       return;
     }
     if (message?.type === codes.SETTINGS_UPDATED && message.resetRevision) {

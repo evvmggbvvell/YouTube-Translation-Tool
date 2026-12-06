@@ -235,6 +235,10 @@ if (chrome.storage.onChanged) {
         type: YTT.Messages.COMMENT_COMPOSER_SETTINGS_CHANGED,
         globalPromptChanged: true
       });
+      messages.push({
+        type: YTT.Messages.CHAT_COMPOSER_SETTINGS_CHANGED,
+        globalPromptChanged: true
+      });
     }
     if ("uiLanguage" in changes) {
       messages.push({ type: YTT.Messages.COMMENT_COMPOSER_SETTINGS_CHANGED, localeChanged: true });

@@ -664,6 +664,45 @@ export async function testLiveChat({
     assert.equal(await copyVisible(), true);
     assert.equal(await read(`!${node(prompt)}.hidden`), true);
     assert.equal(await readWorker("chatRequests.length"), 1);
+
+    const editGlobalPrompt = (composerCustomPrompt) =>
+      readWorker(`chrome.storage.local.set(${JSON.stringify({ composerCustomPrompt })})`);
+    const requests = () => readWorker("chatRequests.length");
+    const copies = await world("fixtureCopies.slice()");
+    await editGlobalPrompt("第一条全局指令");
+    await until(() => read(`${node(preview)}.hidden`));
+    assert.equal(await requests(), 1);
+    assert.deepEqual(await world("fixtureCopies"), copies);
+    assert.equal(await read(`${node(original)}.innerText`), "Chat prompt draft");
+
+    await readWorker("holdChat = true; true");
+    await click(translate);
+    await until(() => readWorker('chatRequests.length === 2 && typeof releaseChat === "function"'));
+    assert.match(await readWorker("chatRequests.at(-1).messages[0].content"), /第一条全局指令/);
+    await editGlobalPrompt("最新全局指令");
+    await until(() => read(`!${node(translate)}.disabled`));
+    await readWorker('holdChat = false; chatOutput = "迟到的旧译文"; releaseChat(); true');
+    await delay(150);
+    assert.equal(await requests(), 2);
+    assert.equal(await read(`${node(preview)}.hidden`), true);
+    assert.deepEqual(await world("fixtureCopies"), copies);
+    assert.equal(await read(`${node(original)}.innerText`), "Chat prompt draft");
+    assert.equal(await read("sent"), 0);
+
+    await readWorker('chatOutput = "当前译文"; true');
+    await click(translate);
+    await until(() => read(`${node(preview)}.textContent.includes("当前译文")`));
+    const currentPrompt = await readWorker("chatRequests.at(-1).messages[0].content");
+    assert.match(currentPrompt, /最新全局指令/);
+    assert.match(currentPrompt, /简短自然/);
+    await editGlobalPrompt("  最新全局指令  ");
+    await delay(150);
+    assert.equal(await read(`${node(preview)}.textContent.includes("当前译文")`), true);
+    assert.equal(await requests(), 3);
+    assert.deepEqual(await world("fixtureCopies"), [...copies, "当前译文"]);
+    console.log(
+      "Live chat global prompt invalidation, late response and no automatic effects passed"
+    );
     await click(emojiControl + " button");
     await until(() => read(`!${node(emojiPicker)}.hidden`));
     assert.equal(await read(`!${node(prompt)}.hidden`), true);

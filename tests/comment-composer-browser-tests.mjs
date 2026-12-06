@@ -155,7 +155,8 @@ export async function testComposer({
   until,
   credential,
   videoId,
-  reload
+  reload,
+  promptOnly = false
 }) {
   await command("Target.activateTarget", { targetId });
   const click = async (selector) => {
@@ -187,6 +188,12 @@ export async function testComposer({
     })()`);
 
   await until(() => readSettings('!document.querySelector("#commentComposerModelId").disabled'));
+  if (promptOnly) {
+    await readWorker('chrome.storage.local.set({ commentComposerModelId: "deepseek-flash" })');
+    await until(() =>
+      readSettings('document.querySelector("#commentComposerModelId").value === "deepseek-flash"')
+    );
+  }
   assert.deepEqual(
     await readSettings(`Array.from(document.querySelector("#commentComposerModelId").options,
       ({value, text}) => [value, text])`),
@@ -270,6 +277,46 @@ export async function testComposer({
   // 打开主评论框并核对原生融合结构与无旧独立面板
   await click("#placeholder");
   await until(async () => (await countComposers()) === 1);
+  if (promptOnly) {
+    const setGlobalPrompt = (composerCustomPrompt) =>
+      readWorker(`chrome.storage.local.set(${JSON.stringify({ composerCustomPrompt })})`);
+    const prompt = mainSelector(".ytt-custom-prompt-btn");
+    const native = mainSelector("#contenteditable-root");
+    await setNativeText("Comment draft");
+    await click(prompt);
+    await command("Input.insertText", { text: "保留单次指令" }, page);
+    await submit();
+    await until(async () => (await countRequests()) === 1);
+    await respond("旧译文");
+    await until(async () => !(await resultHidden()));
+
+    await setGlobalPrompt("第一条全局指令");
+    await until(resultHidden);
+    assert.equal(await countRequests(), 1);
+    await submit();
+    await until(async () => (await countRequests()) === 2);
+    assert.match((await readWorker("draftRequests.at(-1)")).prompt, /第一条全局指令/);
+    await setGlobalPrompt("最新全局指令");
+    await until(() => read(`!document.querySelector("${mainSelector(inlineTranslate)}").disabled`));
+    await respond("迟到的旧译文");
+    await submit();
+    await until(async () => (await countRequests()) === 3);
+    const request = await readWorker("draftRequests.at(-1)");
+    assert.match(request.prompt, /最新全局指令/);
+    assert.match(request.prompt, /保留单次指令/);
+    await respond("当前译文");
+    await until(async () => !(await resultHidden()));
+    await setGlobalPrompt(" 最新全局指令 ");
+    assert.equal(await countRequests(), 3);
+    assert.equal(await read(`document.querySelector("${native}").textContent`), "Comment draft");
+    assert.equal(await read("window.fixturePosted ?? null"), null);
+    assert.match(
+      await read(`document.querySelector("${mainSelector(inlineText)}").textContent`),
+      /当前译文/
+    );
+    console.log("Comment global prompt invalidation, latest prompt and native draft passed");
+    return;
+  }
   assert.equal(await read(`document.querySelectorAll("${legacyPanel}").length`), 0);
   assert.equal(
     await read(
