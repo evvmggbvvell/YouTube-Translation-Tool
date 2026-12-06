@@ -1973,6 +1973,117 @@ async function main() {
     console.log(
       "Composer prompt settings: effective engine, locale and preserved instructions passed"
     );
+
+    const input = 'document.getElementById("composerCustomPrompt")';
+    const draft = (value) =>
+      `(() => {
+        const input = ${input};
+        input.focus();
+        input.value = ${JSON.stringify(value)};
+        input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+        return true;
+      })()`;
+    const readStoredPrompt = () =>
+      workerRead(
+        'chrome.storage.local.get("composerCustomPrompt").then(s => s.composerCustomPrompt)'
+      );
+    const expectStoredPrompt = (value) => until(async () => (await readStoredPrompt()) === value);
+    const holdSettingsLock = async () => {
+      await workerRead(`globalThis.releasePromptWrite = null;
+        YTT.SettingsWrites.run(() => new Promise(resolve => { releasePromptWrite = resolve; }));
+        true`);
+      await until(() => workerRead('typeof releasePromptWrite === "function"'));
+    };
+    const releaseSettingsLock = () => workerRead("releasePromptWrite(); true");
+    const settledSettingsWrites = () => workerRead("YTT.SettingsWrites.run(() => true)");
+
+    await store({ commentComposerModelId: "deepseek-flash" });
+    await expectPrompt(false);
+    await readSettings(`globalThis.fixturePromptWrites = [];
+      const setPromptSettings = chrome.storage.local.set.bind(chrome.storage.local);
+      chrome.storage.local.set = (values) => {
+        if (Object.hasOwn(values, "composerCustomPrompt")) {
+          fixturePromptWrites.push(values.composerCustomPrompt);
+        }
+        return setPromptSettings(values);
+      };
+      true`);
+
+    await holdSettingsLock();
+    await readSettings(draft("旧的未写入内容"));
+    await readSettings(draft("  最新自动保存  "));
+    await readSettings(`document.querySelector('[data-nav="general"]').click(); true`);
+    assert.equal(await readStoredPrompt(), "原有指令");
+    await releaseSettingsLock();
+    await expectStoredPrompt("最新自动保存");
+    await readSettings(`document.querySelector('[data-nav="content"]').click(); true`);
+    await readSettings(draft(" 最新自动保存 "));
+    await readSettings(`${input}.blur(); true`);
+    await settledSettingsWrites();
+    assert.deepEqual(await readSettings("fixturePromptWrites"), ["最新自动保存"]);
+    assert.equal((await snapshot()).value, "最新自动保存");
+
+    let previousPrompt = "最新自动保存";
+    for (const [composing, committed] of [
+      ["zhiling", "中文指令"],
+      ["にほん", "日本語"],
+      ["ㅎㅏㄴ", "한국어"]
+    ]) {
+      await readSettings(`${input}.focus(); ${input}.select(); true`);
+      await command(
+        "Input.imeSetComposition",
+        { text: composing, selectionStart: composing.length, selectionEnd: composing.length },
+        settingsTab
+      );
+      await settledSettingsWrites();
+      assert.equal(await readStoredPrompt(), previousPrompt);
+      assert.equal((await snapshot()).value, composing);
+      await command("Input.insertText", { text: committed }, settingsTab);
+      await expectStoredPrompt(committed);
+      previousPrompt = committed;
+    }
+
+    await readSettings(draft(""));
+    await readSettings(`${input}.blur(); true`);
+    await expectStoredPrompt("");
+    await readSettings(draft("刷新前的最后输入"));
+    await command("Page.reload", {}, settingsTab);
+    await until(() => readSettings('document.getElementById("modelId")?.disabled === false'));
+    await expectStoredPrompt("刷新前的最后输入");
+    assert.equal((await snapshot()).value, "刷新前的最后输入");
+
+    await holdSettingsLock();
+    await readSettings(`globalThis.fixtureResetReply = null;
+      chrome.runtime.sendMessage({type: YTT.Messages.RESET_DEFAULT_SETTINGS}).then(reply => {
+        fixtureResetReply = reply;
+      });
+      true`);
+    await until(() =>
+      workerRead(
+        'navigator.locks.query().then(({ pending }) => pending.some(lock => lock.name === "ytt-settings-write"))'
+      )
+    );
+    await readSettings(`document.querySelector('[data-nav="content"]').click(); true`);
+    await readSettings(draft("等待中的旧设置"));
+    await releaseSettingsLock();
+    await until(() => readSettings("fixtureResetReply?.ok === true"));
+    await settledSettingsWrites();
+    assert.equal(await readStoredPrompt(), "");
+    await until(async () => (await snapshot()).value === "");
+
+    await store({ commentComposerModelId: "deepseek-flash" });
+    await until(async () => (await snapshot()).disabled === false);
+    await holdSettingsLock();
+    await readSettings(draft("离开新版前的最后输入"));
+    await readSettings(`document.querySelector('[data-nav="general"]').click();
+      document.getElementById("switchToLegacySettings").click(); true`);
+    assert.equal(await readSettings("location.pathname"), "/src/settings/settings.html");
+    await releaseSettingsLock();
+    await expectStoredPrompt("离开新版前的最后输入");
+    await until(() => readSettings('location.pathname === "/src/settings/legacy-settings.html"'));
+    console.log(
+      "Composer prompt settings: rapid navigation, deduplication, IME, clear, reload and reset passed"
+    );
     return;
   }
   if (process.argv.includes("--reset-settings-only")) {

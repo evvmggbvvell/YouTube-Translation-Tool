@@ -1,5 +1,9 @@
 # 当前状态
 
+2026-12-06 · 第一阶段 1A 自定义翻译指令修复：新版设置页按发送前实际模型切换指令输入状态；全局指令变化使评论与直播发送前的旧译文和在途结果失效；已提交输入尽早通过设置写入锁保存。详见[草稿翻译合同](CONTRACTS.md#草稿翻译处理器)和[归档计划](plans/archive/settings-composer-prompt-1a.md)。
+
+- `bash scripts/verify-fast.sh` 通过（31 个独立 Node 测试入口）。静音 Chrome `--composer-prompt-settings-only`、`--comment-composer-prompt-only`、`--live-chat-prompt-only` 通过，覆盖模型与存储联动、旧任务失效、切页、清空、中日韩组合输入、刷新及复位竞争。较广的 `--comment-editor-only`、`--reset-settings-only` 在未修改基线也分别停于默认模型和主题断言。全仓 Prettier 告警文件与基线相同（49 个）。未执行完整 Chrome 套件、实站或真实模型请求，浏览器强制终止仍可打断未完成写入。
+
 2026-12-05 · 新版独立设置页支持[恢复默认设置](CONTRACTS.md#恢复默认设置)。经过确认后恢复普通偏好，保留凭据、缓存及其配置和导入数据。批量写入与悬浮按钮位置移除分别确认结果，已有窗口按存储事件同步，旧编辑按持久修订失效。
 
 - `bash scripts/verify-fast.sh` 及静音 Chrome `--reset-settings-only` 通过。覆盖四语深浅色、二次确认、连续确认及部分失败和重试、授权、跨窗口和播放器面板写入竞争、刷新与重启、模拟凭据和真实 IndexedDB 夹具、旧本地缓存及导入资源保护。恢复期间模拟 Worker 的模型网络请求和本地翻译任务均为零。真实 YouTube、付费模型及语言包实际下载未纳入本次测试。

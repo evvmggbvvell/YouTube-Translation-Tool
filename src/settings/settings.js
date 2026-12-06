@@ -248,6 +248,9 @@
   let resetPositionStatusText = "";
   const displayControls = [commentDisplay, postDisplay];
   const pendingDisplays = new Set();
+  let storedComposerPrompt = defaults.composerCustomPrompt;
+  let composerPromptEdit;
+  let composerPromptCompositionRevision;
 
   if (aboutVersion && chrome.runtime.getManifest) {
     aboutVersion.textContent = chrome.runtime.getManifest().version || "-";
@@ -260,6 +263,9 @@
     }
     if (activeView === "subtitles" && viewId !== "subtitles") {
       subtitlePanelHandle?.flushPosition?.();
+    }
+    if (activeView !== viewId) {
+      void flushComposerPrompt();
     }
     activeView = viewId;
     const parentNav = SUBPAGE_PARENTS[viewId] || viewId;
@@ -295,8 +301,13 @@
   openProvidersSubpage.addEventListener("click", () => showView("providers"));
   openDeveloperTools.addEventListener("click", () => showView("developer-tools"));
 
-  switchToLegacySettings.addEventListener("click", () => {
+  switchToLegacySettings.addEventListener("click", async () => {
     subtitlePanelHandle?.flushPosition?.();
+    while (composerPromptEdit?.revision === resetRevision) {
+      if ((await flushComposerPrompt()) === false) {
+        return;
+      }
+    }
     window.location.replace(chrome.runtime.getURL("src/settings/legacy-settings.html"));
   });
 
@@ -1157,48 +1168,88 @@
     void saveSetting("chatComposerEnabled", next);
   });
 
-  if (composerCustomPromptInput) {
-    composerCustomPromptInput.maxLength = constants.COMPOSER_CUSTOM_PROMPT_LIMIT;
-    let promptSaveTimer = null;
-    let promptEdit;
-
-    const flushComposerCustomPrompt = (syncValue = false) => {
-      if (promptSaveTimer) {
-        clearTimeout(promptSaveTimer);
-        promptSaveTimer = null;
-      }
-      if (!promptEdit || promptEdit.revision !== resetRevision) {
-        return;
-      }
-      const normalized = constants.normalizeComposerCustomPrompt(composerCustomPromptInput.value);
-      if (syncValue && composerCustomPromptInput.value !== normalized) {
-        composerCustomPromptInput.value = normalized;
-      }
-      if (promptEdit.saved !== normalized) {
-        promptEdit.saved = normalized;
-        void saveSetting("composerCustomPrompt", normalized, promptEdit.revision);
-      }
-    };
-
-    composerCustomPromptInput.addEventListener("input", () => {
-      promptEdit = { revision: resetRevision };
-      if (promptSaveTimer) {
-        clearTimeout(promptSaveTimer);
-      }
-      promptSaveTimer = setTimeout(() => {
-        promptSaveTimer = null;
-        flushComposerCustomPrompt(false);
-      }, 300);
-    });
-
-    composerCustomPromptInput.addEventListener("change", () => {
-      flushComposerCustomPrompt(true);
-    });
-
-    composerCustomPromptInput.addEventListener("blur", () => {
-      flushComposerCustomPrompt(true);
-    });
+  function flushComposerPrompt() {
+    const edit = composerPromptEdit;
+    if (!edit || edit.revision !== resetRevision) {
+      return;
+    }
+    if (!edit.promise) {
+      edit.promise = writes
+        .guarded(edit.revision, async () => {
+          const stored = await chrome.storage.local.get({
+            composerCustomPrompt: defaults.composerCustomPrompt
+          });
+          const current = constants.normalizeComposerCustomPrompt(stored.composerCustomPrompt);
+          // 较新的输入可以在等待设置锁或读取存储时替换这一笔编辑。
+          if (composerPromptEdit === edit && current !== edit.value) {
+            await chrome.storage.local.set({ composerCustomPrompt: edit.value });
+          }
+        })
+        .then((result) => {
+          if (composerPromptEdit === edit) {
+            composerPromptEdit = undefined;
+            if (!result?.stale) {
+              storedComposerPrompt = edit.value;
+              showError("");
+            }
+          }
+          return true;
+        })
+        .catch(() => {
+          edit.promise = undefined;
+          if (composerPromptEdit === edit) {
+            showError("设置保存失败");
+            return false;
+          }
+          return true;
+        });
+    }
+    return edit.promise;
   }
+
+  function recordComposerPromptEdit() {
+    const value = constants.normalizeComposerCustomPrompt(composerCustomPromptInput.value);
+    if (!composerPromptEdit || composerPromptEdit.value !== value) {
+      composerPromptEdit = { value, revision: resetRevision };
+    }
+    void flushComposerPrompt();
+  }
+
+  function commitComposerPromptField() {
+    if (composerPromptCompositionRevision === undefined) {
+      composerCustomPromptInput.value = composerPromptEdit?.value ?? storedComposerPrompt;
+    }
+    void flushComposerPrompt();
+  }
+
+  composerCustomPromptInput.maxLength = constants.COMPOSER_CUSTOM_PROMPT_LIMIT;
+  composerCustomPromptInput.addEventListener("compositionstart", () => {
+    composerPromptCompositionRevision = resetRevision;
+  });
+  composerCustomPromptInput.addEventListener("compositionend", () => {
+    const revision = composerPromptCompositionRevision;
+    composerPromptCompositionRevision = undefined;
+    if (revision === resetRevision) {
+      recordComposerPromptEdit();
+    } else {
+      composerCustomPromptInput.value = storedComposerPrompt;
+    }
+  });
+  composerCustomPromptInput.addEventListener("input", (event) => {
+    if (!event.isComposing && composerPromptCompositionRevision === undefined) {
+      recordComposerPromptEdit();
+    }
+  });
+  composerCustomPromptInput.addEventListener("change", commitComposerPromptField);
+  composerCustomPromptInput.addEventListener("blur", commitComposerPromptField);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      void flushComposerPrompt();
+    }
+  });
+  window.addEventListener("pagehide", () => {
+    void flushComposerPrompt();
+  });
 
   for (const control of displayControls) {
     const name = control.id;
@@ -1329,12 +1380,18 @@
       chatComposerEnabled.checked = changes.chatComposerEnabled.newValue !== false;
       renderComposerVisibility();
     }
-    if (changes.composerCustomPrompt && composerCustomPromptInput) {
-      const normalized = constants.normalizeComposerCustomPrompt(
-        changes.composerCustomPrompt.newValue
-      );
-      if (document.activeElement !== composerCustomPromptInput) {
-        composerCustomPromptInput.value = normalized;
+    if (changes.composerCustomPrompt || changes[writes.revisionKey]) {
+      if (changes.composerCustomPrompt) {
+        storedComposerPrompt = constants.normalizeComposerCustomPrompt(
+          changes.composerCustomPrompt.newValue
+        );
+      }
+      if (
+        composerPromptCompositionRevision === undefined &&
+        !composerPromptEdit &&
+        (changes[writes.revisionKey] || document.activeElement !== composerCustomPromptInput)
+      ) {
+        composerCustomPromptInput.value = storedComposerPrompt;
       }
     }
     let titleUpdated = false;
@@ -1537,6 +1594,7 @@
         }
         if (updates[writes.revisionKey]) {
           resetRevision = updates[writes.revisionKey].newValue;
+          composerPromptEdit = undefined;
           pendingDisplays.clear();
           widthEditing = false;
           void refreshStoredSettings().catch(() => showError("设置读取失败"));
