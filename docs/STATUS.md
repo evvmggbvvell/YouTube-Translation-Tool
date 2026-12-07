@@ -1,5 +1,9 @@
 # 当前状态
 
+2026-12-07 · 新版设置页「内容翻译」侧边栏图标优化：将 [settings.html](../src/settings/settings.html) 中 `data-nav="content"` 的侧边栏 SVG 替换为左对齐不等长文本横线路径（`<path d="M4 6h16M4 10h10M4 14h16M4 18h10"></path>`），移除矩形外框，沿用 `.nav-icon` 既有尺寸、描边、圆润线端、`currentColor` 继承、深浅色与悬停/选中态；其余侧边栏图标、文字、布局、旧版设置及翻译逻辑均未修改。
+
+- `bash scripts/verify-fast.sh` 全量通过（含 `check-docs.js`、`check-architecture.js`、全部独立 Node 单元测试及 `git diff --check`）。未运行 Chrome 自动化套件、真实 YouTube 或真实模型请求，视觉效果待用户验收。
+
 2026-12-07 · 新版设置页字幕外观重置按钮调整：在 [settings.js](../src/settings/settings.js) `loadPanel()` 中将 `#resetAppearance` 文案改为「重置外观」并移入「字幕外观」分组 `.group-header-row` 右侧，复用 `btn-secondary`、`btn-compact` 与 `createSubtitleGroup` 布局并移除内部 `.appearance-heading` 及 [settings.css](../src/settings/settings.css) 中对应的冗余规则；在 [ui-language.js](../src/shared/ui-language.js) 补充「重置外观」四语词条，保留原有重置逻辑、播放器面板与旧版设置不变。
 
 - `bash scripts/verify-fast.sh` 与公共静音 Chrome `--settings-2f-only` 通过，覆盖 `640/800/1280/1920px`、双布局、深浅色、四语文案与标题行样式/对齐/间距一致性校验。未运行全量 Chrome 套件、真实 YouTube 或真实模型请求。
