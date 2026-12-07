@@ -2236,6 +2236,47 @@ async function main() {
         await readSettings('!document.getElementById("appearanceSettings").hidden'),
         true
       );
+      const resetLabels = {
+        en: "Reset appearance",
+        ja: "外観をリセット",
+        "zh-CN": "重置外观",
+        ko: "모양 초기화"
+      };
+      assert.deepEqual(
+        await readSettings(`(() => {
+        const posBtn = document.getElementById("resetPosition");
+        const appBtn = document.getElementById("resetAppearance");
+        const posRow = posBtn.closest(".group-header-row");
+        const appRow = appBtn.closest(".group-header-row");
+        const posCss = getComputedStyle(posBtn);
+        const appCss = getComputedStyle(appBtn);
+        const appRect = appBtn.getBoundingClientRect();
+        const titleRect = appRow.querySelector(".group-title").getBoundingClientRect();
+        return {
+          inHeader: !!appRow && appBtn.parentElement === appRow &&
+            appRow.nextElementSibling.contains(document.getElementById("appearanceSettings")),
+          noInnerHeading: !document.querySelector(".subtitle-mount .appearance-heading"),
+          text: appBtn.textContent,
+          sameStyle: posCss.height === appCss.height &&
+            posCss.padding === appCss.padding &&
+            posCss.fontSize === appCss.fontSize &&
+            posCss.fontWeight === appCss.fontWeight &&
+            posCss.borderRadius === appCss.borderRadius &&
+            posCss.backgroundColor === appCss.backgroundColor,
+          sameGap: posRow.nextElementSibling.getBoundingClientRect().top - posRow.getBoundingClientRect().bottom ===
+            appRow.nextElementSibling.getBoundingClientRect().top - appRow.getBoundingClientRect().bottom,
+          aligned: Math.abs((appRect.top + appRect.height / 2) - (titleRect.top + titleRect.height / 2)) <= 1
+        };
+      })()`),
+        {
+          inHeader: true,
+          noInnerHeading: true,
+          text: resetLabels[locale],
+          sameStyle: true,
+          sameGap: true,
+          aligned: true
+        }
+      );
       assert.equal(await fits(), true, `subtitles ${width}/${locale}`);
 
       await view("data");

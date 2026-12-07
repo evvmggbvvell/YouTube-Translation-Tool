@@ -1,5 +1,9 @@
 # 当前状态
 
+2026-12-07 · 新版设置页字幕外观重置按钮调整：在 [settings.js](../src/settings/settings.js) `loadPanel()` 中将 `#resetAppearance` 文案改为「重置外观」并移入「字幕外观」分组 `.group-header-row` 右侧，复用 `btn-secondary`、`btn-compact` 与 `createSubtitleGroup` 布局并移除内部 `.appearance-heading` 及 [settings.css](../src/settings/settings.css) 中对应的冗余规则；在 [ui-language.js](../src/shared/ui-language.js) 补充「重置外观」四语词条，保留原有重置逻辑、播放器面板与旧版设置不变。
+
+- `bash scripts/verify-fast.sh` 与公共静音 Chrome `--settings-2f-only` 通过，覆盖 `640/800/1280/1920px`、双布局、深浅色、四语文案与标题行样式/对齐/间距一致性校验。未运行全量 Chrome 套件、真实 YouTube 或真实模型请求。
+
 2026-12-07 · 新版设置页下拉选择器视觉优化：在 [settings.css](../src/settings/settings.css) 统一使用 `appearance: none`、12×16px 上下双 Chevron SVG（`1.5px` 描边、深浅色自适应、禁用态 `0.45` 透明度）及 `field-sizing: content` 半动态宽度（`min-width: 68px`、`max-width: min(250px, 100%)`、`padding: 4px 36px 4px 14px`、`text-overflow: ellipsis`），移除选择器自身的 `:focus` / `:focus-visible` 外部白色高亮框（`outline: 0`）并保持原有背景、边框、圆角、右侧对齐与 `< 600px` 窄屏全宽布局，同时保留页面其他控件的全局 `:focus-visible` 焦点环。
 
 - `bash scripts/verify-fast.sh` 与公共静音 Chrome `--settings-select-only` 通过，覆盖短/中/超长选项切换、右对齐、禁用态、点击与选择后无外部焦点框、键盘 `ArrowDown` / `Tab` 焦点保留、`500/800/1280/1920px` 视口、四语及深浅色主题。未运行全量 Chrome 套件、真实 YouTube 或真实模型请求。

@@ -1616,9 +1616,14 @@
       resetPositionBtn.classList.add("btn-secondary", "btn-compact");
     }
     const appearanceSection = source.querySelector(".appearance-settings");
+    const appearanceHeading = source.querySelector(".appearance-heading");
     const resetAppearanceBtn = source.getElementById("resetAppearance");
     if (resetAppearanceBtn) {
       resetAppearanceBtn.classList.add("btn-secondary", "btn-compact");
+      resetAppearanceBtn.textContent = "重置外观";
+    }
+    if (appearanceHeading) {
+      appearanceHeading.remove();
     }
     const appearanceDetails = source.getElementById("appearanceSettings");
     if (appearanceDetails) {
@@ -1626,7 +1631,7 @@
     }
     const basicGroup = createSubtitleGroup("基本设置", menuList);
     const positionGroup = createSubtitleGroup(positionHeading || "字幕位置", position, resetPositionBtn);
-    const appearanceGroup = createSubtitleGroup("字幕外观", appearanceSection);
+    const appearanceGroup = createSubtitleGroup("字幕外观", appearanceSection, resetAppearanceBtn);
     subtitleMount.append(basicGroup, positionGroup, appearanceGroup);
     subtitlePanelHandle = YTT.initializeSubtitlePanel({
       root: subtitleMount,

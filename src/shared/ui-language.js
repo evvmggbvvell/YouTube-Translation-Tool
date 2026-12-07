@@ -289,6 +289,7 @@
       "자막 스타일 사용자 지정"
     ],
     恢复默认: ["Restore defaults", "初期設定に戻す", "기본값 복원"],
+    重置外观: ["Reset appearance", "外観をリセット", "모양 초기화"],
     四语字幕效果预览: [
       "Subtitle preview in four languages",
       "4言語の字幕プレビュー",

@@ -1009,20 +1009,6 @@ html:has(.settings-page) {
   display: none;
 }
 
-.subtitle-mount .appearance-heading {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-}
-
-.subtitle-mount .appearance-heading h2 {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
 .subtitle-mount .choice-row legend,
 .subtitle-mount .size-field label {
   font-size: 13px;
