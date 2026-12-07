@@ -176,6 +176,12 @@
     return isModelSupportedInScenario(modelId, TRANSLATION_SCENARIOS.LIVE_CHAT_RECEIVE);
   }
 
+  function normalizeGlobalModelId(modelId) {
+    return isRegisteredModel(modelId) || isLegacyReservedModel(modelId)
+      ? modelId
+      : CHROME_LOCAL_MODEL_ID;
+  }
+
   function normalizeCoreSubtitleSettings(stored) {
     const source = stored && typeof stored === "object" ? stored : {};
     return {
@@ -204,11 +210,7 @@
 
   function liveChatEffectiveModel(value, globalModel) {
     const selection = liveChatReceiveModel(value);
-    return selection === FOLLOW_GLOBAL_MODEL_ID
-      ? Object.hasOwn(YTT.Constants.TRANSLATION_MODELS, globalModel)
-        ? globalModel
-        : CHROME_LOCAL_MODEL_ID
-      : selection;
+    return selection === FOLLOW_GLOBAL_MODEL_ID ? normalizeGlobalModelId(globalModel) : selection;
   }
 
   const LIVE_CHAT_AUTO_INTERVALS = Object.freeze([100, 200, 500, 1000, 2000, 5000]);
@@ -231,15 +233,15 @@
     return normalized.slice(0, COMPOSER_CUSTOM_PROMPT_LIMIT).trimEnd();
   }
 
+  function composerModelSelection(modelId) {
+    return modelId === FOLLOW_GLOBAL_MODEL_ID || isTranslationEngine(modelId)
+      ? modelId
+      : YTT.Constants.DEFAULT_COMMENT_COMPOSER_MODEL_ID;
+  }
+
   function resolveComposerEngine(commentComposerModelId, globalModelId) {
-    const fallback = YTT.Constants.DEFAULT_COMMENT_COMPOSER_MODEL_ID;
-    return commentComposerModelId === FOLLOW_GLOBAL_MODEL_ID
-      ? Object.hasOwn(YTT.Constants.TRANSLATION_MODELS, globalModelId)
-        ? globalModelId
-        : fallback
-      : isTranslationEngine(commentComposerModelId)
-        ? commentComposerModelId
-        : fallback;
+    const selection = composerModelSelection(commentComposerModelId);
+    return selection === FOLLOW_GLOBAL_MODEL_ID ? normalizeGlobalModelId(globalModelId) : selection;
   }
 
   function supportsComposerCustomPrompt(modelId) {
@@ -283,6 +285,7 @@
     modelProvider,
     modelsForProvider,
     isTranslationEngine,
+    normalizeGlobalModelId,
     normalizeCoreSubtitleSettings,
     liveChatReceiveModel,
     LIVE_CHAT_AUTO_INTERVALS,
@@ -328,6 +331,7 @@
     DEFAULT_COMPOSER_CUSTOM_PROMPT: "",
     COMPOSER_CUSTOM_PROMPT_LIMIT,
     normalizeComposerCustomPrompt,
+    composerModelSelection,
     resolveComposerEngine,
     supportsComposerCustomPrompt,
     DEFAULT_COMMENT_COMPOSER_SETTINGS: Object.freeze({ commentComposerEnabled: true }),

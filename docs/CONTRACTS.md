@@ -126,6 +126,8 @@
 
 ### 翻译引擎调度与本地任务
 
+- 全局 `modelId` 经共享 `normalizeGlobalModelId` 保留当前注册的具体型号及历史预留字符串 `openai`、`gemini`、`claude`。未知或非字符串值按现有规则使用 Chrome 本地翻译。裸 `gemini` 沿用不可用的历史预留状态。新版设置页通过禁用的选中项回显该状态。发送前和直播接收的 `follow-global` 继承全局解析结果；无效的独立选择按各自本地默认值解析。读取和回显无需存储迁移、凭据检查或翻译请求。
+
 - DeepSeek 与 Gemini 的翻译请求共用 `YTT.Constants.TRANSLATION_FIDELITY_INSTRUCTION`。系统提示词要求仅在准确确认专有名词的对应关系时使用官方名称或通用译名，否则保留原文，并将翻译准确性置于流畅性之前。发送前自定义指令受该规则约束。该规则在生成新译文时生效，已有缓存继续按当前缓存身份读取。Chrome 本地翻译接口只接收正文和语言参数。
 - 全局仍用 `modelId`，发送前仍用 `commentComposerModelId`。新增 `chrome-local-translator`，发送前另可选 `follow-global`。两项缺省均为 Chrome 本地翻译，预留引擎返回不可用。唯一 Key 存储、连接测试和云端请求限流保留；本地任务只走隔离文档，无凭据依赖和云端回退。
 - Worker 在现有授权和场景参数校验后，向原 tab 的已验证 `sender.documentId` 发 `RUN_CHROME_LOCAL_TRANSLATION`，取消用 `CANCEL_CHROME_LOCAL_TRANSLATION`。两者仅为扩展到内容脚本的定向请求。接收方确认扩展来源、当前路径、截止时间和有界输入；Worker 测试 tab 路由、响应任务、文档、逐项 ID 与受保护结构后返回场景校验。现有 MAIN、宿主权限、存储级别和设置页模式保持。

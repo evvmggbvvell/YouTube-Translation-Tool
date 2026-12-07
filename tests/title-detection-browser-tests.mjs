@@ -2131,6 +2131,103 @@ async function main() {
       "Composer prompt settings: effective engine, locale and preserved instructions passed"
     );
 
+    await workerRead(`globalThis.modelFixtureRequests = 0;
+      globalThis.fetch = async () => {
+        modelFixtureRequests++;
+        throw new Error("Unexpected network request");
+      };
+      true`);
+    await store({
+      apiKey: "model-compat-fixture",
+      geminiApiKey: "model-compat-gemini-fixture",
+      cacheEnabled: false,
+      liveChatReceiveModelId: "follow-global"
+    });
+    const models = () =>
+      readSettings(`(() => {
+        const model = document.getElementById("modelId");
+        return {
+          global: model.value,
+          label: model.selectedOptions[0]?.textContent,
+          reserved: model.selectedOptions[0]?.disabled,
+          composer: document.getElementById("commentComposerModelId").value,
+          live: document.getElementById("liveChatReceiveModelId").value,
+          unavailable: !document.getElementById("modelStatus").hidden
+        };
+      })()`);
+    const engines = () =>
+      workerRead(`Promise.all([
+        getSettings().then(({ modelId }) => modelId),
+        getCommentComposerLanguage().then(({ engine }) => engine),
+        YTT.BackgroundSettings.getLiveChatSettings().then(({ engine }) => engine)
+      ])`);
+    for (const [id, label] of [
+      ["openai", "OpenAI"],
+      ["gemini", "Google Gemini"],
+      ["claude", "Claude"]
+    ]) {
+      await store({ modelId: id });
+      await until(async () => (await models()).global === id);
+      assert.deepEqual(await models(), {
+        global: id,
+        label: label + " (Unavailable)",
+        reserved: true,
+        composer: "follow-global",
+        live: "follow-global",
+        unavailable: true
+      });
+      assert.deepEqual(await engines(), [id, id, id]);
+      await expectPrompt(true);
+    }
+    for (const id of ["unknown", null, ["gemini"]]) {
+      await store({
+        modelId: id,
+        commentComposerModelId: "openai",
+        liveChatReceiveModelId: "claude"
+      });
+      await until(async () => {
+        const state = await models();
+        return (
+          state.global === "chrome-local-translator" &&
+          state.composer === state.global &&
+          state.live === state.global
+        );
+      });
+      assert.deepEqual(await engines(), Array(3).fill("chrome-local-translator"));
+      assert.equal((await models()).unavailable, false);
+      assert.deepEqual(
+        await workerRead('chrome.storage.local.get("modelId").then(s => s.modelId)'),
+        id
+      );
+    }
+    const gemini = "gemini-3.5-flash-lite";
+    await store({
+      modelId: gemini,
+      commentComposerModelId: "follow-global",
+      liveChatReceiveModelId: "deepseek-flash"
+    });
+    await until(async () => (await models()).global === gemini);
+    assert.deepEqual(await engines(), [gemini, gemini, "deepseek-flash"]);
+    await expectPrompt(false);
+    assert.equal(await readSettings('document.getElementById("cacheCapacityMB").disabled'), true);
+    assert.deepEqual(
+      await workerRead('chrome.storage.local.get(["apiKey", "geminiApiKey", "cacheEnabled"])'),
+      {
+        apiKey: "model-compat-fixture",
+        geminiApiKey: "model-compat-gemini-fixture",
+        cacheEnabled: false
+      }
+    );
+    assert.equal(await workerRead("modelFixtureRequests"), 0);
+    await store({ modelId: "chrome-local-translator", cacheEnabled: true });
+    await expectPrompt(
+      true,
+      "Chrome local translation is active and does not support custom instructions."
+    );
+    console.log(
+      "Historical model settings: display, runtime agreement, inheritance and zero requests passed"
+    );
+
     const input = 'document.getElementById("composerCustomPrompt")';
     const draft = (value) =>
       `(() => {

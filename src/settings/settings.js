@@ -720,6 +720,24 @@
     }
   });
 
+  function renderReservedModelLabel(option) {
+    const name = constants.TRANSLATION_MODELS[option.value];
+    option.textContent = name + " (" + locale.text("暂不可用") + ")";
+  }
+
+  function selectGlobalModel(storedId) {
+    const modelId = constants.normalizeGlobalModelId(storedId);
+    model.querySelector("[data-legacy-model]")?.remove();
+    if (constants.isLegacyReservedModel(modelId)) {
+      const option = new Option("", modelId);
+      option.disabled = true;
+      option.dataset.legacyModel = "";
+      renderReservedModelLabel(option);
+      model.add(option);
+    }
+    model.value = modelId;
+  }
+
   function renderModel() {
     const supported = constants.isGlobalEngineSelectable(model.value);
     modelStatus.hidden = supported;
@@ -1107,6 +1125,9 @@
         if (option.value === constants.FOLLOW_GLOBAL_MODEL_ID) {
           option.textContent = locale.text("跟随全局设置");
         }
+        if (option.hasAttribute("data-legacy-model")) {
+          renderReservedModelLabel(option);
+        }
         const def = constants.getModelDefinition(option.dataset?.modelId);
         if (def && select === model && def.id !== constants.CHROME_LOCAL_MODEL_ID) {
           option.textContent = constants.isGlobalEngineSelectable(def.id)
@@ -1407,8 +1428,7 @@
       renderModeVisibility();
     }
     if (changes.modelId) {
-      const id = changes.modelId.newValue;
-      model.value = Object.hasOwn(constants.TRANSLATION_MODELS, id) ? id : defaults.modelId;
+      selectGlobalModel(changes.modelId.newValue);
       renderModel();
     }
     if (changes.liveChatAutoTranslateIntervalMs) {
@@ -1425,12 +1445,9 @@
       renderLiveChatEngine();
     }
     if (changes.commentComposerModelId) {
-      const id = changes.commentComposerModelId.newValue;
-      commentComposerModel.value =
-        constants.isModelSupportedInScenario(id, constants.TRANSLATION_SCENARIOS.COMMENT_DRAFT) ||
-        id === constants.FOLLOW_GLOBAL_MODEL_ID
-          ? id
-          : defaults.commentComposerModelId;
+      commentComposerModel.value = constants.composerModelSelection(
+        changes.commentComposerModelId.newValue
+      );
     }
     if (changes.modelId || changes.commentComposerModelId) {
       renderComposerPromptAvailability();

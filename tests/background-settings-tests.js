@@ -60,6 +60,35 @@ assert.deepEqual(
   selected
 );
 
+const {
+  CHROME_LOCAL_MODEL_ID,
+  FOLLOW_GLOBAL_MODEL_ID,
+  LEGACY_RESERVED_MODEL_IDS,
+  MODEL_REGISTRY,
+  composerModelSelection,
+  liveChatEffectiveModel,
+  resolveComposerEngine
+} = YTT.Constants;
+
+for (const id of Object.keys(MODEL_REGISTRY)) {
+  assert.equal(normalizeSettings({ modelId: id }).modelId, id);
+  assert.equal(resolveComposerEngine(id, CHROME_LOCAL_MODEL_ID), id);
+  assert.equal(liveChatEffectiveModel(id, CHROME_LOCAL_MODEL_ID), id);
+}
+for (const id of LEGACY_RESERVED_MODEL_IDS) {
+  assert.equal(normalizeSettings({ modelId: id }).modelId, id);
+  assert.equal(resolveComposerEngine(FOLLOW_GLOBAL_MODEL_ID, id), id);
+  assert.equal(liveChatEffectiveModel(FOLLOW_GLOBAL_MODEL_ID, id), id);
+  assert.equal(resolveComposerEngine(id, "deepseek-flash"), CHROME_LOCAL_MODEL_ID);
+  assert.equal(liveChatEffectiveModel(id, "deepseek-flash"), CHROME_LOCAL_MODEL_ID);
+}
+for (const id of [null, undefined, "", "unknown", "constructor", ["gemini"], {}, 3]) {
+  assert.equal(normalizeSettings({ modelId: id }).modelId, CHROME_LOCAL_MODEL_ID);
+  assert.equal(resolveComposerEngine(FOLLOW_GLOBAL_MODEL_ID, id), CHROME_LOCAL_MODEL_ID);
+  assert.equal(liveChatEffectiveModel(FOLLOW_GLOBAL_MODEL_ID, id), CHROME_LOCAL_MODEL_ID);
+}
+assert.equal(composerModelSelection(FOLLOW_GLOBAL_MODEL_ID), FOLLOW_GLOBAL_MODEL_ID);
+
 const values = { ...selected, model: false, commentBatchSize: 10 };
 const removedKeys = [];
 globalThis.chrome = {

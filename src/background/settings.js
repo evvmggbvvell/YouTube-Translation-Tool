@@ -5,9 +5,7 @@
     const source = stored && typeof stored === "object" ? stored : {};
     return {
       ...YTT.Constants.normalizeCoreSubtitleSettings(source),
-      modelId: Object.hasOwn(YTT.Constants.TRANSLATION_MODELS, source.modelId)
-        ? source.modelId
-        : YTT.Constants.CHROME_LOCAL_MODEL_ID,
+      modelId: YTT.Constants.normalizeGlobalModelId(source.modelId),
       targetLanguage: YTT.Constants.TARGET_LANGUAGES.includes(source.targetLanguage)
         ? source.targetLanguage
         : YTT.Constants.TARGET_LANGUAGE
