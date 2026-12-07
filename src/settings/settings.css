@@ -418,24 +418,19 @@ html:has(.settings-page) {
   gap: 10px;
 }
 
-/* 父子设置层级：缩进与弱引导线，避免卡片内生硬强分割线 */
-.setting-list > :not([hidden]) ~ .is-child-row:not([hidden]) {
+/* 子设置沿用缩进，分隔线留给独立设置。 */
+.setting-list > .is-child-row:not([hidden]) {
   border-top: 0;
 }
 
-.setting-list > .is-child-row:not([hidden]) ~ .is-child-row:not([hidden]) {
-  border-top: 1px solid var(--settings-divider);
+.setting-row.is-child-row,
+.subtitle-mount #appearanceSettings.is-child-group {
+  padding-block: 8px 13px;
+  padding-inline-start: 22px;
 }
 
 .setting-row.is-child-row {
-  margin-inline-start: 4px;
-  padding: 8px 0 13px 16px;
-  border-inline-start: 2px solid var(--edge);
   min-height: 40px;
-}
-
-#section-content .setting-row.is-child-row {
-  border-inline-start-color: transparent;
 }
 
 .setting-info {
@@ -985,9 +980,6 @@ html:has(.settings-page) {
 .subtitle-mount #appearanceSettings.is-child-group {
   display: grid;
   gap: 16px;
-  margin-inline-start: 4px;
-  padding: 12px 0 16px 16px;
-  border-inline-start: 2px solid transparent;
   border-top: 0;
 }
 
@@ -1080,7 +1072,6 @@ html:has(.settings-page) {
   font-weight: 500;
 }
 
-.about-subtitle,
 .about-version {
   margin: 2px 0 0;
   font-size: 13px;

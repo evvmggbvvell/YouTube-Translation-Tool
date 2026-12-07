@@ -93,7 +93,8 @@ async function launchChrome() {
           arg === "--settings-2a-only" ||
           arg === "--settings-2b-only" ||
           arg === "--settings-2c-only" ||
-          arg === "--settings-2d-only"
+          arg === "--settings-2d-only" ||
+          arg === "--settings-2f-only"
       )
         ? [
             "--host-resolver-rules=MAP api.deepseek.com ~NOTFOUND, MAP generativelanguage.googleapis.com ~NOTFOUND"
@@ -1549,8 +1550,8 @@ async function main() {
           editable: Boolean(customPrompt && !customPrompt.readOnly && !customPrompt.disabled),
           commentVisible: !commentRow.hidden,
           chatVisible: !chatRow.hidden,
-          childBorderColors: [commentRow, chatRow].map(
-            (row) => getComputedStyle(row).borderInlineStartColor
+          childBorders: [commentRow, chatRow].map(
+            (row) => getComputedStyle(row).borderInlineStartWidth
           ),
           chatDivider: getComputedStyle(chatRow).borderTopWidth,
           groupTitles
@@ -1561,8 +1562,8 @@ async function main() {
       editable: promptEditable,
       commentVisible: true,
       chatVisible: true,
-      childBorderColors: ["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)"],
-      chatDivider: "1px",
+      childBorders: ["0px", "0px"],
+      chatDivider: "0px",
       groupTitles: ["标题与简介", "评论翻译", "直播与回放", "社区帖子", "发送翻译"]
     });
     await evaluate(
@@ -1878,6 +1879,135 @@ async function main() {
     );
   };
   await command("Fetch.enable", { patterns: [{ urlPattern: youtube + "/*" }] }, page);
+  if (process.argv.includes("--settings-2f-only")) {
+    const { targetId } = await command("Target.createTarget", {
+      url: origin + "/src/settings/settings.html"
+    });
+    const session = await attach(targetId);
+    const readSettings = (source) => evaluate(session, source);
+    const work = (source) => evaluate(worker, source);
+    const store = (values) => work(`chrome.storage.local.set(${JSON.stringify(values)})`);
+    const click = (selector) =>
+      readSettings(`document.querySelector(${JSON.stringify(selector)}).click(); true`);
+    const view = (id) => click(`[data-nav="${id}"]`);
+    const fits = () =>
+      readSettings(`(() => {
+      const main = document.querySelector(".settings-main");
+      return main.scrollWidth <= main.clientWidth && document.documentElement.scrollWidth <= innerWidth;
+    })()`);
+    const childStyle = (selector) =>
+      readSettings(`(() => {
+      const child = document.querySelector(${JSON.stringify(selector)});
+      const css = getComputedStyle(child);
+      return [css.paddingInlineStart, css.paddingBlockStart, css.paddingBlockEnd,
+        css.borderInlineStartWidth, css.borderTopWidth];
+    })()`);
+    const expected = ["22px", "8px", "13px", "0px", "0px"];
+    for (const [width, wide, theme, locale] of [
+      [640, false, "light", "en"],
+      [800, false, "dark", "ja"],
+      [1280, false, "light", "zh-CN"],
+      [1920, true, "dark", "ko"]
+    ]) {
+      await store({
+        uiLanguage: locale,
+        settingsWideLayout: wide,
+        cacheEnabled: false,
+        commentComposerEnabled: true,
+        chatComposerEnabled: true,
+        subtitleAppearance: { enabled: true }
+      });
+      await command(
+        "Emulation.setDeviceMetricsOverride",
+        {
+          width,
+          height: 900,
+          deviceScaleFactor: 1,
+          mobile: false
+        },
+        session
+      );
+      await command(
+        "Emulation.setEmulatedMedia",
+        {
+          features: [{ name: "prefers-color-scheme", value: theme }]
+        },
+        session
+      );
+      await command("Page.reload", {}, session);
+      await until(() =>
+        readSettings(`document.getElementById("settingsWideLayout")?.disabled === false &&
+        document.documentElement.dataset.theme === "${theme}" && document.documentElement.lang === "${locale}"`)
+      );
+      assert.equal(
+        await readSettings('document.getElementById("settingsWideLayout").checked'),
+        wide
+      );
+      assert.equal(
+        await readSettings('document.querySelectorAll(".nav-item[data-nav]").length'),
+        7
+      );
+      assert.equal(
+        await readSettings('document.querySelector(".language-setting [lang=en]").textContent'),
+        "Language"
+      );
+      assert.equal(await fits(), true);
+
+      await view("content");
+      assert.deepEqual(await childStyle("#commentComposerLanguageRow"), expected);
+      assert.deepEqual(await childStyle("#chatComposerLanguageRow"), expected);
+      assert.equal(
+        await readSettings('!document.getElementById("chatComposerLanguageRow").hidden'),
+        true
+      );
+      assert.equal(await fits(), true, `content ${width}/${locale}`);
+
+      await view("translation");
+      await click("#deepSeekProvider summary");
+      await click("#geminiProvider summary");
+      assert.equal(
+        await readSettings(
+          `getComputedStyle(document.querySelector('[data-nav="translation"] .nav-icon')).maskImage.includes("player-translate.svg")`
+        ),
+        true
+      );
+      assert.equal(await fits(), true, `translation ${width}/${locale}`);
+
+      await view("subtitles");
+      assert.deepEqual(await childStyle("#appearanceSettings"), expected);
+      assert.equal(
+        await readSettings('!document.getElementById("appearanceSettings").hidden'),
+        true
+      );
+      assert.equal(await fits(), true, `subtitles ${width}/${locale}`);
+
+      await view("data");
+      assert.deepEqual(await childStyle(".setting-row:has(#cacheCapacityMB)"), expected);
+      assert.equal(await readSettings('document.getElementById("cacheCapacityMB").disabled'), true);
+      assert.equal(await fits(), true, `data ${width}/${locale}`);
+      await click("#openResetSettings");
+      assert.equal(await readSettings('document.getElementById("resetSettingsDialog").open'), true);
+      await click("#cancelResetSettings");
+
+      await view("about");
+      assert.equal(
+        await readSettings(`(() => {
+        const about = document.getElementById("section-about");
+        return about.innerText.split("YouTube Translation Tool").length === 2 &&
+          document.getElementById("aboutVersion").textContent === chrome.runtime.getManifest().version &&
+          !!about.querySelector(".about-privacy-text") &&
+          !document.getElementById("openResetSettings").checkVisibility();
+      })()`),
+        true
+      );
+      assert.equal(await fits(), true, `about ${width}/${locale}`);
+    }
+    assert.deepEqual(await work("titleTestFetches"), []);
+    console.log(
+      "2F settings: hierarchy, provider layout, reset placement and About passed across four sizes and locales"
+    );
+    return;
+  }
   if (settings2B) {
     const settingsUrl = origin + "/src/settings/settings.html";
     const work = (source) => evaluate(worker, source);
