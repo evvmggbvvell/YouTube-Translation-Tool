@@ -57,6 +57,19 @@ assert(
 });
 assert(settingsHtml.includes('id="settingsWideLayout"'));
 assert(!/settingsPageWidth|setting-static-value/.test(settingsHtml + settings + settingsCss));
+assert(settingsCss.includes('mask: url("../../icons/player-translate.svg")'));
+assert(!/section-providers|openProvidersSubpage|providerSummaryText/.test(settingsHtml + settings));
+const translationSection = settingsHtml.split('id="section-translation"')[1].split("</section>")[0];
+for (const id of [
+  "localProvider",
+  "deepSeekProvider",
+  "geminiProvider",
+  "openChromeLanguagePacks",
+  "apiKey",
+  "geminiKeyInput"
+]) {
+  assert.equal(translationSection.split('id="' + id + '"').length, 2);
+}
 assert(!/advancedMode|developerMode|scenario-map/.test(settingsHtml + settings + settingsCss));
 const dataSection = settingsHtml.split('<section id="section-data"')[1].split("</section>")[0];
 assert(dataSection.includes('id="openDeveloperTools"'));

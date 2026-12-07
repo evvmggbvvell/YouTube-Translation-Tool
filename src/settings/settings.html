@@ -32,7 +32,12 @@
               </li>
               <li>
                 <button class="nav-item" type="button" data-nav="translation">
-                  <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"></svg>
+                  <svg
+                    class="nav-icon"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                    focusable="false"
+                  ></svg>
                   <span>翻译服务</span>
                 </button>
               </li>
@@ -256,42 +261,6 @@
             </div>
 
             <div class="section-group">
-              <h2 class="group-title">服务商与本地语言包</h2>
-              <div class="setting-card">
-                <div class="setting-list">
-                  <div class="setting-row">
-                    <div class="setting-info">
-                      <span class="setting-label">DeepSeek 与 Google Gemini 凭据</span>
-                      <p id="providerSummaryText" class="setting-desc">管理 API Key 与连接测试。</p>
-                    </div>
-                    <div class="setting-control">
-                      <button id="openProvidersSubpage" class="btn-secondary" type="button">
-                        管理服务商 →
-                      </button>
-                    </div>
-                  </div>
-                  <div class="setting-row">
-                    <div class="setting-info">
-                      <span class="setting-label">Chrome 本地语言包</span>
-                      <p id="chromeLanguagePacksDescription" class="setting-desc">管理 Chrome 本地翻译语言包。</p>
-                      <p id="chromeLanguagePacksError" class="feedback is-error" role="status" hidden></p>
-                    </div>
-                    <div class="setting-control">
-                      <button
-                        id="openChromeLanguagePacks"
-                        class="btn-secondary"
-                        type="button"
-                        aria-describedby="chromeLanguagePacksDescription"
-                      >
-                        管理语言包 ↗
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="section-group">
               <h2 class="group-title">模型分配</h2>
               <p class="group-desc">未单独指定模型的翻译功能均使用全局翻译模型。</p>
               <div class="setting-card">
@@ -317,18 +286,52 @@
                 </div>
               </div>
             </div>
-          </section>
-
-          <!-- 2.1 二级页面：服务商凭据管理 -->
-          <section id="section-providers" class="settings-section" data-section="providers" hidden>
             <div class="section-group">
-              <h2 class="group-title">DeepSeek</h2>
-              <div class="setting-card">
+              <h2 class="group-title">翻译服务商</h2>
+              <details id="localProvider" class="setting-card provider-item" open>
+                <summary>
+                  <span class="provider-heading">
+                    <span>Chrome 本地翻译</span>
+                  </span>
+                </summary>
+                <div class="setting-list">
+                  <div class="setting-row">
+                    <div class="setting-info">
+                      <span class="setting-label">Chrome 本地语言包</span>
+                      <p id="chromeLanguagePacksDescription" class="setting-desc"
+                        >管理 Chrome 本地翻译语言包。</p
+                      >
+                      <p
+                        id="chromeLanguagePacksError"
+                        class="feedback is-error"
+                        role="status"
+                        hidden
+                      ></p>
+                    </div>
+                    <div class="setting-control">
+                      <button
+                        id="openChromeLanguagePacks"
+                        class="btn-secondary"
+                        type="button"
+                        aria-describedby="chromeLanguagePacksDescription"
+                      >
+                        管理语言包 ↗
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </details>
+              <details id="deepSeekProvider" class="setting-card provider-item">
+                <summary>
+                  <span class="provider-heading">
+                    <span>DeepSeek</span>
+                    <span id="keyStatus" class="setting-desc" role="status"></span>
+                  </span>
+                </summary>
                 <div class="setting-list">
                   <div class="setting-row is-stacked">
                     <div class="setting-info">
                       <label class="setting-label" for="apiKey">DeepSeek API Key</label>
-                      <p id="keyStatus" class="feedback" role="status"></p>
                     </div>
                     <div class="key-row">
                       <input
@@ -349,27 +352,28 @@
                     <p id="deepseekTestResult" class="feedback" role="status" hidden></p>
                   </div>
                 </div>
-              </div>
-            </div>
-
-            <div class="section-group">
-              <div class="group-header-row">
-                <h2 class="group-title">Google Gemini</h2>
-                <a
-                  id="getGeminiApiKeyLink"
-                  class="text-link"
-                  href="https://aistudio.google.com/apikey"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  >获取 API Key ↗</a
-                >
-              </div>
-              <div class="setting-card">
+              </details>
+              <details id="geminiProvider" class="setting-card provider-item">
+                <summary>
+                  <span class="provider-heading">
+                    <span>Google Gemini</span>
+                    <span id="geminiKeyStatus" class="setting-desc" role="status"></span>
+                  </span>
+                </summary>
                 <div class="setting-list">
                   <div class="setting-row is-stacked">
                     <div class="setting-info">
-                      <label class="setting-label" for="geminiKeyInput">Gemini API Key</label>
-                      <p id="geminiKeyStatus" class="feedback" role="status"></p>
+                      <div class="group-header-row provider-key-heading">
+                        <label class="setting-label" for="geminiKeyInput">Gemini API Key</label>
+                        <a
+                          id="getGeminiApiKeyLink"
+                          class="text-link"
+                          href="https://aistudio.google.com/apikey"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          >获取 API Key ↗</a
+                        >
+                      </div>
                     </div>
                     <div class="key-row">
                       <input
@@ -404,7 +408,7 @@
                     </p>
                   </div>
                 </div>
-              </div>
+              </details>
             </div>
           </section>
 
@@ -880,21 +884,39 @@
               <div class="help-list">
                 <details class="help-item" open>
                   <summary>快速入门</summary>
-                  <p>1. 前往「翻译 → 管理服务商」配置 DeepSeek 或 Google Gemini API Key，或选择 Chrome 本地翻译并下载所需语言包。</p>
-                  <p>2. 打开 YouTube 视频页，点击播放器右下角 YTT 字幕按钮即可开启字幕翻译、双语显示与 SRT 导出。</p>
-                  <p>3. 点击页面右下角悬浮翻译按钮，可一键翻译当前页面的视频标题、简介、评论或社区帖子。</p>
+                  <p
+                    >1. 在「翻译服务」中配置 DeepSeek 或 Google Gemini API Key，也可选择 Chrome
+                    本地翻译并管理语言包。</p
+                  >
+                  <p
+                    >2. 打开 YouTube 视频页，点击播放器右下角 YTT
+                    字幕按钮即可开启字幕翻译、双语显示与 SRT 导出。</p
+                  >
+                  <p
+                    >3.
+                    点击页面右下角悬浮翻译按钮，可一键翻译当前页面的视频标题、简介、评论或社区帖子。</p
+                  >
                 </details>
                 <details class="help-item">
                   <summary>DeepSeek API Key 配置</summary>
-                  <p>在「翻译 → 管理服务商」中粘贴您的 DeepSeek API Key 并点击保存，可使用「检查连接」验证凭据可用性。凭据仅保存在本地受信任的扩展存储中。</p>
+                  <p
+                    >在「翻译服务」中展开 DeepSeek，填写并保存 API
+                    Key，再使用「检查连接」验证凭据。凭据仅保存在本地受信任的扩展存储中。</p
+                  >
                 </details>
                 <details class="help-item">
                   <summary>Gemini API Key 配置</summary>
-                  <p>在「翻译 → 管理服务商」中填写 Google AI Studio 获取的 Gemini API Key。保存后可通过「检查连接」核对模型访问权限，或使用「测试生成」发送极短文本验证响应。</p>
+                  <p
+                    >在「翻译服务」中展开 Google Gemini，填写并保存从 Google AI Studio 获取的 API
+                    Key。可使用「检查连接」核对模型访问权限，或用「测试生成」验证响应。</p
+                  >
                 </details>
                 <details class="help-item">
                   <summary>Chrome 本地翻译与语言包</summary>
-                  <p>Chrome 本地翻译在设备端离线运行，不消耗云端 API 额度。请在「翻译 → Chrome 本地语言包」打开 Chrome 原生语言包管理页并下载对应语言包。</p>
+                  <p
+                    >Chrome 本地翻译在设备端离线运行，不消耗云端 API 额度。请在「翻译服务 → Chrome
+                    本地翻译」中打开「管理语言包」，并按需准备语言包。</p
+                  >
                 </details>
                 <details class="help-item">
                   <summary>字幕翻译</summary>

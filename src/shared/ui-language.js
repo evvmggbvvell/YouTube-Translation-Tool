@@ -910,6 +910,31 @@
       "ウィンドウの表示領域を広く使います。",
       "창의 사용 가능한 공간을 활용합니다."
     ],
+    "1. 在「翻译服务」中配置 DeepSeek 或 Google Gemini API Key，也可选择 Chrome 本地翻译并管理语言包。":
+      [
+        "1. In Translation services, configure a DeepSeek or Google Gemini API key, or choose Chrome on-device translation and manage language packs.",
+        "1. 「翻訳サービス」で DeepSeek または Google Gemini の API キーを設定するか、Chrome ローカル翻訳を選んで言語パックを管理します。",
+        "1. ‘번역 서비스’에서 DeepSeek 또는 Google Gemini API 키를 설정하거나 Chrome 로컬 번역을 선택하고 언어 팩을 관리하세요."
+      ],
+    "在「翻译服务」中展开 DeepSeek，填写并保存 API Key，再使用「检查连接」验证凭据。凭据仅保存在本地受信任的扩展存储中。":
+      [
+        "In Translation services, expand DeepSeek, enter and save the API key, and use Check connection to verify it. Credentials are kept in trusted local extension storage.",
+        "「翻訳サービス」で DeepSeek を展開し、API キーを入力して保存します。「接続を確認」で認証情報を確認できます。認証情報は信頼されたローカルの拡張機能ストレージに保存されます。",
+        "‘번역 서비스’에서 DeepSeek를 펼쳐 API 키를 입력하고 저장한 뒤 ‘연결 확인’으로 확인하세요. 자격 증명은 신뢰할 수 있는 로컬 확장 프로그램 저장소에 보관됩니다."
+      ],
+    "在「翻译服务」中展开 Google Gemini，填写并保存从 Google AI Studio 获取的 API Key。可使用「检查连接」核对模型访问权限，或用「测试生成」验证响应。":
+      [
+        "In Translation services, expand Google Gemini and save an API key from Google AI Studio. Use Check connection to verify model access or Test generation to verify a response.",
+        "「翻訳サービス」で Google Gemini を展開し、Google AI Studio で取得した API キーを保存します。「接続を確認」でモデルへのアクセスを、「生成をテスト」で応答を確認できます。",
+        "‘번역 서비스’에서 Google Gemini를 펼쳐 Google AI Studio에서 받은 API 키를 저장하세요. ‘연결 확인’으로 모델 접근 권한을, ‘생성 테스트’로 응답을 확인할 수 있습니다."
+      ],
+    "Chrome 本地翻译在设备端离线运行，不消耗云端 API 额度。请在「翻译服务 → Chrome 本地翻译」中打开「管理语言包」，并按需准备语言包。":
+      [
+        "Chrome on-device translation runs offline on your device without using cloud API quota. Open Manage language packs in Translation services under Chrome on-device to prepare the packs you need.",
+        "Chrome ローカル翻訳はデバイス上でオフラインで動作し、クラウド API の使用枠を消費しません。「翻訳サービス」の「Chrome ローカル翻訳」から「言語パックを管理」を開き、必要なパックを用意します。",
+        "Chrome 로컬 번역은 기기에서 오프라인으로 작동하며 클라우드 API 할당량을 사용하지 않습니다. ‘번역 서비스 → Chrome 로컬 번역’에서 ‘언어 팩 관리’를 열어 필요한 언어 팩을 준비하세요."
+      ],
+    翻译服务商: ["Translation providers", "翻訳サービス", "번역 서비스 제공업체"],
     模型分配: ["Model assignment", "モデルの割り当て", "모델 할당"],
     分类控制与清理策略: [
       "Cache categories & eviction",

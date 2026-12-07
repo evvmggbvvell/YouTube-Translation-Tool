@@ -35,12 +35,10 @@
     data: "数据与管理",
     help: "帮助",
     about: "关于",
-    providers: "服务商与凭据",
     "developer-tools": "开发者工具"
   };
 
   const SUBPAGE_PARENTS = {
-    providers: "translation",
     "developer-tools": "data"
   };
 
@@ -116,7 +114,6 @@
   const geminiTestHint = document.getElementById("geminiTestHint");
   const geminiPrivacyHint = document.getElementById("geminiPrivacyHint");
   const getGeminiApiKeyLink = document.getElementById("getGeminiApiKeyLink");
-  const providerSummaryText = document.getElementById("providerSummaryText");
   const modelStatus = document.getElementById("modelStatus");
 
   const commentTarget = document.getElementById("commentTargetLanguage");
@@ -135,7 +132,6 @@
   const resetButtonPositionStatus = document.getElementById("resetButtonPositionStatus");
 
   const openDeveloperTools = document.getElementById("openDeveloperTools");
-  const openProvidersSubpage = document.getElementById("openProvidersSubpage");
 
   const diagnosticTabSelect = document.getElementById("diagnosticTabSelect");
   const refreshDiagnosticLogs = document.getElementById("refreshDiagnosticLogs");
@@ -256,7 +252,6 @@
   subpageBack.addEventListener("click", () => {
     showView(SUBPAGE_PARENTS[activeView] || "general");
   });
-  openProvidersSubpage.addEventListener("click", () => showView("providers"));
   openDeveloperTools.addEventListener("click", () => showView("developer-tools"));
 
   switchToLegacySettings.addEventListener("click", async () => {
@@ -678,13 +673,6 @@
     }
   }
 
-  function renderProviderSummary() {
-    const ds = configured === null ? "…" : locale.text(configured ? "已配置" : "未配置");
-    const gm =
-      geminiConfigured === null ? "…" : locale.text(geminiConfigured ? "已配置" : "未配置");
-    providerSummaryText.textContent = `DeepSeek: ${ds} · Gemini: ${gm}`;
-  }
-
   function testErrorMessage(code, isGemini) {
     const codes = YTT.Messages;
     switch (code) {
@@ -728,7 +716,6 @@
       geminiTestResult.textContent = locale.text(geminiTestStatus.message);
       geminiTestResult.classList.toggle("is-error", !geminiTestStatus.ok);
     }
-    renderProviderSummary();
   }
 
   async function refreshGeminiKey() {
@@ -824,7 +811,6 @@
       deepseekTestResult.textContent = locale.text(deepseekTestStatus.message);
       deepseekTestResult.classList.toggle("is-error", !deepseekTestStatus.ok);
     }
-    renderProviderSummary();
   }
 
   async function refreshKey() {

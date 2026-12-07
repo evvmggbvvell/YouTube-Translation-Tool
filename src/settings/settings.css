@@ -609,6 +609,35 @@ html:has(.settings-page) {
   outline-offset: 2px;
 }
 
+.provider-item summary {
+  cursor: pointer;
+  padding-block: 12px;
+  font-size: 14px;
+}
+
+.provider-heading {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  width: calc(100% - 24px);
+  vertical-align: top;
+}
+
+.provider-item > .setting-list {
+  border-top: 1px solid var(--settings-divider);
+}
+
+.provider-item .key-row,
+.provider-key-heading {
+  flex-wrap: wrap;
+}
+
+.provider-item .key-row input {
+  flex-basis: min(140px, 100%);
+}
+
 .key-row {
   display: flex;
   align-items: center;

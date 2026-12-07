@@ -90,7 +90,8 @@ async function launchChrome() {
           arg === "--comment-composer-prompt-only" ||
           arg === "--cache-management-settings-only" ||
           arg === "--settings-2a-only" ||
-          arg === "--settings-2b-only"
+          arg === "--settings-2b-only" ||
+          arg === "--settings-2c-only"
       )
         ? [
             "--host-resolver-rules=MAP api.deepseek.com ~NOTFOUND, MAP generativelanguage.googleapis.com ~NOTFOUND"
@@ -1221,7 +1222,8 @@ async function testShortsComments(page, worker) {
 }
 
 async function main() {
-  const settings2B = process.argv.includes("--settings-2b-only");
+  const settings2C = process.argv.includes("--settings-2c-only");
+  const settings2B = settings2C || process.argv.includes("--settings-2b-only");
   const { id } = await command("Extensions.loadUnpacked", { path: root });
   const origin = "chrome-extension://" + id;
   async function attachWorker() {
@@ -2011,11 +2013,202 @@ async function main() {
     await command("Emulation.setPageScaleFactor", { pageScaleFactor: 1.25 }, session);
     assert.equal(await pageRead("visualViewport.scale"), 1.25);
     await click('[data-nav="translation"]');
-    await click("#openProvidersSubpage");
     assert.equal((await geometry()).wide, true);
-    assert.equal(await pageRead('!document.getElementById("section-providers").hidden'), true);
+    assert.equal(
+      await pageRead(
+        '!document.getElementById("section-providers") && document.getElementById("subpageBack").hidden'
+      ),
+      true
+    );
     assert.equal((await geometry()).overflow, 0);
-    await click("#subpageBack");
+    if (settings2C) {
+      await command("Emulation.setPageScaleFactor", { pageScaleFactor: 1 }, session);
+      await work(`globalThis.providerTestPaths = [];
+        globalThis.fetch = async (url) => {
+          const { hostname, pathname } = new URL(url);
+          if (hostname === "api.deepseek.com" && pathname === "/models") {
+            providerTestPaths.push("deepseek-models");
+            return Response.json({ data: [{ id: YTT.Constants.DEEPSEEK_MODEL_ID }] });
+          }
+          if (hostname === "generativelanguage.googleapis.com" && pathname.startsWith("/v1beta/models/")) {
+            if (pathname.endsWith(":generateContent")) {
+              providerTestPaths.push("gemini-generation");
+              return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ translation: "こんにちは" }) }] }, finishReason: "STOP" }] });
+            }
+            providerTestPaths.push("gemini-model");
+            return Response.json({});
+          }
+          providerTestPaths.push("unexpected");
+          throw Error("Unexpected settings fixture fetch");
+        }; true`);
+      const opens = () =>
+        pageRead('Array.from(document.querySelectorAll(".provider-item"), item => item.open)');
+      const status = (id, configured) =>
+        pageRead(
+          `document.getElementById("${id}").textContent === YTT.UILanguage.text("${configured ? "已配置" : "未配置"}")`
+        );
+      const setInput = (id, value) =>
+        pageRead(`(() => {
+        const input = document.getElementById("${id}");
+        input.value = ${JSON.stringify(value)};
+        input.dispatchEvent(new Event("input"));
+        return true;
+      })()`);
+      const renderIcon = () =>
+        pageRead(`(() => {
+        const icon = document.querySelector('[data-nav="translation"] .nav-icon');
+        return {
+          mask: getComputedStyle(icon).maskImage,
+          width: icon.getBoundingClientRect().width,
+          tintMatches: getComputedStyle(icon).backgroundColor === getComputedStyle(icon).color
+        };
+      })()`);
+      assert.deepEqual(await opens(), [true, false, false]);
+      assert.equal(
+        await pageRead('!!document.querySelector(".language-setting .language-icon")'),
+        true
+      );
+      assert.match((await renderIcon()).mask, /player-translate\.svg/);
+      assert.equal((await renderIcon()).width, 18);
+      assert.equal((await renderIcon()).tintMatches, true);
+      await until(() => status("keyStatus", true));
+      await until(() => status("geminiKeyStatus", false));
+      const modelKeys = [
+        "modelId",
+        "commentComposerModelId",
+        "liveChatReceiveModelId",
+        "targetLanguage"
+      ];
+      const beforeProviders = await local(modelKeys);
+      await click("#deepSeekProvider summary");
+      await setInput("apiKey", "fixture-deepseek-replacement");
+      await click("#deepSeekProvider summary");
+      await click("#deepSeekProvider summary");
+      assert.equal(
+        await pageRead(
+          'document.getElementById("apiKey").value === "fixture-deepseek-replacement"'
+        ),
+        true
+      );
+      await click("#saveApiKey");
+      await until(async () => (await local("apiKey")).apiKey === "fixture-deepseek-replacement");
+      await click("#geminiProvider summary");
+      await setInput("geminiKeyInput", "fixture-gemini-token");
+      await click("#saveGeminiKey");
+      await until(() => status("geminiKeyStatus", true));
+      assert.deepEqual(await work("providerTestPaths"), []);
+      assert.equal(
+        await pageRead(
+          '["apiKey", "geminiKeyInput"].every(id => { const input = document.getElementById(id); return input.type === "password" && input.value === ""; })'
+        ),
+        true
+      );
+      const providerView = '[data-nav="translation"]';
+      await evaluate(
+        mirrorSession,
+        `document.querySelector('${providerView}').click(); window.dispatchEvent(new Event("focus")); true`
+      );
+      await until(() =>
+        evaluate(
+          mirrorSession,
+          'document.getElementById("geminiKeyStatus").textContent === YTT.UILanguage.text("已配置")'
+        )
+      );
+      await click("#testDeepSeekConnection");
+      await until(() =>
+        pageRead(
+          '!document.getElementById("deepseekTestResult").hidden && !document.getElementById("deepseekTestResult").classList.contains("is-error")'
+        )
+      );
+      await click("#testGeminiConnection");
+      await until(() =>
+        pageRead(
+          'document.getElementById("geminiTestResult").textContent === YTT.UILanguage.text("已连接（模型可访问）")'
+        )
+      );
+      await click("#testGeminiGeneration");
+      await until(() =>
+        pageRead(
+          'document.getElementById("geminiTestResult").textContent === YTT.UILanguage.text("生成测试通过")'
+        )
+      );
+      assert.deepEqual(await work("providerTestPaths"), [
+        "deepseek-models",
+        "gemini-model",
+        "gemini-model",
+        "gemini-generation"
+      ]);
+      await click('[data-nav="general"]');
+      await size(640);
+      await click("#settingsWideLayout");
+      await until(() =>
+        pageRead('document.getElementById("settingsWideLayout").disabled === false')
+      );
+      await click(providerView);
+      assert.equal((await geometry()).wide, false);
+      assert.deepEqual(await opens(), [true, true, true]);
+      assert.equal((await geometry()).overflow, 0);
+      await size(480);
+      assert.equal((await renderIcon()).width, 18);
+      assert.equal((await geometry()).overflow, 0);
+      await size(1280);
+      await command(
+        "Emulation.setEmulatedMedia",
+        {
+          features: [{ name: "prefers-color-scheme", value: "light" }]
+        },
+        session
+      );
+      await command("Page.reload", {}, session);
+      await until(() =>
+        pageRead(
+          'document.documentElement.dataset.theme === "light" && document.getElementById("settingsWideLayout")?.disabled === false'
+        )
+      );
+      await click(providerView);
+      assert.deepEqual(await opens(), [true, false, false]);
+      await until(() => status("keyStatus", true));
+      await until(() => status("geminiKeyStatus", true));
+      assert.equal((await renderIcon()).tintMatches, true);
+      for (const [locale, label] of [
+        ["en", "Translation providers"],
+        ["ja", "翻訳サービス"],
+        ["ko", "번역 서비스 제공업체"],
+        ["zh-CN", "翻译服务商"]
+      ]) {
+        await store({ uiLanguage: locale });
+        await until(() =>
+          pageRead(
+            `document.getElementById("localProvider").parentElement.querySelector("h2").textContent === ${JSON.stringify(label)}`
+          )
+        );
+      }
+      await click("#deepSeekProvider summary");
+      await click("#geminiProvider summary");
+      await click("#deleteApiKey");
+      await click("#deleteGeminiKey");
+      await until(() => status("keyStatus", false));
+      await until(() => status("geminiKeyStatus", false));
+      assert.deepEqual(await local(modelKeys), beforeProviders);
+      await click("#openChromeLanguagePacks");
+      const internal = await until(async () =>
+        (await command("Target.getTargets")).targetInfos.find(
+          (target) => target.url === "chrome://on-device-translation-internals/"
+        )
+      );
+      await command("Target.closeTarget", { targetId: internal.targetId });
+      await command("Target.activateTarget", { targetId: options });
+      assert.equal(await work("providerTestPaths.length"), 4);
+      await store({ apiKey: protectedValues.apiKey });
+      await click('[data-nav="general"]');
+      await click("#settingsWideLayout");
+      await until(() =>
+        pageRead('document.getElementById("settingsWideLayout").disabled === false')
+      );
+      console.log(
+        "2C settings: inline providers, local entry, credential operations, layouts and localization passed"
+      );
+    }
     await click('[data-nav="data"]');
     await click("#openDeveloperTools");
     assert.equal((await geometry()).wide, true);
