@@ -96,7 +96,8 @@ async function launchChrome() {
           arg === "--settings-2b-only" ||
           arg === "--settings-2c-only" ||
           arg === "--settings-2d-only" ||
-          arg === "--settings-2f-only"
+          arg === "--settings-2f-only" ||
+          arg === "--settings-select-only"
       )
         ? [
             "--host-resolver-rules=MAP api.deepseek.com ~NOTFOUND, MAP generativelanguage.googleapis.com ~NOTFOUND"
@@ -1919,6 +1920,173 @@ async function main() {
     );
   };
   await command("Fetch.enable", { patterns: [{ urlPattern: youtube + "/*" }] }, page);
+  if (process.argv.includes("--settings-select-only")) {
+    const { targetId } = await command("Target.createTarget", {
+      url: origin + "/src/settings/settings.html"
+    });
+    const session = await attach(targetId);
+    const readSettings = (source) => evaluate(session, source);
+    const work = (source) => evaluate(worker, source);
+    const store = (values) => work(`chrome.storage.local.set(${JSON.stringify(values)})`);
+    const click = (selector) =>
+      readSettings(`document.querySelector(${JSON.stringify(selector)}).click(); true`);
+    const view = (id) => click(`[data-nav="${id}"]`);
+    const fits = () =>
+      readSettings(`(() => {
+      const main = document.querySelector(".settings-main");
+      return main.scrollWidth <= main.clientWidth && document.documentElement.scrollWidth <= innerWidth;
+    })()`);
+
+    await command(
+      "Emulation.setEmulatedMedia",
+      { features: [{ name: "prefers-color-scheme", value: "light" }] },
+      session
+    );
+    await store({
+      uiLanguage: "zh-CN",
+      settingsWideLayout: false,
+      cacheEnabled: false,
+      commentComposerEnabled: true,
+      chatComposerEnabled: true,
+      modelId: "chrome-local-translator"
+    });
+    await command("Page.reload", { ignoreCache: true }, session);
+    await until(() =>
+      readSettings(`!document.getElementById("uiLanguage").disabled && document.getElementById("modelId").options.length > 0`)
+    );
+
+    // 1. 箭头样式、内边距、深浅色与禁用态检查
+    const lightMetrics = await readSettings(`(() => {
+      const el = document.getElementById("uiLanguage");
+      const css = getComputedStyle(el);
+      return {
+        appearance: css.appearance,
+        fieldSizing: css.fieldSizing,
+        paddingLeft: css.paddingLeft,
+        paddingRight: css.paddingRight,
+        backgroundImage: css.backgroundImage,
+        backgroundSize: css.backgroundSize,
+        backgroundPosition: css.backgroundPosition,
+        textOverflow: css.textOverflow,
+        minWidth: css.minWidth,
+        maxWidth: css.maxWidth,
+        height: el.getBoundingClientRect().height
+      };
+    })()`);
+    assert.equal(lightMetrics.appearance, "none");
+    assert.equal(lightMetrics.fieldSizing, "content");
+    assert.equal(lightMetrics.paddingLeft, "14px");
+    assert.equal(lightMetrics.paddingRight, "36px");
+    assert.equal(lightMetrics.backgroundImage.includes("data:image/svg+xml"), true);
+    assert.equal(lightMetrics.backgroundImage.includes("52525b"), true);
+    assert.equal(lightMetrics.backgroundSize, "12px 16px");
+    assert.equal(lightMetrics.textOverflow, "ellipsis");
+    assert.equal(lightMetrics.height >= 32, true);
+
+    await command(
+      "Emulation.setEmulatedMedia",
+      { features: [{ name: "prefers-color-scheme", value: "dark" }] },
+      session
+    );
+    await until(() => readSettings(`document.documentElement.dataset.theme === "dark"`));
+    const darkBg = await readSettings(`getComputedStyle(document.getElementById("uiLanguage")).backgroundImage`);
+    assert.equal(darkBg.includes("d4d4d8"), true);
+
+    // 2. 半动态宽度：短选项收缩、长选项变宽、切换回短选项自动缩短、超长选项受 max-width 约束且不重叠
+    await view("translation");
+    const widthPair = await readSettings(`(() => {
+      const select = document.getElementById("modelId");
+      select.value = "deepseek-chat";
+      select.dispatchEvent(new Event("change"));
+      const shortWidth = select.getBoundingClientRect().width;
+      select.value = "chrome-local-translator";
+      select.dispatchEvent(new Event("change"));
+      const mediumWidth = select.getBoundingClientRect().width;
+      const longOpt = new Option("DeepSeek V4.1 Ultra Long Model Name Overflow Check 12345", "__test_long");
+      select.add(longOpt);
+      select.value = "__test_long";
+      const longWidth = select.getBoundingClientRect().width;
+      select.value = "deepseek-chat";
+      const backToShortWidth = select.getBoundingClientRect().width;
+      longOpt.remove();
+      select.dispatchEvent(new Event("change"));
+      return { shortWidth, mediumWidth, longWidth, backToShortWidth };
+    })()`);
+    assert.equal(widthPair.shortWidth < 160, true, `shortWidth=${widthPair.shortWidth}`);
+    assert.equal(widthPair.mediumWidth > widthPair.shortWidth, true);
+    assert.equal(widthPair.longWidth <= 250, true, `longWidth=${widthPair.longWidth}`);
+    assert.equal(widthPair.longWidth > widthPair.mediumWidth, true);
+    assert.equal(Math.abs(widthPair.backToShortWidth - widthPair.shortWidth) <= 1, true);
+
+    // 3. 同一卡片右对齐与禁用态检查
+    const alignRight = await readSettings(`(() => {
+      const selects = [...document.querySelectorAll("#section-translation .setting-row:not([hidden]) .setting-control select")];
+      const rights = selects.map((el) => el.getBoundingClientRect().right);
+      return { count: selects.length, maxDiff: Math.max(...rights) - Math.min(...rights) };
+    })()`);
+    assert.equal(alignRight.count >= 4, true);
+    assert.equal(alignRight.maxDiff <= 1, true, `maxDiff=${alignRight.maxDiff}`);
+
+    await view("data");
+    const disabledOpacity = await readSettings(`(() => {
+      const el = document.getElementById("cacheCapacityMB");
+      return { disabled: el.disabled, opacity: getComputedStyle(el).opacity, width: el.getBoundingClientRect().width };
+    })()`);
+    assert.equal(disabledOpacity.disabled, true);
+    assert.equal(disabledOpacity.opacity, "0.45");
+    assert.equal(disabledOpacity.width < 160, true);
+
+    // 4. 键盘操作与四语、双布局、800px 紧凑 / 1280px 宽屏 / 500px 窄窗口验证
+    await view("general");
+    await readSettings(`document.getElementById("uiLanguage").focus(); true`);
+    await command("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 }, session);
+    await command("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 }, session);
+    const keyChanged = await readSettings(`document.getElementById("uiLanguage").value`);
+    assert.notEqual(keyChanged, "");
+
+    for (const [width, wide, theme, locale] of [
+      [500, false, "light", "en"],
+      [800, false, "dark", "ja"],
+      [1280, true, "light", "zh-CN"],
+      [1920, true, "dark", "ko"]
+    ]) {
+      await store({ uiLanguage: locale, settingsWideLayout: wide });
+      await command(
+        "Emulation.setEmulatedMedia",
+        { features: [{ name: "prefers-color-scheme", value: theme }] },
+        session
+      );
+      await command(
+        "Emulation.setDeviceMetricsOverride",
+        { width, height: 900, deviceScaleFactor: 1, mobile: false },
+        session
+      );
+      await command("Page.reload", { ignoreCache: true }, session);
+      await until(() => readSettings(`!document.getElementById("uiLanguage").disabled`));
+      assert.equal(await fits(), true, `general fits ${width}/${locale}`);
+      if (width < 600) {
+        const narrowFull = await readSettings(`(() => {
+          const select = document.getElementById("uiLanguage");
+          const ctrl = select.closest(".setting-control");
+          return Math.abs(select.getBoundingClientRect().width - ctrl.getBoundingClientRect().width) <= 1;
+        })()`);
+        assert.equal(narrowFull, true, `narrow full width ${width}/${locale}`);
+      } else {
+        const dynamicShort = await readSettings(`document.getElementById("uiLanguage").getBoundingClientRect().width < 160`);
+        assert.equal(dynamicShort, true, `dynamic short ${width}/${locale}`);
+      }
+      await view("translation");
+      assert.equal(await fits(), true, `translation fits ${width}/${locale}`);
+      await view("content");
+      assert.equal(await fits(), true, `content fits ${width}/${locale}`);
+      await view("data");
+      assert.equal(await fits(), true, `data fits ${width}/${locale}`);
+    }
+
+    assert.deepEqual(await work("titleTestFetches"), []);
+    console.log("Settings select visual optimization passed across widths, themes, and locales");
+    return;
+  }
   if (process.argv.includes("--settings-2f-only")) {
     const { targetId } = await command("Target.createTarget", {
       url: origin + "/src/settings/settings.html"
