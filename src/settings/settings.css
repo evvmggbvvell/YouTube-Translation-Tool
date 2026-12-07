@@ -233,6 +233,11 @@ html:has(.settings-page) {
   opacity: 0.85;
 }
 
+.nav-item[data-nav="translation"] .nav-icon {
+  background-color: currentColor;
+  mask: url("../../icons/player-translate.svg") center / contain no-repeat;
+}
+
 .nav-item.is-active .nav-icon {
   opacity: 1;
 }
