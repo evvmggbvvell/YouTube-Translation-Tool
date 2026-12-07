@@ -52,7 +52,10 @@
   compactNavigation.addEventListener("change", syncNavigationLayout);
   syncNavigationLayout();
   const sections = [...document.querySelectorAll(".settings-section[data-section]")];
+  const settingsMain = document.querySelector(".settings-main");
   const pageTitle = document.getElementById("pageTitle");
+  const pageInfoButton = document.getElementById("pageInfoButton");
+  const infoPopover = document.getElementById("infoPopover");
   const subpageBack = document.getElementById("subpageBack");
   const switchToLegacySettings = document.getElementById("switchToLegacySettings");
   const feedback = document.getElementById("settingsFeedback");
@@ -207,11 +210,200 @@
     aboutVersion.textContent = chrome.runtime.getManifest().version || "-";
   }
 
+  let activeInfoTrigger = null;
+
+  function createInfoButton(targetId) {
+    const button = document.createElement("button");
+    button.className = "info-btn";
+    button.type = "button";
+    button.setAttribute("aria-label", locale.text("查看说明"));
+    button.setAttribute("aria-controls", "infoPopover");
+    button.setAttribute("aria-expanded", "false");
+    if (targetId) {
+      button.dataset.infoTarget = targetId;
+    }
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNS, "svg");
+    svg.setAttribute("class", "info-icon");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    const outer = document.createElementNS(svgNS, "circle");
+    outer.setAttribute("cx", "12");
+    outer.setAttribute("cy", "12");
+    outer.setAttribute("r", "9");
+    const dot = document.createElementNS(svgNS, "circle");
+    dot.setAttribute("cx", "12");
+    dot.setAttribute("cy", "7");
+    dot.setAttribute("r", "1.1");
+    dot.setAttribute("fill", "currentColor");
+    dot.setAttribute("stroke", "none");
+    const stem = document.createElementNS(svgNS, "path");
+    stem.setAttribute("d", "M9.8 10.2H12V16.5M9.5 16.5H14.5");
+    svg.append(outer, dot, stem);
+    button.append(svg);
+    return button;
+  }
+
+  function resolveInfoLines(trigger) {
+    if (!trigger) {
+      return [];
+    }
+    const targetId = trigger.dataset.infoTarget;
+    const source = targetId
+      ? document.getElementById(targetId)
+      : trigger.closest(".setting-info, .section-group, .switch-summary, .cache-strategy-option")
+          ?.querySelector(".info-content");
+    if (!source) {
+      const fallback = trigger.dataset.infoText?.trim();
+      return fallback ? [fallback] : [];
+    }
+    const childLines = [...source.children]
+      .filter((child) => !child.hidden)
+      .map((child) => child.textContent.trim())
+      .filter(Boolean);
+    if (childLines.length) {
+      return childLines;
+    }
+    const text = source.textContent.trim();
+    return text ? [text] : [];
+  }
+
+  function renderInfoPopoverContent(lines) {
+    infoPopover.replaceChildren();
+    lines.forEach((line) => {
+      const p = document.createElement("p");
+      p.className = "info-popover-line";
+      p.textContent = line;
+      infoPopover.append(p);
+    });
+  }
+
+  function positionInfoPopover(trigger = activeInfoTrigger) {
+    if (!trigger || !infoPopover || infoPopover.hidden) {
+      return;
+    }
+    const triggerRect = trigger.getBoundingClientRect();
+    if (triggerRect.width === 0 && triggerRect.height === 0) {
+      closeInfoPopover();
+      return;
+    }
+    if (settingsMain) {
+      const mainRect = settingsMain.getBoundingClientRect();
+      if (triggerRect.bottom < mainRect.top || triggerRect.top > mainRect.bottom) {
+        closeInfoPopover();
+        return;
+      }
+    }
+    const margin = 12;
+    const gap = 8;
+    const popRect = infoPopover.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - triggerRect.bottom - margin;
+    const spaceAbove = triggerRect.top - margin;
+    const showAbove = spaceBelow < popRect.height + gap && spaceAbove > spaceBelow;
+    const top = showAbove
+      ? Math.max(margin, triggerRect.top - popRect.height - gap)
+      : Math.min(window.innerHeight - popRect.height - margin, triggerRect.bottom + gap);
+    const maxLeft = Math.max(margin, window.innerWidth - popRect.width - margin);
+    const left = Math.min(maxLeft, Math.max(margin, triggerRect.left));
+    infoPopover.style.top = `${Math.round(top)}px`;
+    infoPopover.style.left = `${Math.round(left)}px`;
+  }
+
+  function closeInfoPopover({ restoreFocus = false } = {}) {
+    const previous = activeInfoTrigger;
+    if (!previous && (!infoPopover || infoPopover.hidden)) {
+      return;
+    }
+    activeInfoTrigger = null;
+    if (previous) {
+      previous.setAttribute("aria-expanded", "false");
+    }
+    if (infoPopover) {
+      infoPopover.hidden = true;
+      infoPopover.replaceChildren();
+    }
+    if (restoreFocus && previous && previous.isConnected && !previous.hidden) {
+      previous.focus();
+    }
+  }
+
+  function openInfoPopover(trigger) {
+    if (!trigger || !infoPopover) {
+      return;
+    }
+    const lines = resolveInfoLines(trigger);
+    if (!lines.length) {
+      closeInfoPopover();
+      return;
+    }
+    if (activeInfoTrigger && activeInfoTrigger !== trigger) {
+      activeInfoTrigger.setAttribute("aria-expanded", "false");
+    }
+    activeInfoTrigger = trigger;
+    trigger.setAttribute("aria-expanded", "true");
+    renderInfoPopoverContent(lines);
+    infoPopover.hidden = false;
+    positionInfoPopover(trigger);
+  }
+
+  function refreshOpenInfoPopover() {
+    if (!activeInfoTrigger) {
+      return;
+    }
+    const lines = resolveInfoLines(activeInfoTrigger);
+    if (!lines.length) {
+      closeInfoPopover();
+      return;
+    }
+    renderInfoPopoverContent(lines);
+    positionInfoPopover(activeInfoTrigger);
+  }
+
+  document.addEventListener("click", (event) => {
+    const trigger = event.target.closest(".info-btn");
+    if (trigger) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (activeInfoTrigger === trigger && !infoPopover.hidden) {
+        closeInfoPopover();
+      } else {
+        openInfoPopover(trigger);
+      }
+      return;
+    }
+    if (activeInfoTrigger && !event.target.closest("#infoPopover")) {
+      closeInfoPopover();
+    }
+    const switchRow = event.target.closest(".setting-row.is-switch");
+    if (
+      switchRow &&
+      switchRow.tagName !== "LABEL" &&
+      !event.target.closest("button, a, input, select, textarea, label, #infoPopover")
+    ) {
+      const input = switchRow.querySelector('input[type="checkbox"]');
+      if (input && !input.disabled) {
+        input.click();
+      }
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && activeInfoTrigger) {
+      event.preventDefault();
+      closeInfoPopover({ restoreFocus: true });
+    }
+  });
+
+  window.addEventListener("resize", () => positionInfoPopover());
+  settingsMain?.addEventListener("scroll", () => positionInfoPopover(), { passive: true });
+
   function showView(viewId) {
     const targetSection = sections.find((section) => section.dataset.section === viewId);
     if (!targetSection) {
       return;
     }
+    closeInfoPopover();
     if (activeView === "subtitles" && viewId !== "subtitles") {
       subtitlePanelHandle?.flushPosition?.();
     }
@@ -234,6 +426,12 @@
     }
     subpageBack.hidden = !Object.hasOwn(SUBPAGE_PARENTS, viewId);
     pageTitle.textContent = locale.text(NAV_TITLES[viewId] || "通用");
+    if (pageInfoButton) {
+      const pageInfoTarget = targetSection.dataset.pageInfoTarget || "";
+      pageInfoButton.dataset.infoTarget = pageInfoTarget;
+      pageInfoButton.hidden = !pageInfoTarget;
+      pageInfoButton.setAttribute("aria-expanded", "false");
+    }
     navMenuCurrent.textContent = locale.text(NAV_TITLES[parentNav]);
     if (compactNavigation.matches) {
       navMenu.open = false;
@@ -1131,6 +1329,7 @@
       languagePacksError.textContent = locale.text(languagePacksErrorText);
     }
     renderUsage();
+    refreshOpenInfoPopover();
   });
 
   async function savePreferences(values, revision = resetRevision) {

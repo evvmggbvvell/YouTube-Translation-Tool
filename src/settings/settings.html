@@ -85,8 +85,8 @@
                 <button class="nav-item" type="button" data-nav="about">
                   <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                     <circle cx="12" cy="12" r="9"></circle>
-                    <path d="M12 11v5"></path>
-                    <circle cx="12" cy="7.8" r="0.6"></circle>
+                    <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
+                    <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
                   </svg>
                   <span>关于</span>
                 </button>
@@ -103,7 +103,24 @@
               <button id="subpageBack" class="btn-ghost subpage-back-btn" type="button" hidden>
                 ← 返回
               </button>
-              <h1 id="pageTitle">通用</h1>
+              <div class="page-title-row">
+                <h1 id="pageTitle">通用</h1>
+                <button
+                  id="pageInfoButton"
+                  class="info-btn"
+                  type="button"
+                  aria-label="查看说明"
+                  aria-controls="infoPopover"
+                  aria-expanded="false"
+                  hidden
+                >
+                  <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
+                    <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
+                  </svg>
+                </button>
+              </div>
             </div>
             <div class="topbar-actions">
               <button id="switchToLegacySettings" class="legacy-switch-btn" type="button">
@@ -979,6 +996,8 @@
         </div>
       </main>
     </div>
+
+    <div id="infoPopover" class="info-popover" role="region" aria-label="查看说明" hidden></div>
 
     <dialog
       id="resetSettingsDialog"
