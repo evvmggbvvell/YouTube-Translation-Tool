@@ -90,7 +90,7 @@ export async function testResetSettings({
     const externalTranslation = await external.readTranslations(externalKey);
     await chrome.storage.local.set({
       ...fields, enabled: false, bilingual: true, tokenSaving: false, uiLanguage: "en",
-      modelId: YTT.Constants.DEEPSEEK_MODEL_ID, targetLanguage: "ja", settingsPageWidth: 1200,
+      modelId: YTT.Constants.DEEPSEEK_MODEL_ID, targetLanguage: "ja", settingsPageWidth: 1200, settingsWideLayout: true,
       commentDisplayMode: "below", hideYouTubeGuideShorts: true,
       subtitleAppearance: { enabled: true, size: 34, positionVersion: 2, positionX: 32, unknown: true },
       pageTranslationButtonPosition: { x: 50, y: 70 }
@@ -300,7 +300,7 @@ export async function testResetSettings({
     (stored) => Object.hasOwn(stored, "pageTranslationButtonPosition"))`),
     false
   );
-  assert.equal(await modern.read('document.getElementById("settingsPageWidth").value'), "1000");
+  assert.equal(await modern.read('document.getElementById("settingsWideLayout").checked'), false);
 
   // Cache fixtures use a real IndexedDB and the protected local records are compared in the Worker.
   assert.deepEqual(await work("auditReset()"), expected);

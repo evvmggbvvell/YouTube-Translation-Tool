@@ -137,23 +137,24 @@
                       <select id="uiLanguage" disabled></select>
                     </div>
                   </div>
-                  <div class="setting-row">
-                    <div class="setting-info">
-                      <span class="setting-label">外观主题</span>
-                    </div>
-                    <div class="setting-control">
-                      <span class="setting-static-value" aria-readonly="true">跟随系统</span>
-                    </div>
-                  </div>
-                  <div class="setting-row">
-                    <div class="setting-info">
-                      <label class="setting-label" for="settingsPageWidth">设置页面宽度</label>
-                    </div>
-                    <div class="setting-control settings-width-control">
-                      <input id="settingsPageWidth" type="range" min="800" max="1400" step="20" value="1000" disabled />
-                      <output id="settingsPageWidthValue" for="settingsPageWidth">1000 px</output>
-                    </div>
-                  </div>
+                  <label class="setting-row is-switch">
+                    <span class="setting-info">
+                      <span id="settingsWideLayoutLabel" class="setting-label">宽屏布局</span>
+                      <span id="settingsWideLayoutDescription" class="setting-desc"
+                        >充分利用窗口可用空间。</span
+                      >
+                    </span>
+                    <span class="setting-control">
+                      <input
+                        id="settingsWideLayout"
+                        type="checkbox"
+                        role="switch"
+                        aria-labelledby="settingsWideLayoutLabel"
+                        aria-describedby="settingsWideLayoutDescription"
+                        disabled
+                      />
+                    </span>
+                  </label>
                 </div>
               </div>
             </div>

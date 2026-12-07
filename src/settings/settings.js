@@ -15,7 +15,7 @@
     chatComposerTargetLanguage: constants.DEFAULT_COMMENT_COMPOSER_LANGUAGE,
     ...constants.DEFAULT_COMMENT_COMPOSER_SETTINGS,
     ...constants.DEFAULT_CHAT_COMPOSER_SETTINGS,
-    settingsPageWidth: constants.DEFAULT_SETTINGS_UI_PREFERENCES.settingsPageWidth,
+    settingsWideLayout: constants.DEFAULT_SETTINGS_UI_PREFERENCES.settingsWideLayout,
     ...constants.DEFAULT_BUTTON_SETTINGS,
     ...constants.DEFAULT_YOUTUBE_INTERFACE_SETTINGS,
     ...constants.DEFAULT_COMMENT_SETTINGS,
@@ -60,68 +60,26 @@
   const feedback = document.getElementById("settingsFeedback");
 
   const uiLanguage = document.getElementById("uiLanguage");
-  const settingsPageWidth = document.getElementById("settingsPageWidth");
-  const settingsPageWidthValue = document.getElementById("settingsPageWidthValue");
-  let widthEditing = false;
-  let widthRevision = 0;
-  let widthWrites = 0;
-  let widthSaveQueue = Promise.resolve();
+  const settingsWideLayout = document.getElementById("settingsWideLayout");
+  const settingsApp = document.querySelector(".settings-app");
 
-  function normalizeSettingsPageWidth(value) {
-    if (typeof value !== "number" || !Number.isFinite(value)) {
-      return defaults.settingsPageWidth;
-    }
-    return Math.min(1400, Math.max(800, 800 + Math.round((value - 800) / 20) * 20));
+  function renderSettingsLayout(wide) {
+    settingsWideLayout.checked = wide === true;
+    settingsApp.classList.toggle("is-wide", settingsWideLayout.checked);
   }
 
-  function renderSettingsPageWidth(value) {
-    const width = normalizeSettingsPageWidth(value);
-    settingsPageWidth.value = String(width);
-    settingsPageWidthValue.value = `${width} px`;
-    document.documentElement.style.setProperty("--settings-page-width", `${width}px`);
-  }
-
-  async function restoreSettingsPageWidth() {
-    const revision = resetRevision;
+  settingsWideLayout.addEventListener("change", async () => {
+    const wide = settingsWideLayout.checked;
+    renderSettingsLayout(wide);
+    settingsWideLayout.disabled = true;
     try {
-      const stored = await chrome.storage.local.get({
-        settingsPageWidth: defaults.settingsPageWidth
-      });
-      if (revision === resetRevision && !widthEditing && widthWrites === 0) {
-        renderSettingsPageWidth(stored.settingsPageWidth);
+      if (!(await savePreferences({ settingsWideLayout: wide }))) {
+        await refreshStoredSettings();
       }
     } catch {
       showError("设置读取失败");
-    }
-  }
-
-  settingsPageWidth.addEventListener("input", () => {
-    if (!widthEditing) {
-      widthRevision = resetRevision;
-    }
-    widthEditing = true;
-    renderSettingsPageWidth(Number(settingsPageWidth.value));
-  });
-  settingsPageWidth.addEventListener("change", () => {
-    const width = normalizeSettingsPageWidth(Number(settingsPageWidth.value));
-    const revision = widthRevision;
-    widthEditing = false;
-    widthWrites += 1;
-    widthSaveQueue = widthSaveQueue.then(async () => {
-      try {
-        await savePreferences({ settingsPageWidth: width }, revision);
-      } finally {
-        widthWrites -= 1;
-        if (widthWrites === 0 && !widthEditing) {
-          await restoreSettingsPageWidth();
-        }
-      }
-    });
-  });
-  settingsPageWidth.addEventListener("pointercancel", () => {
-    widthEditing = false;
-    if (widthWrites === 0) {
-      void restoreSettingsPageWidth();
+    } finally {
+      settingsWideLayout.disabled = false;
     }
   });
   const model = document.getElementById("modelId");
@@ -1130,10 +1088,12 @@
       if (result.ok && revision === resetRevision) {
         showError("");
       }
+      return result.ok;
     } catch {
       if (revision === resetRevision) {
         showError("设置保存失败");
       }
+      return false;
     }
   }
 
@@ -1374,8 +1334,8 @@
   testGeminiGeneration.addEventListener("click", () => runGeminiTest(true));
 
   function renderSettings(changes) {
-    if (changes.settingsPageWidth && !widthEditing && widthWrites === 0) {
-      renderSettingsPageWidth(changes.settingsPageWidth.newValue);
+    if (changes.settingsWideLayout) {
+      renderSettingsLayout(changes.settingsWideLayout.newValue);
     }
     if (changes.modelId) {
       selectGlobalModel(changes.modelId.newValue);
@@ -1643,7 +1603,6 @@
           resetRevision = updates[writes.revisionKey].newValue;
           composerPromptEdit = undefined;
           pendingDisplays.clear();
-          widthEditing = false;
           void refreshStoredSettings().catch(() => showError("设置读取失败"));
         }
         if (changes) {
@@ -1669,7 +1628,7 @@
     changes = null;
     [
       uiLanguage,
-      settingsPageWidth,
+      settingsWideLayout,
       model,
       commentComposerModel,
       target,

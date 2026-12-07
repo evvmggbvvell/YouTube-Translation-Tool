@@ -904,6 +904,12 @@
     跟随系统: ["Follow system", "システムに従う", "시스템 설정 따름"],
     语言与外观: ["Language & appearance", "言語と外観", "언어 및 모양"],
     悬浮按钮: ["Floating button", "フローティングボタン", "플로팅 버튼"],
+    宽屏布局: ["Wide layout", "ワイドレイアウト", "넓은 화면 레이아웃"],
+    "充分利用窗口可用空间。": [
+      "Use the available window space.",
+      "ウィンドウの表示領域を広く使います。",
+      "창의 사용 가능한 공간을 활용합니다."
+    ],
     模型分配: ["Model assignment", "モデルの割り当て", "모델 할당"],
     分类控制与清理策略: [
       "Cache categories & eviction",

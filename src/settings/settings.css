@@ -3,7 +3,7 @@
   --settings-font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
     "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
   --settings-nav-width: 220px;
-  --settings-page-width: 1000px;
+  --settings-page-width: 800px;
   --settings-content-width: calc(var(--settings-page-width) - 320px);
   --settings-pad-y: 28px;
   --settings-pad-x: 32px;
@@ -133,6 +133,15 @@ html:has(.settings-page) {
   margin-inline: auto;
   border-radius: var(--settings-shell-radius);
   overflow: clip;
+}
+
+.settings-app:where(.is-wide) {
+  --settings-content-width: none;
+  --settings-shell-inset: 8px;
+  --settings-shell-radius: 12px;
+
+  width: calc(100% - 2 * var(--settings-shell-inset));
+  margin-inline: var(--settings-shell-inset);
 }
 
 .settings-sidebar {
@@ -462,17 +471,6 @@ html:has(.settings-page) {
   flex-shrink: 0;
 }
 
-.settings-width-control input {
-  width: 150px;
-  max-width: 100%;
-}
-
-.settings-width-control output {
-  min-width: 60px;
-  text-align: end;
-  font-variant-numeric: tabular-nums;
-}
-
 .control-inline {
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -557,16 +555,6 @@ html:has(.settings-page) {
 #liveChatAutoTranslateIntervalMs {
   min-width: 88px;
   width: auto;
-}
-
-.setting-static-value {
-  display: inline-flex;
-  align-items: center;
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--muted);
-  cursor: default;
-  user-select: none;
 }
 
 .btn-secondary,

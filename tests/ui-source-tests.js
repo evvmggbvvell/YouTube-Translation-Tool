@@ -55,6 +55,8 @@ assert(
 ].forEach(function (id) {
   assert(settingsHtml.includes('id="' + id + '"'), "missing new settings id: " + id);
 });
+assert(settingsHtml.includes('id="settingsWideLayout"'));
+assert(!/settingsPageWidth|setting-static-value/.test(settingsHtml + settings + settingsCss));
 assert(!/advancedMode|developerMode|scenario-map/.test(settingsHtml + settings + settingsCss));
 const dataSection = settingsHtml.split('<section id="section-data"')[1].split("</section>")[0];
 assert(dataSection.includes('id="openDeveloperTools"'));
@@ -91,7 +93,7 @@ assert.deepStrictEqual(settings.match(/apiKey\.value\s*=.*;/g), ['apiKey.value =
 assert(/prefers-color-scheme: dark/.test(settings));
 assert(settingsCss.includes("--settings-nav-width") && settingsCss.includes("@media (max-width: 799px)"));
 assert(
-  settingsCss.includes("--settings-page-width: 1000px") &&
+  settingsCss.includes("--settings-page-width: 800px") &&
     settingsCss.includes("--settings-bg: #f5f5f7") &&
     settingsCss.includes("--settings-bg: #171719") &&
     settingsCss.includes("--settings-card-bg: #353537") &&

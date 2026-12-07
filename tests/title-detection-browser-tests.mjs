@@ -89,7 +89,8 @@ async function launchChrome() {
           arg === "--composer-prompt-settings-only" ||
           arg === "--comment-composer-prompt-only" ||
           arg === "--cache-management-settings-only" ||
-          arg === "--settings-2a-only"
+          arg === "--settings-2a-only" ||
+          arg === "--settings-2b-only"
       )
         ? [
             "--host-resolver-rules=MAP api.deepseek.com ~NOTFOUND, MAP generativelanguage.googleapis.com ~NOTFOUND"
@@ -1220,6 +1221,7 @@ async function testShortsComments(page, worker) {
 }
 
 async function main() {
+  const settings2B = process.argv.includes("--settings-2b-only");
   const { id } = await command("Extensions.loadUnpacked", { path: root });
   const origin = "chrome-extension://" + id;
   async function attachWorker() {
@@ -1325,7 +1327,7 @@ async function main() {
           titleLeft: Math.round(titleRect.left),
           legacyRight: Math.round(legacyRect.right),
           titleSameRow: Math.abs(titleRect.top - legacyRect.top) < 20,
-          navIcons: document.querySelectorAll(".nav-icon").length,
+          navIcons: document.querySelectorAll(".nav-item .nav-icon").length,
           reservedCount: document.querySelectorAll(".is-reserved, .reserved-badge").length,
           themeSelectCount: document.querySelectorAll('input[name="uiTheme"], #uiTheme').length,
           staticThemeText: document.querySelector(".setting-static-value")?.textContent?.trim(),
@@ -1350,10 +1352,14 @@ async function main() {
         };
       })()`
     );
-    assert.equal(layoutAudit.appWidth, 1000);
+    assert.equal(layoutAudit.appWidth, 800);
     assert(layoutAudit.scrollWidth <= layoutAudit.innerWidth);
-    assert.equal(layoutAudit.sidebarLeft, (layoutAudit.innerWidth - 1000) / 2);
-    assert.equal(layoutAudit.shellWidth, 680, `expected shellWidth === 680, got ${layoutAudit.shellWidth}`);
+    assert.equal(layoutAudit.sidebarLeft, (layoutAudit.innerWidth - 800) / 2);
+    assert.equal(
+      layoutAudit.shellWidth,
+      480,
+      `expected shellWidth === 480, got ${layoutAudit.shellWidth}`
+    );
     assert.equal(layoutAudit.topbarLeft, layoutAudit.cardLeft);
     assert.equal(layoutAudit.topbarRight, layoutAudit.cardRight);
     assert.equal(layoutAudit.titleLeft, layoutAudit.cardLeft);
@@ -1361,7 +1367,7 @@ async function main() {
     assert.equal(layoutAudit.titleSameRow, true);
     assert.equal(layoutAudit.reservedCount, 0);
     assert.equal(layoutAudit.themeSelectCount, 0);
-    assert.equal(layoutAudit.staticThemeText, "跟随系统");
+    assert.equal(layoutAudit.staticThemeText, undefined);
     assert(layoutAudit.accent === "#525255" || layoutAudit.accent === "#d4d4d8", layoutAudit.accent);
     assert.equal(layoutAudit.canvasBg, "#f5f5f7");
     assert.equal(layoutAudit.mainBg, "rgb(255, 255, 255)");
@@ -1380,68 +1386,21 @@ async function main() {
     assert.equal(layoutAudit.labelWeight, "400");
     assert.equal(layoutAudit.selectFontSame, true);
     assert.equal(layoutAudit.bodyHasPingFang, true);
-    await evaluate(settings, `(() => {
-      const slider = document.getElementById("settingsPageWidth");
-      slider.value = "1200";
-      slider.dispatchEvent(new Event("input", { bubbles: true }));
-      return true;
-    })()`);
-    assert.equal(await evaluate(settings, 'document.querySelector(".settings-app").getBoundingClientRect().width'), 1200);
-    assert.equal(await evaluate(settings, 'document.getElementById("settingsPageWidthValue").value'), "1200 px");
-    await evaluate(settings, 'document.getElementById("settingsPageWidth").dispatchEvent(new Event("change", { bubbles: true })); true');
-    await until(() => evaluate(settings, 'chrome.storage.local.get("settingsPageWidth").then((v) => v.settingsPageWidth === 1200)'));
+    await evaluate(settings, 'document.getElementById("settingsWideLayout").click(); true');
+    await until(() =>
+      evaluate(
+        settings,
+        'chrome.storage.local.get("settingsWideLayout").then(({settingsWideLayout}) => settingsWideLayout === true)'
+      )
+    );
     await command("Page.reload", {}, settings);
-    await until(() => evaluate(settings, 'document.getElementById("settingsPageWidth") && !document.getElementById("settingsPageWidth").disabled'));
-    assert.equal(await evaluate(settings, 'document.getElementById("settingsPageWidth").value'), "1200");
-    await evaluate(settings, 'chrome.storage.local.set({ settingsPageWidth: 820 })');
-    await until(() => evaluate(settings, 'document.getElementById("settingsPageWidth").value === "820"'));
-    await evaluate(settings, 'chrome.storage.local.set({ settingsPageWidth: "invalid" })');
-    await until(() => evaluate(settings, 'document.getElementById("settingsPageWidth").value === "1000"'));
-    await evaluate(settings, 'document.getElementById("settingsPageWidth").focus(); true');
-    await command(
-      "Input.dispatchKeyEvent",
-      { type: "keyDown", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 },
-      settings
-    );
-    await command(
-      "Input.dispatchKeyEvent",
-      { type: "keyUp", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 },
-      settings
-    );
+    await until(() => evaluate(settings, 'document.getElementById("settingsWideLayout")?.checked'));
+    await evaluate(settings, 'document.getElementById("settingsWideLayout").click(); true');
     await until(() =>
       evaluate(
         settings,
-        'chrome.storage.local.get("settingsPageWidth").then((v) => v.settingsPageWidth === 1020)'
+        'chrome.storage.local.get("settingsWideLayout").then(({settingsWideLayout}) => settingsWideLayout === false)'
       )
-    );
-    await evaluate(settings, "chrome.storage.local.set({ settingsPageWidth: 1400 })");
-    await until(() =>
-      evaluate(settings, 'document.getElementById("settingsPageWidth").value === "1400"')
-    );
-    assert.equal(
-      await evaluate(
-        settings,
-        'document.querySelector(".settings-app").getBoundingClientRect().width'
-      ),
-      1264
-    );
-    assert.equal(
-      await evaluate(
-        settings,
-        'getComputedStyle(document.querySelector(".settings-app")).borderTopLeftRadius'
-      ),
-      "12px"
-    );
-    await evaluate(settings, "chrome.storage.local.set({ settingsPageWidth: 800 })");
-    await until(() =>
-      evaluate(
-        settings,
-        'document.querySelector(".settings-app").getBoundingClientRect().width === 800'
-      )
-    );
-    await evaluate(settings, "chrome.storage.local.set({ settingsPageWidth: 1000 })");
-    await until(() =>
-      evaluate(settings, 'document.getElementById("settingsPageWidth").value === "1000"')
     );
     const navIds = await evaluate(
       settings,
@@ -1902,7 +1861,189 @@ async function main() {
     );
   };
   await command("Fetch.enable", { patterns: [{ urlPattern: youtube + "/*" }] }, page);
-  const settings2A = process.argv.includes("--settings-2a-only");
+  if (settings2B) {
+    const settingsUrl = origin + "/src/settings/settings.html";
+    const work = (source) => evaluate(worker, source);
+    const store = (values) => work(`chrome.storage.local.set(${JSON.stringify(values)})`);
+    const local = (keys) => work(`chrome.storage.local.get(${JSON.stringify(keys)})`);
+    const chromeLocale = await work("chrome.i18n.getUILanguage()");
+    const [language, region] = chromeLocale.toLowerCase().split("-");
+    const installedLanguage =
+      {
+        en: "en",
+        ja: "ja",
+        ko: "ko",
+        zh: ["cn", "sg", "hans"].includes(region) ? "zh-CN" : "en"
+      }[language] ?? "en";
+    await until(async () => (await local("uiLanguage")).uiLanguage === installedLanguage);
+    const protectedValues = {
+      apiKey: "layout-fixture-key",
+      cacheEnabled: false,
+      cacheStrategy: "fifo",
+      settingsPageWidth: 1360
+    };
+    await store(protectedValues);
+    const openSettings = async () => {
+      const { targetId } = await command("Target.createTarget", { url: settingsUrl });
+      const session = await attach(targetId);
+      await until(() =>
+        evaluate(session, 'document.getElementById("settingsWideLayout")?.disabled === false')
+      );
+      return { targetId, session };
+    };
+    const { targetId: options, session } = await openSettings();
+    const pageRead = (source) => evaluate(session, source);
+    const click = (selector) =>
+      pageRead(`document.querySelector(${JSON.stringify(selector)}).click(); true`);
+    const size = (width) =>
+      command(
+        "Emulation.setDeviceMetricsOverride",
+        {
+          width,
+          height: 900,
+          deviceScaleFactor: 1,
+          mobile: false
+        },
+        session
+      );
+    const geometry = () =>
+      pageRead(`(() => {
+      const app = document.querySelector(".settings-app");
+      const shell = document.querySelector(".settings-shell");
+      const main = document.querySelector(".settings-main");
+      const rect = app.getBoundingClientRect();
+      return {
+        viewport: innerWidth,
+        left: rect.left,
+        width: rect.width,
+        sidebar: document.querySelector(".settings-sidebar").getBoundingClientRect().width,
+        shell: shell.getBoundingClientRect().width,
+        available: main.clientWidth - parseFloat(getComputedStyle(main).paddingLeft) -
+          parseFloat(getComputedStyle(main).paddingRight),
+        overflow: Math.max(document.documentElement.scrollWidth - innerWidth,
+          main.scrollWidth - main.clientWidth),
+        wide: app.classList.contains("is-wide")
+      };
+    })()`);
+    assert.equal(
+      await pageRead('!document.querySelector("#settingsPageWidth, .setting-static-value")'),
+      true
+    );
+    assert.equal(await pageRead('Boolean(document.querySelector("svg.language-icon"))'), true);
+    assert.deepEqual(
+      await pageRead('[...document.getElementById("uiLanguage").options].map(({text}) => text)'),
+      ["简体中文", "English", "日本語", "한국어"]
+    );
+    const { targetId: mirror, session: mirrorSession } = await openSettings();
+    await command("Target.activateTarget", { targetId: options });
+    assert.equal((await geometry()).wide, false);
+    await size(1280);
+    await command(
+      "Emulation.setEmulatedMedia",
+      {
+        features: [{ name: "prefers-color-scheme", value: "light" }]
+      },
+      session
+    );
+    await command("Page.reload", {}, session);
+    await until(() =>
+      pageRead(
+        'document.documentElement.dataset.theme === "light" && document.getElementById("settingsWideLayout")?.disabled === false'
+      )
+    );
+    await click("#settingsWideLayout");
+    assert.equal((await geometry()).wide, true);
+    await until(() =>
+      evaluate(mirrorSession, 'document.getElementById("settingsWideLayout").checked')
+    );
+    await command("Page.reload", {}, session);
+    await until(() => pageRead('document.getElementById("settingsWideLayout")?.checked'));
+    for (const [language, width] of [
+      ["en", 640],
+      ["ja", 800],
+      ["zh-CN", 1280],
+      ["ko", 1920]
+    ]) {
+      await pageRead(`(() => {
+        const select = document.getElementById("uiLanguage");
+        select.value = "${language}";
+        select.dispatchEvent(new Event("change"));
+        return true;
+      })()`);
+      await until(() => pageRead(`document.documentElement.lang === "${language}"`));
+      assert.equal(
+        await pageRead('document.querySelector(".language-setting [lang=en]").textContent'),
+        "Language"
+      );
+      await size(width);
+      let wide = await geometry();
+      assert.equal(wide.wide, true);
+      assert.equal(wide.left, 8);
+      assert.equal(wide.width, width - 16);
+      assert(Math.abs(wide.available - wide.shell) <= 1, JSON.stringify(wide));
+      assert.equal(wide.overflow, 0, JSON.stringify({ width, language, wide }));
+      await click("#settingsWideLayout");
+      let compact = await geometry();
+      assert.equal(compact.wide, false);
+      assert.equal(compact.width, Math.min(800, width - 16));
+      assert.equal(compact.left, (width - compact.width) / 2);
+      assert.equal(compact.sidebar, wide.sidebar);
+      assert.equal(compact.overflow, 0, JSON.stringify({ width, language, compact }));
+      await until(() => pageRead('!document.getElementById("settingsWideLayout").disabled'));
+      await click("#settingsWideLayout");
+      await until(() => pageRead('!document.getElementById("settingsWideLayout").disabled'));
+    }
+    assert.equal((await local("settingsPageWidth")).settingsPageWidth, 1360);
+    await command(
+      "Emulation.setEmulatedMedia",
+      {
+        features: [{ name: "prefers-color-scheme", value: "dark" }]
+      },
+      session
+    );
+    await command("Page.reload", {}, session);
+    await until(() =>
+      pageRead(
+        'document.documentElement.dataset.theme === "dark" && document.getElementById("settingsWideLayout")?.disabled === false'
+      )
+    );
+    assert.equal(await pageRead("document.documentElement.lang"), "ko");
+    await command("Emulation.setPageScaleFactor", { pageScaleFactor: 1.25 }, session);
+    assert.equal(await pageRead("visualViewport.scale"), 1.25);
+    await click('[data-nav="translation"]');
+    await click("#openProvidersSubpage");
+    assert.equal((await geometry()).wide, true);
+    assert.equal(await pageRead('!document.getElementById("section-providers").hidden'), true);
+    assert.equal((await geometry()).overflow, 0);
+    await click("#subpageBack");
+    await click('[data-nav="data"]');
+    await click("#openDeveloperTools");
+    assert.equal((await geometry()).wide, true);
+    await click("#subpageBack");
+    await click('[data-nav="general"]');
+    await click("#openResetSettings");
+    await click("#confirmResetSettings");
+    await until(async () => (await local("settingsWideLayout")).settingsWideLayout === false);
+    await until(() =>
+      evaluate(mirrorSession, '!document.getElementById("settingsWideLayout").checked')
+    );
+    await command("Page.reload", {}, session);
+    await until(() =>
+      pageRead('document.getElementById("settingsWideLayout")?.disabled === false')
+    );
+    assert.equal((await geometry()).wide, false);
+    assert.deepEqual(await local(["apiKey", "cacheEnabled", "cacheStrategy"]), {
+      apiKey: protectedValues.apiKey,
+      cacheEnabled: false,
+      cacheStrategy: "fifo"
+    });
+    await command("Target.closeTarget", { targetId: options });
+    await command("Target.closeTarget", { targetId: mirror });
+    console.log(
+      "2B settings: language, four viewport sizes, themes, scale, layouts, sync and reset passed"
+    );
+  }
+  const settings2A = settings2B || process.argv.includes("--settings-2a-only");
   if (settings2A || process.argv.includes("--cache-management-settings-only")) {
     const work = (source) => evaluate(worker, source);
     await work(`chrome.storage.local.set({

@@ -302,7 +302,8 @@
     DEFAULT_SETTINGS_UI_PREFERENCES: Object.freeze({
       advancedMode: false,
       developerMode: false,
-      settingsPageWidth: 1000
+      settingsPageWidth: 1000,
+      settingsWideLayout: false
     }),
     DEFAULT_YOUTUBE_INTERFACE_SETTINGS: Object.freeze({
       hideYouTubeHomeShorts: false,
