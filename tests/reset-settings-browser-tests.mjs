@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 export async function testResetSettings({
+  entryOnly = false,
   origin,
   youtube,
   watch,
@@ -128,6 +129,132 @@ export async function testResetSettings({
     localJobs: 0
   };
 
+  if (entryOnly) {
+    const modern = await open("settings");
+    const mirror = await open("settings");
+    const read = modern.read;
+    const select = (view) => read(`document.querySelector('[data-nav="${view}"]').click(); true`);
+    const click = (id) => read(`document.getElementById("${id}").click(); true`);
+    const visible = () => read('document.getElementById("openResetSettings").checkVisibility()');
+    const dialogOpen = () => read('document.getElementById("resetSettingsDialog").open');
+    const size = (width) =>
+      command(
+        "Emulation.setDeviceMetricsOverride",
+        {
+          width,
+          height: 900,
+          deviceScaleFactor: 1,
+          mobile: false
+        },
+        modern.tab
+      );
+    await command("Target.activateTarget", { targetId: modern.targetId });
+    assert.equal(await visible(), false);
+    for (const [width, wide] of [
+      [1280, true],
+      [640, false]
+    ]) {
+      await work(`chrome.storage.local.set({ settingsWideLayout: ${wide} })`);
+      await until(() => read(`document.getElementById("settingsWideLayout").checked === ${wide}`));
+      await size(width);
+      for (const view of [
+        "general",
+        "translation",
+        "subtitles",
+        "content",
+        "help",
+        "about",
+        "data"
+      ]) {
+        await select(view);
+        assert.equal(await visible(), view === "data", view);
+        assert.equal(await read('document.querySelectorAll("#openResetSettings").length'), 1);
+      }
+      assert.equal(
+        await read(
+          'document.getElementById("section-data").lastElementChild.contains(document.getElementById("openResetSettings"))'
+        ),
+        true
+      );
+      await click("openDeveloperTools");
+      assert.equal(await visible(), false);
+      assert.equal(await read('!document.getElementById("section-developer-tools").hidden'), true);
+      await click("subpageBack");
+      assert.equal(await visible(), true);
+      await click("openResetSettings");
+      assert.equal(await dialogOpen(), true);
+      assert.equal(await read("document.activeElement.id"), "cancelResetSettings");
+      if (wide) {
+        await click("cancelResetSettings");
+      } else {
+        for (const type of ["rawKeyDown", "keyUp"]) {
+          await command(
+            "Input.dispatchKeyEvent",
+            {
+              type,
+              key: "Escape",
+              code: "Escape",
+              windowsVirtualKeyCode: 27
+            },
+            modern.tab
+          );
+        }
+      }
+      await until(async () => !(await dialogOpen()));
+      assert.equal(await read("document.activeElement.id"), "openResetSettings");
+      assert.equal(await work("YTT.SettingsWrites.readRevision()"), 0);
+      assert.equal(
+        await work('chrome.storage.local.get("targetLanguage").then(s => s.targetLanguage)'),
+        "ja"
+      );
+    }
+    assert.deepEqual(await work("auditReset()"), expected);
+
+    await work("chrome.storage.local.set({ settingsWideLayout: true })");
+    await until(() => mirror.read('document.getElementById("settingsWideLayout").checked'));
+    await click("openResetSettings");
+    await read(`(() => {
+      const confirm = document.getElementById("confirmResetSettings");
+      confirm.click();
+      confirm.dispatchEvent(new MouseEvent("click"));
+      return true;
+    })()`);
+    await until(() =>
+      read('document.getElementById("settingsFeedback").textContent === "已恢复默认设置"')
+    );
+    assert.equal(await work("YTT.SettingsWrites.readRevision()"), 1);
+    assert.equal(await visible(), true);
+    await until(() =>
+      mirror.read(`document.getElementById("targetLanguage").value === "zh-CN" &&
+      !document.getElementById("settingsWideLayout").checked`)
+    );
+    assert.deepEqual(
+      await work(`chrome.storage.local.get([
+      "uiLanguage", "modelId", "targetLanguage", "hideYouTubeGuideShorts",
+      "settingsWideLayout", "pageTranslationButtonPosition"
+    ])`),
+      {
+        uiLanguage: "zh-CN",
+        modelId: "chrome-local-translator",
+        targetLanguage: "zh-CN",
+        hideYouTubeGuideShorts: false,
+        settingsWideLayout: false
+      }
+    );
+    assert.deepEqual(await work("auditReset()"), expected);
+    await click("clearExternalTranslationCache");
+    assert.equal(
+      await read('document.getElementById("resetSettingsDialogTitle").textContent'),
+      "清空外部字幕译文缓存？"
+    );
+    await click("cancelResetSettings");
+    assert.deepEqual(await work("auditReset()"), expected);
+    console.log(
+      "2E reset: route visibility, cancellation, one submission, sync and stored data passed"
+    );
+    return;
+  }
+
   const [modern, legacy] = await Promise.all([open("settings"), open("legacy-settings")]);
   await command(
     "Emulation.setEmulatedMedia",
@@ -182,6 +309,7 @@ export async function testResetSettings({
   }
 
   const click = (id) => modern.read(`document.getElementById("${id}").click(); true`);
+  await modern.read(`document.querySelector('[data-nav="data"]').click(); true`);
   const dialog = (expression) =>
     modern.read(`(() => {
     const dialog = document.getElementById("resetSettingsDialog");

@@ -86,6 +86,7 @@ async function launchChrome() {
           arg.startsWith("--playlist-description-") ||
           arg === "--miniplayer-subtitle-only" ||
           arg === "--reset-settings-only" ||
+          arg === "--settings-2e-only" ||
           arg === "--composer-prompt-settings-only" ||
           arg === "--comment-composer-prompt-only" ||
           arg === "--cache-management-settings-only" ||
@@ -2346,6 +2347,7 @@ async function main() {
           document.documentElement.lang === "${language}" &&
           document.getElementById("openResetSettings")?.disabled === false`)
         );
+        await click('[data-nav="data"]');
         await click("#openResetSettings");
         assert.equal(
           await pageRead('document.getElementById("resetSettingsDialogTitle").textContent'),
@@ -2374,7 +2376,6 @@ async function main() {
     await click("#openDeveloperTools");
     assert.equal((await geometry()).wide, true);
     await click("#subpageBack");
-    await click('[data-nav="general"]');
     await click("#openResetSettings");
     await click("#confirmResetSettings");
     await until(async () => (await local("settingsWideLayout")).settingsWideLayout === false);
@@ -2951,8 +2952,9 @@ async function main() {
     );
     return;
   }
-  if (process.argv.includes("--reset-settings-only")) {
+  if (process.argv.includes("--reset-settings-only") || process.argv.includes("--settings-2e-only")) {
     await testResetSettings({
+      entryOnly: process.argv.includes("--settings-2e-only"),
       origin,
       youtube,
       watch,

@@ -75,6 +75,9 @@ assert(!legacyJs.includes("confirmCustomFontRemoval"));
 assert(settings.includes("function openDangerousAction"));
 assert(!/advancedMode|developerMode|scenario-map/.test(settingsHtml + settings + settingsCss));
 const dataSection = settingsHtml.split('<section id="section-data"')[1].split("</section>")[0];
+assert.equal((settingsHtml.match(/id="openResetSettings"/g) || []).length, 1);
+assert(dataSection.includes('id="openResetSettings"'));
+assert(dataSection.indexOf('id="openResetSettings"') > dataSection.indexOf('id="openDeveloperTools"'));
 assert(dataSection.includes('id="openDeveloperTools"'));
 assert(!settingsHtml.includes('data-nav="developer-tools"'));
 [

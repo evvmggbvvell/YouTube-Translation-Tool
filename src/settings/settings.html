@@ -832,6 +832,24 @@
                 </div>
               </div>
             </div>
+
+            <div class="section-group reset-settings" aria-labelledby="resetSettingsTitle">
+              <div class="setting-card">
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <h2 class="setting-label" id="resetSettingsTitle">恢复默认设置</h2>
+                    <p class="setting-desc"
+                      >恢复个性化设置，保留 API Key、翻译缓存、缓存管理设置及已导入的数据。</p
+                    >
+                  </div>
+                  <div class="setting-control">
+                    <button id="openResetSettings" class="btn-secondary" type="button" disabled
+                      >恢复默认设置</button
+                    >
+                  </div>
+                </div>
+              </div>
+            </div>
           </section>
 
           <!-- 数据与管理二级页面：开发者工具 -->
@@ -972,19 +990,6 @@
               <div class="setting-card about-card">
                 <p class="about-privacy-text">API Key 仅保存在本地受信任的扩展存储区域，不会注入 YouTube 页面脚本。使用云端翻译模型时，待翻译的字幕文本（包括导入的本地字幕）及其他必要文本将发送至您所选的 DeepSeek 或 Google Gemini 服务商；使用 Chrome 本地翻译时，翻译在本地完成。翻译缓存仅保存在浏览器本地 IndexedDB。</p>
               </div>
-            </div>
-          </section>
-          <section class="settings-section reset-settings" aria-labelledby="resetSettingsTitle">
-            <div class="setting-row">
-              <div class="setting-info">
-                <h2 class="setting-label" id="resetSettingsTitle">恢复默认设置</h2>
-                <p class="setting-desc"
-                  >恢复个性化设置，保留 API Key、翻译缓存、缓存管理设置及已导入的数据。</p
-                >
-              </div>
-              <button id="openResetSettings" class="btn-secondary" type="button" disabled
-                >恢复默认设置</button
-              >
             </div>
           </section>
         </div>

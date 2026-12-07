@@ -1244,14 +1244,6 @@ html:has(.settings-page) {
   overflow-wrap: anywhere;
 }
 
-.reset-settings {
-  margin-top: 28px;
-}
-
-.reset-settings .setting-row {
-  padding-inline: 0;
-}
-
 .reset-settings h2,
 .reset-settings p,
 .reset-settings-dialog h2,
