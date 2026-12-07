@@ -70,6 +70,8 @@ for (const id of [
 ]) {
   assert.equal(translationSection.split('id="' + id + '"').length, 2);
 }
+assert(!settings.includes("window.confirm"));
+assert(settings.includes("function openDangerousAction"));
 assert(!/advancedMode|developerMode|scenario-map/.test(settingsHtml + settings + settingsCss));
 const dataSection = settingsHtml.split('<section id="section-data"')[1].split("</section>")[0];
 assert(dataSection.includes('id="openDeveloperTools"'));

@@ -3,6 +3,56 @@
   var languages = YTT.Constants.UI_LANGUAGES;
   var translatedLanguages = ["en", "ja", "ko", "zh-CN"];
   var strings = {
+    "删除 DeepSeek API Key？": [
+      "Delete DeepSeek API key?",
+      "DeepSeek の API キーを削除しますか？",
+      "DeepSeek API 키를 삭제할까요?"
+    ],
+    "删除 Gemini API Key？": [
+      "Delete Gemini API key?",
+      "Gemini の API キーを削除しますか？",
+      "Gemini API 키를 삭제할까요?"
+    ],
+    "需要重新配置 API Key 才能继续使用 DeepSeek 翻译。": [
+      "Configure an API key again to resume DeepSeek translation.",
+      "DeepSeek 翻訳を再開するには API キーを再設定してください。",
+      "DeepSeek 번역을 다시 사용하려면 API 키를 설정해야 합니다."
+    ],
+    "需要重新配置 API Key 才能继续使用 Gemini 翻译。": [
+      "Configure an API key again to resume Gemini translation.",
+      "Gemini 翻訳を再開するには API キーを再設定してください。",
+      "Gemini 번역을 다시 사용하려면 API 키를 설정해야 합니다."
+    ],
+    "清空翻译缓存？": [
+      "Clear translation cache?",
+      "翻訳キャッシュを消去しますか？",
+      "번역 캐시를 지울까요?"
+    ],
+    "将删除普通翻译缓存。再次翻译时需重新生成译文。外部字幕译文缓存保留。": [
+      "Cached translations will be regenerated when needed. The external subtitle translation cache is kept.",
+      "通常の翻訳キャッシュを消去します。次回の翻訳時に再生成されます。外部字幕の翻訳キャッシュは保持します。",
+      "일반 번역 캐시가 삭제되며 다음 번역 시 다시 생성됩니다. 외부 자막 번역 캐시는 유지됩니다."
+    ],
+    "清空外部字幕译文缓存？": [
+      "Clear external subtitle translations?",
+      "外部字幕の翻訳キャッシュを消去しますか？",
+      "외부 자막 번역 캐시를 지울까요?"
+    ],
+    "将删除外部字幕译文，保留原始字幕文件、视频关联和时间轴校准。": [
+      "External subtitle translations will be removed. Original files, video links, and timing adjustments are kept.",
+      "外部字幕の翻訳を消去します。元のファイル、動画との関連付け、タイミング調整は保持します。",
+      "외부 자막 번역이 삭제됩니다. 원본 파일, 동영상 연결 및 타이밍 조정은 유지됩니다."
+    ],
+    "删除全部外部字幕？": [
+      "Delete all external subtitles?",
+      "すべての外部字幕を削除しますか？",
+      "모든 외부 자막을 삭제할까요?"
+    ],
+    "将永久删除全部外部字幕文件、视频关联、时间轴校准及对应译文。": [
+      "This permanently deletes all external subtitle files, video links, timing adjustments, and their translations.",
+      "すべての外部字幕ファイル、動画との関連付け、タイミング調整、翻訳を完全に削除します。",
+      "모든 외부 자막 파일, 동영상 연결, 타이밍 조정 및 해당 번역이 영구 삭제됩니다."
+    ],
     恢复默认设置: ["Restore defaults", "既定の設定に戻す", "기본 설정 복원"],
     "恢复默认设置？": [
       "Restore default settings?",

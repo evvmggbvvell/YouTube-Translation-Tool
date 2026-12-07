@@ -553,8 +553,8 @@
   function bindExternalCleanup(button, feedbackId, type, success, failure, confirmation) {
     const feedback = document.getElementById(feedbackId);
     locale.onChange(() => renderExternalFeedback(feedback));
-    button.addEventListener("click", async () => {
-      if (clearingExternal || (confirmation && !window.confirm(locale.text(confirmation)))) {
+    bindDangerousAction(button, confirmation, async () => {
+      if (clearingExternal) {
         return;
       }
       clearingExternal = true;
@@ -596,7 +596,12 @@
     "clearExternalFeedback",
     YTT.Messages.EXTERNAL_SUBTITLE_CLEAR_CACHE,
     "已清除外部字幕译文。",
-    "清除外部字幕译文失败。"
+    "清除外部字幕译文失败。",
+    {
+      title: "清空外部字幕译文缓存？",
+      description: "将删除外部字幕译文，保留原始字幕文件、视频关联和时间轴校准。",
+      confirm: "清除外部译文"
+    }
   );
   bindExternalCleanup(
     deleteAllExternal,
@@ -604,34 +609,46 @@
     YTT.Messages.EXTERNAL_SUBTITLE_DELETE_ALL,
     "已删除所有外部字幕文件。",
     "删除外部字幕文件失败。",
-    "确定删除所有外部字幕文件吗？此操作将同时删除所有已保存的外部字幕文件、视频关联、时间轴校准参数以及对应的外部字幕译文缓存，且不可恢复。"
+    {
+      title: "删除全部外部字幕？",
+      description: "将永久删除全部外部字幕文件、视频关联、时间轴校准及对应译文。",
+      confirm: "删除所有外部字幕"
+    }
   );
 
-  clearCache.addEventListener("click", async () => {
-    if (!window.confirm(locale.text("确定清空所有翻译缓存吗？"))) {
-      return;
-    }
-    clearingCache = true;
-    usageRevision += 1;
-    clearCache.disabled = true;
-    try {
-      const result = await chrome.runtime.sendMessage({
-        type: YTT.Messages.TRANSLATION_CACHE_CLEAR
-      });
-      if (!result?.ok) {
-        throw new Error("Cache clear failed");
+  bindDangerousAction(
+    clearCache,
+    {
+      title: "清空翻译缓存？",
+      description: "将删除普通翻译缓存。再次翻译时需重新生成译文。外部字幕译文缓存保留。",
+      confirm: "清空缓存"
+    },
+    async () => {
+      if (clearingCache) {
+        return;
       }
-      usageBytes = result.bytes;
-      renderUsage();
-      showError("");
-    } catch {
-      showError("清空缓存失败");
-    } finally {
-      clearingCache = false;
-      clearCache.disabled = false;
-      refreshUsage();
+      clearingCache = true;
+      usageRevision += 1;
+      clearCache.disabled = true;
+      try {
+        const result = await chrome.runtime.sendMessage({
+          type: YTT.Messages.TRANSLATION_CACHE_CLEAR
+        });
+        if (!result?.ok) {
+          throw new Error("Cache clear failed");
+        }
+        usageBytes = result.bytes;
+        renderUsage();
+        showError("");
+      } catch {
+        showError("清空缓存失败");
+      } finally {
+        clearingCache = false;
+        clearCache.disabled = false;
+        refreshUsage();
+      }
     }
-  });
+  );
 
   function renderReservedModelLabel(option) {
     const name = constants.TRANSLATION_MODELS[option.value];
@@ -950,54 +967,110 @@
     }
   });
 
-  const openReset = document.getElementById("openResetSettings");
-  const resetDialog = document.getElementById("resetSettingsDialog");
-  const cancelReset = document.getElementById("cancelResetSettings");
-  const confirmReset = document.getElementById("confirmResetSettings");
-  let resetting = false;
+  const dangerDialog = document.getElementById("resetSettingsDialog");
+  const dangerTitle = document.getElementById("resetSettingsDialogTitle");
+  const dangerDescription = document.getElementById("resetSettingsDescription");
+  const dangerPreserved = document.getElementById("resetSettingsPreserved");
+  const cancelDanger = document.getElementById("cancelResetSettings");
+  const confirmDanger = document.getElementById("confirmResetSettings");
+  let pendingDanger;
+  let dangerRunning = false;
 
-  openReset.addEventListener("click", () => {
-    if (!resetDialog.open && !resetting) {
-      resetDialog.showModal();
-      cancelReset.focus();
-    }
-  });
-  cancelReset.addEventListener("click", () => resetDialog.close());
-  resetDialog.addEventListener("cancel", (event) => {
-    if (resetting) {
-      event.preventDefault();
-    }
-  });
-  confirmReset.addEventListener("click", async () => {
-    if (resetting || !resetDialog.open) {
+  function renderDangerousAction() {
+    if (!pendingDanger) {
       return;
     }
-    resetting = true;
-    confirmReset.disabled = true;
-    cancelReset.disabled = true;
-    try {
-      const result = await chrome.runtime.sendMessage({
-        type: YTT.Messages.RESET_DEFAULT_SETTINGS
-      });
-      await refreshStoredSettings();
-      const message = result?.ok
-        ? "已恢复默认设置"
-        : ({
-            failed: "恢复设置失败，请重试。",
-            partial: "部分设置未能恢复，请重试。"
-          }[result?.outcome] ?? "无法确认恢复结果，请重试。");
-      showError(message);
-    } catch {
-      await refreshStoredSettings().catch(() => {});
-      showError("无法确认恢复结果，请重试。");
-    } finally {
-      resetting = false;
-      confirmReset.disabled = false;
-      cancelReset.disabled = false;
-      resetDialog.close();
-      feedback.scrollIntoView({ block: "nearest" });
+    const { copy } = pendingDanger;
+    dangerTitle.textContent = locale.text(copy.title);
+    dangerDescription.textContent = locale.text(copy.description);
+    dangerPreserved.textContent = copy.preserved ? locale.text(copy.preserved) : "";
+    dangerPreserved.hidden = !copy.preserved;
+    confirmDanger.textContent = locale.text(copy.confirm);
+  }
+
+  function openDangerousAction(trigger, copy, run) {
+    if (pendingDanger || dangerRunning || trigger.disabled) {
+      return;
+    }
+    pendingDanger = { trigger, copy, run };
+    renderDangerousAction();
+    trigger.focus({ preventScroll: true });
+    dangerDialog.showModal();
+    cancelDanger.focus();
+  }
+
+  function bindDangerousAction(trigger, copy, run) {
+    trigger.addEventListener("click", () => openDangerousAction(trigger, copy, run));
+  }
+
+  function closeDangerousAction() {
+    const trigger = pendingDanger?.trigger;
+    pendingDanger = undefined;
+    dangerDialog.close();
+    dangerTitle.textContent = "";
+    dangerDescription.textContent = "";
+    dangerPreserved.textContent = "";
+    confirmDanger.textContent = "";
+    if (trigger?.isConnected) {
+      trigger.focus({ preventScroll: true });
+    }
+  }
+
+  locale.onChange(renderDangerousAction);
+  cancelDanger.addEventListener("click", closeDangerousAction);
+  dangerDialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    if (!dangerRunning) {
+      closeDangerousAction();
     }
   });
+  confirmDanger.addEventListener("click", async () => {
+    if (dangerRunning || !dangerDialog.open || !pendingDanger) {
+      return;
+    }
+    dangerRunning = true;
+    confirmDanger.disabled = true;
+    cancelDanger.disabled = true;
+    try {
+      await pendingDanger.run();
+    } finally {
+      closeDangerousAction();
+      dangerRunning = false;
+      confirmDanger.disabled = false;
+      cancelDanger.disabled = false;
+    }
+  });
+
+  const openReset = document.getElementById("openResetSettings");
+  bindDangerousAction(
+    openReset,
+    {
+      title: "恢复默认设置？",
+      description: "翻译设置、字幕样式及其他个性化偏好将恢复为默认值。",
+      preserved: "API Key、翻译缓存、缓存管理设置及已导入的数据将保留。",
+      confirm: "恢复默认设置"
+    },
+    async () => {
+      try {
+        const result = await chrome.runtime.sendMessage({
+          type: YTT.Messages.RESET_DEFAULT_SETTINGS
+        });
+        await refreshStoredSettings();
+        const message = result?.ok
+          ? "已恢复默认设置"
+          : ({
+              failed: "恢复设置失败，请重试。",
+              partial: "部分设置未能恢复，请重试。"
+            }[result?.outcome] ?? "无法确认恢复结果，请重试。");
+        showError(message);
+      } catch {
+        await refreshStoredSettings().catch(() => {});
+        showError("无法确认恢复结果，请重试。");
+      } finally {
+        feedback.scrollIntoView({ block: "nearest" });
+      }
+    }
+  );
 
   function showError(message) {
     settingsError = message;
@@ -1304,7 +1377,15 @@
     }
   });
   saveKey.addEventListener("click", () => changeKey());
-  deleteKey.addEventListener("click", () => changeKey(true));
+  bindDangerousAction(
+    deleteKey,
+    {
+      title: "删除 DeepSeek API Key？",
+      description: "需要重新配置 API Key 才能继续使用 DeepSeek 翻译。",
+      confirm: "删除"
+    },
+    () => changeKey(true)
+  );
   testDeepSeekConnection.addEventListener("click", () => runDeepSeekConnectionTest());
 
   geminiKeyInput.addEventListener("input", renderGeminiKey);
@@ -1315,7 +1396,15 @@
     }
   });
   saveGeminiKey.addEventListener("click", () => changeGeminiKey());
-  deleteGeminiKey.addEventListener("click", () => changeGeminiKey(true));
+  bindDangerousAction(
+    deleteGeminiKey,
+    {
+      title: "删除 Gemini API Key？",
+      description: "需要重新配置 API Key 才能继续使用 Gemini 翻译。",
+      confirm: "删除"
+    },
+    () => changeGeminiKey(true)
+  );
   testGeminiConnection.addEventListener("click", () => runGeminiTest(false));
   testGeminiGeneration.addEventListener("click", () => runGeminiTest(true));
 

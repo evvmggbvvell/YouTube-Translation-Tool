@@ -91,7 +91,8 @@ async function launchChrome() {
           arg === "--cache-management-settings-only" ||
           arg === "--settings-2a-only" ||
           arg === "--settings-2b-only" ||
-          arg === "--settings-2c-only"
+          arg === "--settings-2c-only" ||
+          arg === "--settings-2d-only"
       )
         ? [
             "--host-resolver-rules=MAP api.deepseek.com ~NOTFOUND, MAP generativelanguage.googleapis.com ~NOTFOUND"
@@ -1221,8 +1222,21 @@ async function testShortsComments(page, worker) {
   }
 }
 
+async function confirmSettingsAction(read, title) {
+  if (title) {
+    assert.equal(
+      await read('document.getElementById("resetSettingsDialogTitle").textContent'),
+      title
+    );
+  }
+  assert.equal(await read('document.getElementById("resetSettingsDialog").open'), true);
+  await read('document.getElementById("confirmResetSettings").click(); true');
+  await until(() => read('!document.getElementById("resetSettingsDialog").open'));
+}
+
 async function main() {
-  const settings2C = process.argv.includes("--settings-2c-only");
+  const settings2D = process.argv.includes("--settings-2d-only");
+  const settings2C = settings2D || process.argv.includes("--settings-2c-only");
   const settings2B = settings2C || process.argv.includes("--settings-2b-only");
   const { id } = await command("Extensions.loadUnpacked", { path: root });
   const origin = "chrome-extension://" + id;
@@ -2186,7 +2200,36 @@ async function main() {
       await click("#deepSeekProvider summary");
       await click("#geminiProvider summary");
       await click("#deleteApiKey");
+      if (settings2D) {
+        assert.equal(await pageRead("document.activeElement.id"), "cancelResetSettings");
+        await click("#deleteGeminiKey");
+        assert.equal(
+          await pageRead('document.getElementById("resetSettingsDialogTitle").textContent'),
+          "删除 DeepSeek API Key？"
+        );
+        await command(
+          "Input.dispatchKeyEvent",
+          { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 },
+          session
+        );
+        await command(
+          "Input.dispatchKeyEvent",
+          { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 },
+          session
+        );
+        await until(() => pageRead('!document.getElementById("resetSettingsDialog").open'));
+        assert.equal(await pageRead("document.activeElement.id"), "deleteApiKey");
+        assert.equal(await pageRead('document.getElementById("keyStatus").textContent'), "已配置");
+        assert.equal(
+          await pageRead('document.getElementById("geminiKeyStatus").textContent'),
+          "已配置"
+        );
+        await click("#deleteApiKey");
+      }
+      await confirmSettingsAction(pageRead, "删除 DeepSeek API Key？");
+      assert.equal(await status("geminiKeyStatus", true), true);
       await click("#deleteGeminiKey");
+      await confirmSettingsAction(pageRead, "删除 Gemini API Key？");
       await until(() => status("keyStatus", false));
       await until(() => status("geminiKeyStatus", false));
       assert.deepEqual(await local(modelKeys), beforeProviders);
@@ -2268,7 +2311,6 @@ async function main() {
       };
       window.clearInterval = (id) => { if (!f.timers.delete(id)) stop(id); };
       f.tick = () => f.timers.forEach(cb => cb());
-      window.confirm = () => true;
       chrome.runtime.sendMessage = (message) => {
         if (message.type === code.TRANSLATION_CACHE_STATUS) {
           f.status++;
@@ -2279,7 +2321,10 @@ async function main() {
           f.stats++;
           return Promise.resolve({ ok: true, stats });
         }
-        if (message.type === code.TRANSLATION_CACHE_CLEAR) return Promise.resolve({ ok: true, bytes: 0 });
+        if (message.type === code.TRANSLATION_CACHE_CLEAR) {
+          f.ordinaryClears = (f.ordinaryClears ?? 0) + 1;
+          return Promise.resolve({ ok: true, bytes: 0 });
+        }
         if (message.type === code.EXTERNAL_SUBTITLE_CLEAR_CACHE || message.type === code.EXTERNAL_SUBTITLE_DELETE_ALL) {
           if (message.type === code.EXTERNAL_SUBTITLE_CLEAR_CACHE) f.clears++;
           else f.deletes++;
@@ -2384,6 +2429,28 @@ async function main() {
     await until(async () => (await counts())[0] === pending[0] + 1);
     assert.match(await contents("cacheUsage"), /1.00 \/ 200/);
 
+    if (settings2D) {
+      for (const [id, title, description] of [
+        ["clearTranslationCache", "清空翻译缓存？", "外部字幕译文缓存保留"],
+        [
+          "clearExternalTranslationCache",
+          "清空外部字幕译文缓存？",
+          "原始字幕文件、视频关联和时间轴校准"
+        ],
+        ["deleteAllExternalSubtitles", "删除全部外部字幕？", "永久删除"]
+      ]) {
+        await click(id);
+        assert.equal(await contents("resetSettingsDialogTitle"), title);
+        assert.match(await contents("resetSettingsDescription"), new RegExp(description));
+        assert.equal(await readSettings("document.activeElement.id"), "cancelResetSettings");
+        await click("cancelResetSettings");
+        assert.equal(await readSettings("document.activeElement.id"), id);
+      }
+      assert.deepEqual(
+        await readSettings(`[${f}.ordinaryClears ?? 0, ${f}.clears, ${f}.deletes]`),
+        [0, 0, 0]
+      );
+    }
     for (const [mode, button, feedback, message] of [
       ["fail", "clearExternalTranslationCache", "clearExternalFeedback", "清除外部字幕译文失败。"],
       ["reject", "deleteAllExternalSubtitles", "deleteExternalFeedback", "删除外部字幕文件失败。"],
@@ -2397,7 +2464,15 @@ async function main() {
     ]) {
       await readSettings(`${f}.mode = "${mode}"; true`);
       await readSettings(
-        `${field(button)}.click(); ${field(button)}.dispatchEvent(new MouseEvent("click")); true`
+        `(() => {
+          const trigger = ${field(button)};
+          trigger.click();
+          trigger.dispatchEvent(new MouseEvent("click"));
+          const confirm = document.getElementById("confirmResetSettings");
+          confirm.click();
+          confirm.dispatchEvent(new MouseEvent("click"));
+          return true;
+        })()`
       );
       await until(async () => (await contents(feedback)) === message);
       assert.equal(await readSettings(`${field(button)}.disabled`), false);
@@ -2406,15 +2481,19 @@ async function main() {
     assert.deepEqual(await readSettings(`[${f}.clears, ${f}.deletes]`), [2, 2]);
     await readSettings(`${f}.mode = "ok"; true`);
     await click("clearExternalTranslationCache");
+    await confirmSettingsAction(readSettings, "清空外部字幕译文缓存？");
     await until(async () => (await contents("clearExternalFeedback")) === "已清除外部字幕译文。");
     assert.match(await contents("externalFilesUsage"), /2 个文件/);
     assert.match(await contents("externalCacheUsage"), /0 条译文缓存/);
     await click("deleteAllExternalSubtitles");
+    await confirmSettingsAction(readSettings, "删除全部外部字幕？");
     await until(
       async () => (await contents("deleteExternalFeedback")) === "已删除所有外部字幕文件。"
     );
     assert.match(await contents("externalFilesUsage"), /0 个文件/);
     await click("clearTranslationCache");
+    await confirmSettingsAction(readSettings, "清空翻译缓存？");
+    assert.equal(await readSettings(`${f}.ordinaryClears`), 1);
     await until(() => readSettings(`!${field("clearTranslationCache")}.disabled`));
     await readSettings(
       'dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })); true'
@@ -8270,10 +8349,8 @@ async function main() {
   }
   await command("Emulation.setEmulatedMedia", { features: [] }, settings);
   await command("Page.enable", {}, settings);
-  const clear = settingsRead('document.getElementById("clearTranslationCache").click(); true');
-  await until(() => openDialogs.has(settings));
-  await command("Page.handleJavaScriptDialog", { accept: true }, settings);
-  await clear;
+  await settingsRead('document.getElementById("clearTranslationCache").click(); true');
+  await confirmSettingsAction(settingsRead);
   await until(async () => (await evaluate(worker, "translationCacheStatus()")).bytes === 0);
   await settingsRead('document.getElementById("cacheTitles").click(); true');
   await until(async () => (await evaluate(worker, "YTT.TranslationCache.settings()")).title);
@@ -8555,6 +8632,7 @@ async function main() {
     globalThis.fetch = async () => { blockedFetches++; throw Error("Unexpected request after deletion"); }; true`
   );
   await readReopened('document.getElementById("deleteApiKey").click(); true');
+  await confirmSettingsAction(readReopened);
   await until(async () => (await readKeyUi(readReopened))?.configured === "未配置");
   assert.equal(await checkSaved(restartedWorker), false);
   assert.equal(
