@@ -982,17 +982,17 @@
     }
     const { copy } = pendingDanger;
     dangerTitle.textContent = locale.text(copy.title);
-    dangerDescription.textContent = locale.text(copy.description);
+    dangerDescription.textContent = locale.text(copy.description, ...(copy.values || []));
     dangerPreserved.textContent = copy.preserved ? locale.text(copy.preserved) : "";
     dangerPreserved.hidden = !copy.preserved;
     confirmDanger.textContent = locale.text(copy.confirm);
   }
 
-  function openDangerousAction(trigger, copy, run) {
+  function openDangerousAction(trigger, copy, run, focusFallback) {
     if (pendingDanger || dangerRunning || trigger.disabled) {
       return;
     }
-    pendingDanger = { trigger, copy, run };
+    pendingDanger = { trigger, copy, run, focusFallback };
     renderDangerousAction();
     trigger.focus({ preventScroll: true });
     dangerDialog.showModal();
@@ -1004,16 +1004,15 @@
   }
 
   function closeDangerousAction() {
-    const trigger = pendingDanger?.trigger;
+    const { trigger, focusFallback } = pendingDanger || {};
     pendingDanger = undefined;
     dangerDialog.close();
     dangerTitle.textContent = "";
     dangerDescription.textContent = "";
     dangerPreserved.textContent = "";
     confirmDanger.textContent = "";
-    if (trigger?.isConnected) {
-      trigger.focus({ preventScroll: true });
-    }
+    const focusTarget = trigger?.isConnected ? trigger : focusFallback;
+    focusTarget?.focus({ preventScroll: true });
   }
 
   locale.onChange(renderDangerousAction);
@@ -1589,6 +1588,20 @@
     return group;
   }
 
+  function confirmCustomFontRemoval({ trigger, name, remove, focusFallback }) {
+    openDangerousAction(
+      trigger,
+      {
+        title: "删除此字体？",
+        description: "将删除「{0}」。若字幕正在使用此字体，将恢复默认字体。",
+        values: [name],
+        confirm: "删除"
+      },
+      remove,
+      focusFallback
+    );
+  }
+
   async function loadPanel() {
     const response = await fetch("../panel/panel.html");
     if (!response.ok) {
@@ -1639,7 +1652,8 @@
     subtitlePanelHandle = YTT.initializeSubtitlePanel({
       root: subtitleMount,
       settingsPage: true,
-      showSettingsError: showError
+      showSettingsError: showError,
+      confirmCustomFontRemoval
     });
   }
 

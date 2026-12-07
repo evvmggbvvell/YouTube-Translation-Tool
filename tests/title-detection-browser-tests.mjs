@@ -2252,6 +2252,124 @@ async function main() {
         "2C settings: inline providers, local entry, credential operations, layouts and localization passed"
       );
     }
+    let survivingFont;
+    if (settings2D) {
+      const selectedFont = "custom-" + "a".repeat(64);
+      survivingFont = "custom-" + "b".repeat(64);
+      const fontName = "<em>Fixture font</em>";
+      await work(`(async () => {
+        const store = YTT.SubtitleFontStore;
+        const data = new Blob(["Synthetic font storage"]);
+        for (const [id, name] of ${JSON.stringify([
+          [selectedFont, fontName],
+          [survivingFont, "Other fixture font"]
+        ])}) {
+          await store.install({
+            id, name, sha: id.slice(7), filename: "fixture.ttf", format: "ttf", size: data.size
+          }, data, []);
+        }
+        const key = YTT.SubtitleAppearance.key;
+        const prior = await chrome.storage.local.get(key);
+        await chrome.storage.local.set({
+          [key]: { ...prior[key], enabled: true, font: ${JSON.stringify(selectedFont)} }
+        });
+        await YTT.SubtitleFonts.announce();
+      })()`);
+      await click('[data-nav="subtitles"]');
+      await until(() =>
+        pageRead(`!!document.querySelector('input[value="${selectedFont}"]:checked')`)
+      );
+      if (await pageRead('document.getElementById("appearanceSettings").hidden')) {
+        await click("#customAppearance");
+      }
+      await click(".ytt-font-choice legend button");
+      const customDelete = `(() => {
+        const row = [...document.querySelectorAll(".ytt-font-manager-row")]
+          .find(row => row.textContent.includes(${JSON.stringify(fontName)}));
+        row?.querySelector('button[aria-label="删除"]')?.click();
+        return Boolean(row);
+      })()`;
+      assert.equal(await pageRead(customDelete), true);
+      assert.equal(
+        await pageRead('document.getElementById("resetSettingsDialogTitle").textContent'),
+        "删除此字体？"
+      );
+      assert.equal(
+        await pageRead(
+          'document.getElementById("resetSettingsDescription").querySelector("em") === null'
+        ),
+        true
+      );
+      assert.match(
+        await pageRead('document.getElementById("resetSettingsDescription").textContent'),
+        /<em>Fixture font<\/em>/
+      );
+      await click("#cancelResetSettings");
+      assert.equal(await work(`YTT.SubtitleFontStore.has("${selectedFont}")`), true);
+      assert.equal(await pageRead('document.activeElement.getAttribute("aria-label")'), "删除");
+      assert.equal(await pageRead(customDelete), true);
+      await confirmSettingsAction(pageRead, "删除此字体？");
+      assert.equal(await work(`YTT.SubtitleFontStore.has("${selectedFont}")`), false);
+      assert.equal(await work(`YTT.SubtitleFontStore.has("${survivingFont}")`), true);
+      assert.equal(
+        await work(`chrome.storage.local.get(YTT.SubtitleAppearance.key).then(
+        stored => stored[YTT.SubtitleAppearance.key].font === YTT.SubtitleAppearance.defaults.font
+      )`),
+        true
+      );
+      assert.equal(
+        await pageRead(
+          'document.activeElement === document.querySelector(".ytt-font-choice legend button")'
+        ),
+        true
+      );
+
+      await click('[data-nav="general"]');
+      for (const [language, title, width, wide, theme] of [
+        ["en", "Restore default settings?", 360, false, "light"],
+        ["ja", "既定の設定に戻しますか？", 640, false, "dark"],
+        ["ko", "기본 설정을 복원할까요?", 1280, true, "dark"],
+        ["zh-CN", "恢复默认设置？", 1920, true, "light"]
+      ]) {
+        await store({ uiLanguage: language, settingsWideLayout: wide });
+        await size(width);
+        await command(
+          "Emulation.setEmulatedMedia",
+          {
+            features: [{ name: "prefers-color-scheme", value: theme }]
+          },
+          session
+        );
+        await command("Page.reload", {}, session);
+        await until(() =>
+          pageRead(`document.documentElement.dataset.theme === "${theme}" &&
+          document.documentElement.lang === "${language}" &&
+          document.getElementById("openResetSettings")?.disabled === false`)
+        );
+        await click("#openResetSettings");
+        assert.equal(
+          await pageRead('document.getElementById("resetSettingsDialogTitle").textContent'),
+          title
+        );
+        assert.equal((await geometry()).wide, wide);
+        assert.equal(
+          await pageRead(`(() => {
+          const dialog = document.getElementById("resetSettingsDialog");
+          const rect = dialog.getBoundingClientRect();
+          return rect.left >= 0 && rect.right <= innerWidth &&
+            rect.top >= 0 && rect.bottom <= innerHeight &&
+            Math.abs(rect.left + rect.width / 2 - innerWidth / 2) < 1 &&
+            dialog.scrollWidth <= dialog.clientWidth &&
+            !document.getElementById("resetSettingsPreserved").hidden;
+        })()`),
+          true
+        );
+        await click("#cancelResetSettings");
+      }
+      console.log(
+        "2D settings: safe font target, fallback, focus, four locales and modal layout passed"
+      );
+    }
     await click('[data-nav="data"]');
     await click("#openDeveloperTools");
     assert.equal((await geometry()).wide, true);
@@ -2273,6 +2391,9 @@ async function main() {
       cacheEnabled: false,
       cacheStrategy: "fifo"
     });
+    if (survivingFont) {
+      assert.equal(await work(`YTT.SubtitleFontStore.has("${survivingFont}")`), true);
+    }
     await command("Target.closeTarget", { targetId: options });
     await command("Target.closeTarget", { targetId: mirror });
     console.log(

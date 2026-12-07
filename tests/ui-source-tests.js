@@ -71,6 +71,7 @@ for (const id of [
   assert.equal(translationSection.split('id="' + id + '"').length, 2);
 }
 assert(!settings.includes("window.confirm"));
+assert(!legacyJs.includes("confirmCustomFontRemoval"));
 assert(settings.includes("function openDangerousAction"));
 assert(!/advancedMode|developerMode|scenario-map/.test(settingsHtml + settings + settingsCss));
 const dataSection = settingsHtml.split('<section id="section-data"')[1].split("</section>")[0];
@@ -93,7 +94,7 @@ assert(settingsHtml.includes('href="../panel/panel.css"'));
 assert(settings.includes('fetch("../panel/panel.html")'));
 assert(
   settings.includes(
-    "initializeSubtitlePanel({\n      root: subtitleMount,\n      settingsPage: true,\n      showSettingsError: showError\n    })"
+    "initializeSubtitlePanel({\n      root: subtitleMount,\n      settingsPage: true,\n      showSettingsError: showError,\n      confirmCustomFontRemoval\n    })"
   )
 );
 assert(settings.includes("YTT.Messages.SAVE_API_KEY"));

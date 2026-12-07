@@ -1,6 +1,11 @@
 "use strict";
 
-YTT.initializeSubtitlePanel = function ({ root = document, settingsPage = false, showSettingsError } = {}) {
+YTT.initializeSubtitlePanel = function ({
+  root = document,
+  settingsPage = false,
+  showSettingsError,
+  confirmCustomFontRemoval
+} = {}) {
   var elements = {};
   var queryRoot = root || document;
   [
@@ -94,7 +99,12 @@ YTT.initializeSubtitlePanel = function ({ root = document, settingsPage = false,
   var fontManager =
     settingsPage &&
     fontGroup &&
-    YTT.SubtitleFontManager?.mount(fontSegments, fontGroup.querySelector("legend"), refreshFonts);
+    YTT.SubtitleFontManager?.mount(
+      fontSegments,
+      fontGroup.querySelector("legend"),
+      refreshFonts,
+      confirmCustomFontRemoval
+    );
 
   function renderFonts() {
     if (!fontSegments || !YTT.SubtitleFonts) {

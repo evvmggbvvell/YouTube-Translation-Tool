@@ -108,7 +108,7 @@
     return (size / (1024 * 1024)).toFixed(2) + " MiB";
   }
 
-  function mount(group, legend, onRefresh) {
+  function mount(group, legend, onRefresh, confirmCustomFontRemoval) {
     const region = element("div", null, "ytt-font-manager");
     region.id = "ytt-font-manager";
     region.hidden = true;
@@ -340,7 +340,23 @@
             },
             "✎"
           ),
-          button("删除", () => remove(entry.id), "×")
+          button(
+            "删除",
+            (event) => {
+              const removeSelected = () => remove(entry.id);
+              if (confirmCustomFontRemoval) {
+                confirmCustomFontRemoval({
+                  trigger: event.currentTarget,
+                  name: entry.name,
+                  remove: removeSelected,
+                  focusFallback: toggle
+                });
+              } else {
+                void removeSelected();
+              }
+            },
+            "×"
+          )
         );
       }
       details.append(filename);
