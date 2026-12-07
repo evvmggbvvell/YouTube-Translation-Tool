@@ -164,6 +164,7 @@
   const cacheProgressFill = document.getElementById("cacheProgressFill");
   const cachePercent = document.getElementById("cachePercent");
   const cacheRemaining = document.getElementById("cacheRemaining");
+  const cacheTypesStatus = document.getElementById("cacheTypesStatus");
   const cacheTypes = document.getElementById("cacheTypes");
   const cacheUsage = document.getElementById("cacheUsage");
   const clearCache = document.getElementById("clearTranslationCache");
@@ -260,12 +261,12 @@
     }
     const childLines = [...source.children]
       .filter((child) => !child.hidden)
-      .map((child) => child.textContent.trim())
+      .map((child) => child.textContent.trim().replace(/^(?:——|--)\s*/, ""))
       .filter(Boolean);
     if (childLines.length) {
       return childLines;
     }
-    const text = source.textContent.trim();
+    const text = source.textContent.trim().replace(/^(?:——|--)\s*/, "");
     return text ? [text] : [];
   }
 
@@ -650,8 +651,14 @@
     ]
       .filter(([id]) => !id || document.getElementById(id).checked)
       .map(([, label]) => locale.text(label));
-    cacheTypes.textContent =
-      cacheEnabled.checked && types.length ? types.join(locale.text("、")) : locale.text("无");
+    const activeTypes = cacheEnabled.checked && types.length;
+    if (cacheTypesStatus) {
+      cacheTypesStatus.textContent = locale.text(activeTypes ? "已启用" : "已关闭");
+    }
+    cacheTypes.textContent = activeTypes ? types.join(locale.text("、")) : locale.text("无");
+    if (activeInfoTrigger?.dataset.infoTarget === "cacheTypes") {
+      refreshOpenInfoPopover();
+    }
     const message = available ? `${used.toFixed(2)} / ${max} MB` : locale.text("无法读取缓存用量");
     if (cacheUsage.textContent !== message) {
       cacheUsage.textContent = message;

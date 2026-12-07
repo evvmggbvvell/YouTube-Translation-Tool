@@ -1,5 +1,9 @@
 # 当前状态
 
+2026-12-08 · 新版设置系统 5.5 阶段（辅助说明精简与信息按钮统一）：在 [settings.html](../src/settings/settings.html)、[settings.css](../src/settings/settings.css)、[settings.js](../src/settings/settings.js) 与 [ui-language.js](../src/shared/ui-language.js) 实现统一苹果风格圆形衬线 `i` 信息按钮（`.info-btn`）与唯一浮动说明气泡（`#infoPopover`），并将侧边栏「关于」图标替换为同源圆形衬线 `i`（其余 6 个侧边栏图标保持不变）。通用、翻译服务、字幕（含 `#pageInfoButton` 页面级说明与 `loadPanel()` 中 `#subtitleMount` 省流提示局部转换，不修改 `panel.html`）、内容翻译与数据与管理页面的普通辅助说明默认隐藏于 `hidden` 语义源节点，由 `YTT.UILanguage` 自动完成四语绑定与动态更新（含 `#cacheTypes`、`#liveChatReceiveModelHint` 与策略说明前缀清理），并将 `.info-btn` 隔离在 `<label>` 之外避免误触开关或单选框；模型不可用、凭据状态/反馈、`#geminiPrivacyHint`、云端/不可用直播警告、`#titleTranslateStatus`、`#composerCustomPromptLocalHint`、缓存用量/进度/启用状态（`#cacheTypesStatus`）、外部字幕统计与清理反馈、`#resetSettingsDialog`、帮助页正文与关于页核心信息均保留常驻显示。
+
+- `bash scripts/verify-fast.sh`（含 [ui-source-tests.js](../tests/ui-source-tests.js) 新增 5.5 阶段静态边界断言）与公共静音 Chrome `--settings-info-only`（[title-detection-browser-tests.mjs](../tests/title-detection-browser-tests.mjs)，验证 `--mute-audio`、默认隐藏、悬停不弹出、点击不误触、互斥/再点击/外部点击/`Escape` 焦点恢复/切页关闭、字幕页与数据页动态更新、四语、深浅色与 `640/800/1280px` 响应式不裁切不溢出）全部通过。未运行全量 Chrome 套件、真实 YouTube 或真实模型请求。
+
 2026-12-07 · 新版设置页「内容翻译」侧边栏图标优化：将 [settings.html](../src/settings/settings.html) 中 `data-nav="content"` 的侧边栏 SVG 替换为左对齐不等长文本横线路径（`<path d="M4 6h16M4 10h10M4 14h16M4 18h10"></path>`），移除矩形外框，沿用 `.nav-icon` 既有尺寸、描边、圆润线端、`currentColor` 继承、深浅色与悬停/选中态；其余侧边栏图标、文字、布局、旧版设置及翻译逻辑均未修改。
 
 - `bash scripts/verify-fast.sh` 全量通过（含 `check-docs.js`、`check-architecture.js`、全部独立 Node 单元测试及 `git diff --check`）。未运行 Chrome 自动化套件、真实 YouTube 或真实模型请求，视觉效果待用户验收。

@@ -856,6 +856,14 @@ html:has(.settings-page) {
   gap: 10px;
 }
 
+.cache-strategy-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
 .cache-strategy-options label {
   display: flex;
   align-items: center;

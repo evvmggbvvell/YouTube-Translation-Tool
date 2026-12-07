@@ -994,15 +994,39 @@
               <h2 class="group-title">翻译缓存</h2>
               <div class="setting-card">
                 <div class="setting-list">
-                  <label class="setting-row is-switch">
+                  <div class="setting-row is-switch">
                     <span class="setting-info">
-                      <span class="setting-label">启用翻译缓存</span>
-                      <span class="setting-desc">在本地 IndexedDB 保存译文以减少重复请求。</span>
+                      <span class="setting-label-row">
+                        <label class="setting-label" for="cacheEnabled">启用翻译缓存</label>
+                        <button
+                          class="info-btn"
+                          type="button"
+                          aria-label="查看说明"
+                          aria-controls="infoPopover"
+                          aria-expanded="false"
+                          data-info-target="cacheEnabledDescription"
+                        >
+                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
+                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
+                          </svg>
+                        </button>
+                      </span>
+                      <span id="cacheEnabledDescription" class="setting-desc" hidden
+                        >在本地 IndexedDB 保存译文以减少重复请求。</span
+                      >
                     </span>
                     <span class="setting-control">
-                      <input id="cacheEnabled" type="checkbox" role="switch" disabled />
+                      <input
+                        id="cacheEnabled"
+                        type="checkbox"
+                        role="switch"
+                        aria-describedby="cacheEnabledDescription"
+                        disabled
+                      />
                     </span>
-                  </label>
+                  </div>
                   <div class="setting-row is-child-row">
                     <div class="setting-info">
                       <label class="setting-label" for="cacheCapacityMB">最大缓存容量</label>
@@ -1034,8 +1058,25 @@
                   </div>
                   <div class="setting-row">
                     <div class="setting-info">
-                      <span class="setting-label">已启用缓存类型</span>
-                      <p id="cacheTypes" class="setting-desc"></p>
+                      <span class="setting-label-row">
+                        <span class="setting-label">已启用缓存类型</span>
+                        <button
+                          class="info-btn"
+                          type="button"
+                          aria-label="查看说明"
+                          aria-controls="infoPopover"
+                          aria-expanded="false"
+                          data-info-target="cacheTypes"
+                        >
+                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
+                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
+                          </svg>
+                        </button>
+                      </span>
+                      <p id="cacheTypesStatus" class="setting-desc" role="status"></p>
+                      <p id="cacheTypes" class="setting-desc" hidden></p>
                     </div>
                     <div class="setting-control">
                       <button id="clearTranslationCache" class="btn-secondary" type="button" disabled>
@@ -1048,8 +1089,24 @@
             </div>
 
             <div class="section-group">
-              <h2 class="group-title">分类控制与清理策略</h2>
-              <p class="group-desc"
+              <div class="group-title-row">
+                <h2 class="group-title">分类控制与清理策略</h2>
+                <button
+                  class="info-btn"
+                  type="button"
+                  aria-label="查看说明"
+                  aria-controls="infoPopover"
+                  aria-expanded="false"
+                  data-info-target="cacheCategoryGroupDescription"
+                >
+                  <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
+                    <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
+                  </svg>
+                </button>
+              </div>
+              <p id="cacheCategoryGroupDescription" class="group-desc" hidden
                 >视频、播放列表及章节标题与频道名称由「缓存标题」控制。评论与回复由「缓存评论」控制。视频字幕与外部字幕译文由「缓存字幕」控制。视频简介、频道说明与社区帖子只受总开关控制。</p
               >
               <div class="setting-card">
@@ -1069,20 +1126,52 @@
                   <div class="setting-row is-stacked" role="radiogroup" aria-labelledby="cacheStrategyLabel">
                     <span id="cacheStrategyLabel" class="setting-label">自动清理策略</span>
                     <div class="cache-strategy-options">
-                      <label>
-                        <input type="radio" name="cacheStrategy" value="lru" disabled />
-                        <span>
+                      <div class="cache-strategy-option">
+                        <label>
+                          <input type="radio" name="cacheStrategy" value="lru" disabled />
                           <span>最近最少使用（LRU）</span>
-                          <span class="cache-strategy-description">—— 优先删除最久没查看的译文</span>
-                        </span>
-                      </label>
-                      <label>
-                        <input type="radio" name="cacheStrategy" value="fifo" disabled />
-                        <span>
+                        </label>
+                        <button
+                          class="info-btn"
+                          type="button"
+                          aria-label="查看说明"
+                          aria-controls="infoPopover"
+                          aria-expanded="false"
+                          data-info-target="cacheStrategyLruDescription"
+                        >
+                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
+                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
+                          </svg>
+                        </button>
+                        <span id="cacheStrategyLruDescription" class="cache-strategy-description" hidden
+                          >—— 优先删除最久没查看的译文</span
+                        >
+                      </div>
+                      <div class="cache-strategy-option">
+                        <label>
+                          <input type="radio" name="cacheStrategy" value="fifo" disabled />
                           <span>先进先出（FIFO）</span>
-                          <span class="cache-strategy-description">—— 优先删除最早保存的译文</span>
-                        </span>
-                      </label>
+                        </label>
+                        <button
+                          class="info-btn"
+                          type="button"
+                          aria-label="查看说明"
+                          aria-controls="infoPopover"
+                          aria-expanded="false"
+                          data-info-target="cacheStrategyFifoDescription"
+                        >
+                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
+                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
+                          </svg>
+                        </button>
+                        <span id="cacheStrategyFifoDescription" class="cache-strategy-description" hidden
+                          >—— 优先删除最早保存的译文</span
+                        >
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1090,8 +1179,24 @@
             </div>
 
             <div class="section-group">
-              <h2 class="group-title">外部字幕</h2>
-              <p class="group-desc">
+              <div class="group-title-row">
+                <h2 class="group-title">外部字幕</h2>
+                <button
+                  class="info-btn"
+                  type="button"
+                  aria-label="查看说明"
+                  aria-controls="infoPopover"
+                  aria-expanded="false"
+                  data-info-target="externalSubtitleGroupDescription"
+                >
+                  <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
+                    <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
+                  </svg>
+                </button>
+              </div>
+              <p id="externalSubtitleGroupDescription" class="group-desc" hidden>
                 <span>清除翻译缓存不会删除已导入的外部字幕文件。</span>
                 <span>外部字幕译文与普通缓存使用相同的容量及清理策略设置，各自计算用量。</span>
               </p>
@@ -1115,8 +1220,26 @@
                   </div>
                   <div class="setting-row">
                     <div class="setting-info">
-                      <span class="setting-label">清除外部译文</span>
-                      <span class="setting-desc">保留原始外部字幕文件与时间轴校准参数。</span>
+                      <span class="setting-label-row">
+                        <span class="setting-label">清除外部译文</span>
+                        <button
+                          class="info-btn"
+                          type="button"
+                          aria-label="查看说明"
+                          aria-controls="infoPopover"
+                          aria-expanded="false"
+                          data-info-target="clearExternalDescription"
+                        >
+                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
+                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
+                          </svg>
+                        </button>
+                      </span>
+                      <span id="clearExternalDescription" class="setting-desc" hidden
+                        >保留原始外部字幕文件与时间轴校准参数。</span
+                      >
                       <p id="clearExternalFeedback" class="feedback" role="status"></p>
                     </div>
                     <div class="setting-control">
@@ -1132,8 +1255,26 @@
                   </div>
                   <div class="setting-row">
                     <div class="setting-info">
-                      <span class="setting-label">删除所有外部字幕</span>
-                      <span class="setting-desc">同时删除已保存的外部字幕文件、视频关联、时间轴校准及对应译文。</span>
+                      <span class="setting-label-row">
+                        <span class="setting-label">删除所有外部字幕</span>
+                        <button
+                          class="info-btn"
+                          type="button"
+                          aria-label="查看说明"
+                          aria-controls="infoPopover"
+                          aria-expanded="false"
+                          data-info-target="deleteExternalDescription"
+                        >
+                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
+                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
+                          </svg>
+                        </button>
+                      </span>
+                      <span id="deleteExternalDescription" class="setting-desc" hidden
+                        >同时删除已保存的外部字幕文件、视频关联、时间轴校准及对应译文。</span
+                      >
                       <p id="deleteExternalFeedback" class="feedback" role="status"></p>
                     </div>
                     <div class="setting-control">
@@ -1156,8 +1297,26 @@
                 <div class="setting-list">
                   <div id="developerToolsEntryRow" class="setting-row">
                     <div class="setting-info">
-                      <span class="setting-label">开发者工具</span>
-                      <p class="setting-desc">读取或清理当前 YouTube 标签页的会话诊断日志。</p>
+                      <span class="setting-label-row">
+                        <span class="setting-label">开发者工具</span>
+                        <button
+                          class="info-btn"
+                          type="button"
+                          aria-label="查看说明"
+                          aria-controls="infoPopover"
+                          aria-expanded="false"
+                          data-info-target="developerToolsDescription"
+                        >
+                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
+                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
+                          </svg>
+                        </button>
+                      </span>
+                      <p id="developerToolsDescription" class="setting-desc" hidden
+                        >读取或清理当前 YouTube 标签页的会话诊断日志。</p
+                      >
                     </div>
                     <div class="setting-control">
                       <button id="openDeveloperTools" class="btn-secondary" type="button">
@@ -1173,8 +1332,24 @@
               <div class="setting-card">
                 <div class="setting-row">
                   <div class="setting-info">
-                    <h2 class="setting-label" id="resetSettingsTitle">恢复默认设置</h2>
-                    <p class="setting-desc"
+                    <span class="setting-label-row">
+                      <h2 class="setting-label" id="resetSettingsTitle">恢复默认设置</h2>
+                      <button
+                        class="info-btn"
+                        type="button"
+                        aria-label="查看说明"
+                        aria-controls="infoPopover"
+                        aria-expanded="false"
+                        data-info-target="resetSettingsDescriptionHint"
+                      >
+                        <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                          <circle cx="12" cy="12" r="9"></circle>
+                          <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
+                          <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
+                        </svg>
+                      </button>
+                    </span>
+                    <p id="resetSettingsDescriptionHint" class="setting-desc" hidden
                       >恢复个性化设置，保留 API Key、翻译缓存、缓存管理设置及已导入的数据。</p
                     >
                   </div>
@@ -1196,8 +1371,24 @@
             hidden
           >
             <div class="section-group">
-              <h2 class="group-title">基础诊断日志</h2>
-              <p class="group-desc"
+              <div class="group-title-row">
+                <h2 class="group-title">基础诊断日志</h2>
+                <button
+                  class="info-btn"
+                  type="button"
+                  aria-label="查看说明"
+                  aria-controls="infoPopover"
+                  aria-expanded="false"
+                  data-info-target="diagnosticLogsGroupDescription"
+                >
+                  <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
+                    <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
+                  </svg>
+                </button>
+              </div>
+              <p id="diagnosticLogsGroupDescription" class="group-desc" hidden
                 >仅按需读取受信任后台记录的会话级诊断日志，不包含 API Key 或敏感正文。</p
               >
               <div class="setting-card">

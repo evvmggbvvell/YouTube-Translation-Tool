@@ -1159,7 +1159,9 @@
     下载: ["Download", "ダウンロード", "다운로드"],
     移除: ["Remove", "削除", "제거"],
     预留: ["Planned", "予定", "예정"],
-    查看说明: ["View description", "説明を表示", "설명 보기"]
+    查看说明: ["View description", "説明を表示", "설명 보기"],
+    已启用: ["Enabled", "有効", "사용 중"],
+    已关闭: ["Disabled", "無効", "사용 안 함"]
   };
   var bindings = [];
   var listeners = [];

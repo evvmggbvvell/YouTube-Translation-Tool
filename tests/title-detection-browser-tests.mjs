@@ -97,7 +97,8 @@ async function launchChrome() {
           arg === "--settings-2c-only" ||
           arg === "--settings-2d-only" ||
           arg === "--settings-2f-only" ||
-          arg === "--settings-select-only"
+          arg === "--settings-select-only" ||
+          arg === "--settings-info-only"
       )
         ? [
             "--host-resolver-rules=MAP api.deepseek.com ~NOTFOUND, MAP generativelanguage.googleapis.com ~NOTFOUND"
@@ -1920,6 +1921,195 @@ async function main() {
     );
   };
   await command("Fetch.enable", { patterns: [{ urlPattern: youtube + "/*" }] }, page);
+  if (process.argv.includes("--settings-info-only")) {
+    const { targetId } = await command("Target.createTarget", {
+      url: origin + "/src/settings/settings.html"
+    });
+    const session = await attach(targetId);
+    const readSettings = (source) => evaluate(session, source);
+    const work = (source) => evaluate(worker, source);
+    const store = (values) => work(`chrome.storage.local.set(${JSON.stringify(values)})`);
+    const click = (selector) =>
+      readSettings(`(() => {
+        const el = document.querySelector(${JSON.stringify(selector)});
+        el.scrollIntoView({ block: "center" });
+        el.click();
+        return true;
+      })()`);
+    const view = (id) => click(`[data-nav="${id}"]`);
+    const fits = () =>
+      readSettings(`(() => {
+      const main = document.querySelector(".settings-main");
+      const pop = document.getElementById("infoPopover");
+      const popRect = pop.hidden ? null : pop.getBoundingClientRect();
+      const popFits = !popRect || (popRect.left >= 0 && popRect.right <= innerWidth && popRect.top >= 0 && popRect.bottom <= innerHeight);
+      return main.scrollWidth <= main.clientWidth && document.documentElement.scrollWidth <= innerWidth && popFits;
+    })()`);
+
+    await command(
+      "Emulation.setEmulatedMedia",
+      { features: [{ name: "prefers-color-scheme", value: "light" }] },
+      session
+    );
+    await store({
+      uiLanguage: "zh-CN",
+      settingsWideLayout: false,
+      cacheEnabled: true,
+      cacheTitles: true,
+      cacheComments: true,
+      cacheSubtitles: true,
+      cacheStrategy: "lru",
+      modelId: "chrome-local-translator"
+    });
+    await command("Page.reload", { ignoreCache: true }, session);
+    await until(() =>
+      readSettings(
+        `!document.getElementById("uiLanguage").disabled && document.getElementById("tokenSavingDescription") !== null`
+      )
+    );
+
+    // 1. 默认隐藏、侧边栏关于图标、悬停不弹出
+    const initial = await readSettings(`(() => {
+      const pop = document.getElementById("infoPopover");
+      const wideDesc = document.getElementById("settingsWideLayoutDescription");
+      const aboutIcon = document.querySelector('[data-nav="about"] .nav-icon path');
+      return {
+        popoverHidden: pop.hidden,
+        wideDescHidden: wideDesc.hidden,
+        aboutPath: aboutIcon?.getAttribute("d") || ""
+      };
+    })()`);
+    assert.equal(initial.popoverHidden, true);
+    assert.equal(initial.wideDescHidden, true);
+    assert.equal(initial.aboutPath, "M9.8 10.2H12V16.5M9.5 16.5H14.5");
+
+    await readSettings(`(() => {
+      const btn = document.querySelector('[data-info-target="settingsWideLayoutDescription"]');
+      btn.dispatchEvent(new MouseEvent("mouseenter", { bubbles: true }));
+      btn.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    })()`);
+    assert.equal(await readSettings(`document.getElementById("infoPopover").hidden`), true);
+
+    // 2. 点击打开、不触发开关、互斥、再次点击/外部点击/Escape 关闭并恢复焦点
+    await click('[data-info-target="settingsWideLayoutDescription"]');
+    const firstOpen = await readSettings(`(() => ({
+      hidden: document.getElementById("infoPopover").hidden,
+      text: document.getElementById("infoPopover").textContent.trim(),
+      wideChecked: document.getElementById("settingsWideLayout").checked,
+      expanded: document.querySelector('[data-info-target="settingsWideLayoutDescription"]').getAttribute("aria-expanded")
+    }))()`);
+    assert.equal(firstOpen.hidden, false);
+    assert.equal(firstOpen.text, "充分利用窗口可用空间。");
+    assert.equal(firstOpen.wideChecked, false);
+    assert.equal(firstOpen.expanded, "true");
+
+    await click('[data-info-target="autoDimDescription"]');
+    const secondOpen = await readSettings(`(() => ({
+      text: document.getElementById("infoPopover").textContent.trim(),
+      firstExpanded: document.querySelector('[data-info-target="settingsWideLayoutDescription"]').getAttribute("aria-expanded"),
+      secondExpanded: document.querySelector('[data-info-target="autoDimDescription"]').getAttribute("aria-expanded"),
+      popoverCount: document.querySelectorAll(".info-popover").length
+    }))()`);
+    assert.equal(secondOpen.text, "闲置 8 秒后降低不透明度。");
+    assert.equal(secondOpen.firstExpanded, "false");
+    assert.equal(secondOpen.secondExpanded, "true");
+    assert.equal(secondOpen.popoverCount, 1);
+
+    await click('[data-info-target="autoDimDescription"]');
+    assert.equal(await readSettings(`document.getElementById("infoPopover").hidden`), true);
+
+    await click('[data-info-target="settingsWideLayoutDescription"]');
+    await readSettings(
+      `document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`
+    );
+    const afterEscape = await readSettings(`(() => ({
+      hidden: document.getElementById("infoPopover").hidden,
+      focusedTarget: document.activeElement?.dataset?.infoTarget || ""
+    }))()`);
+    assert.equal(afterEscape.hidden, true);
+    assert.equal(afterEscape.focusedTarget, "settingsWideLayoutDescription");
+
+    await click('[data-info-target="settingsWideLayoutDescription"]');
+    await click("#pageTitle");
+    assert.equal(await readSettings(`document.getElementById("infoPopover").hidden`), true);
+
+    // 3. 切页关闭与字幕页（页面级按钮 + #subtitleMount 省流按钮不误触开关）
+    await click('[data-info-target="settingsWideLayoutDescription"]');
+    await view("subtitles");
+    const subtitlesState = await readSettings(`(() => ({
+      popoverHidden: document.getElementById("infoPopover").hidden,
+      pageInfoHidden: document.getElementById("pageInfoButton").hidden
+    }))()`);
+    assert.equal(subtitlesState.popoverHidden, true);
+    assert.equal(subtitlesState.pageInfoHidden, false);
+
+    await click("#pageInfoButton");
+    assert.match(
+      await readSettings(`document.getElementById("infoPopover").textContent`),
+      /字幕默认目标语言在「翻译服务」页面设置/
+    );
+    const tokenBefore = await readSettings(`document.getElementById("tokenSaving").checked`);
+    await click('[data-info-target="tokenSavingDescription"]');
+    const tokenAfter = await readSettings(`(() => ({
+      text: document.getElementById("infoPopover").textContent.trim(),
+      checked: document.getElementById("tokenSaving").checked
+    }))()`);
+    assert.equal(tokenAfter.text, "仅提前翻译当前播放位置后 90 秒，减少 Token 消耗");
+    assert.equal(tokenAfter.checked, tokenBefore);
+
+    // 4. 翻译服务保留警告
+    await view("translation");
+    assert.equal(await readSettings(`document.getElementById("geminiPrivacyHint").hidden`), false);
+
+    // 5. 数据与管理（动态 cacheTypes、策略单选隔离）
+    await view("data");
+    await click('[data-info-target="cacheStrategyFifoDescription"]');
+    const fifoState = await readSettings(`(() => ({
+      text: document.getElementById("infoPopover").textContent.trim(),
+      selected: document.querySelector('input[name="cacheStrategy"]:checked')?.value
+    }))()`);
+    assert.equal(fifoState.text, "优先删除最早保存的译文");
+    assert.equal(fifoState.selected, "lru");
+
+    assert.equal(await readSettings(`document.getElementById("cacheTypesStatus").textContent.trim()`), "已启用");
+    await click('[data-info-target="cacheTypes"]');
+    assert.match(await readSettings(`document.getElementById("infoPopover").textContent`), /视频字幕与外部字幕译文/);
+    await store({ cacheEnabled: false });
+    await until(
+      async () => (await readSettings(`document.getElementById("cacheTypesStatus").textContent.trim()`)) === "已关闭"
+    );
+    assert.equal(await readSettings(`document.getElementById("infoPopover").textContent.trim()`), "无");
+
+    // 6. 四语实时更新、深色模式与响应式视口检查
+    for (const [lang, expected] of [
+      ["en", "None"],
+      ["ja", "なし"],
+      ["ko", "없음"]
+    ]) {
+      await store({ uiLanguage: lang });
+      await until(
+        async () => (await readSettings(`document.getElementById("infoPopover").textContent.trim()`)) === expected
+      );
+    }
+    await store({ uiLanguage: "zh-CN" });
+    await command(
+      "Emulation.setEmulatedMedia",
+      { features: [{ name: "prefers-color-scheme", value: "dark" }] },
+      session
+    );
+    for (const width of [640, 800, 1280]) {
+      await command(
+        "Emulation.setDeviceMetricsOverride",
+        { width, height: 720, deviceScaleFactor: 1, mobile: false },
+        session
+      );
+      await click('[data-info-target="cacheCategoryGroupDescription"]');
+      assert.equal(await fits(), true, `overflow or clipped popover at width ${width}`);
+    }
+    console.log("settings info popover tests passed");
+    return;
+  }
+
   if (process.argv.includes("--settings-select-only")) {
     const { targetId } = await command("Target.createTarget", {
       url: origin + "/src/settings/settings.html"
@@ -1929,7 +2119,12 @@ async function main() {
     const work = (source) => evaluate(worker, source);
     const store = (values) => work(`chrome.storage.local.set(${JSON.stringify(values)})`);
     const click = (selector) =>
-      readSettings(`document.querySelector(${JSON.stringify(selector)}).click(); true`);
+      readSettings(`(() => {
+        const el = document.querySelector(${JSON.stringify(selector)});
+        el.scrollIntoView({ block: "center" });
+        el.click();
+        return true;
+      })()`);
     const view = (id) => click(`[data-nav="${id}"]`);
     const fits = () =>
       readSettings(`(() => {
@@ -2145,7 +2340,12 @@ async function main() {
     const work = (source) => evaluate(worker, source);
     const store = (values) => work(`chrome.storage.local.set(${JSON.stringify(values)})`);
     const click = (selector) =>
-      readSettings(`document.querySelector(${JSON.stringify(selector)}).click(); true`);
+      readSettings(`(() => {
+        const el = document.querySelector(${JSON.stringify(selector)});
+        el.scrollIntoView({ block: "center" });
+        el.click();
+        return true;
+      })()`);
     const view = (id) => click(`[data-nav="${id}"]`);
     const fits = () =>
       readSettings(`(() => {
