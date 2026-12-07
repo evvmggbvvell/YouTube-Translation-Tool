@@ -375,7 +375,7 @@
     if (activeInfoTrigger && !event.target.closest("#infoPopover")) {
       closeInfoPopover();
     }
-    const switchRow = event.target.closest(".setting-row.is-switch");
+    const switchRow = event.target.closest(".setting-row.is-switch, .subtitle-mount .switch-row");
     if (
       switchRow &&
       switchRow.tagName !== "LABEL" &&
@@ -535,8 +535,12 @@
             ? "在设备端翻译，不消耗云端 API 额度。"
             : "全局选择的引擎尚未接入，直播接收翻译不可用。";
     const localized = locale.text(message);
+    const isLocal = effective === constants.CHROME_LOCAL_MODEL_ID;
     liveChatReceiveDescription.textContent = localized;
+    liveChatReceiveDescription.hidden = isLocal;
     liveChatReceiveModelHint.textContent = localized;
+    liveChatReceiveModelHint.hidden = isLocal;
+    refreshOpenInfoPopover();
   }
 
   liveChatReceiveModel.addEventListener("change", () => {
@@ -1789,14 +1793,32 @@
     source.querySelectorAll("[data-player-only], .status-row, .actions, .key-hint").forEach((el) => {
       el.remove();
     });
-    const tokenLabel = source.querySelector('label:has(#tokenSaving) .menu-label');
-    if (tokenLabel) {
-      tokenLabel.textContent = "智能分段省流";
+    const tokenInput = source.getElementById("tokenSaving");
+    const tokenRow = tokenInput?.closest(".switch-row.menu-row");
+    const tokenLabel = tokenRow?.querySelector(".menu-label");
+    if (tokenRow && tokenLabel) {
+      const rowDiv = source.createElement("div");
+      rowDiv.className = tokenRow.className;
+      while (tokenRow.firstChild) {
+        rowDiv.append(tokenRow.firstChild);
+      }
+      tokenRow.replaceWith(rowDiv);
+      const labelRow = source.createElement("span");
+      labelRow.className = "setting-label-row";
+      const labelEl = source.createElement("label");
+      labelEl.className = tokenLabel.className;
+      labelEl.setAttribute("for", "tokenSaving");
+      labelEl.textContent = "智能分段省流";
+      const infoBtn = createInfoButton("tokenSavingDescription");
+      labelRow.append(labelEl, infoBtn);
+      const hint = source.createElement("span");
+      hint.id = "tokenSavingDescription";
+      hint.className = "setting-desc";
+      hint.hidden = true;
+      hint.textContent = "仅提前翻译当前播放位置后 90 秒，减少 Token 消耗";
       const lead = tokenLabel.parentElement;
       if (lead) {
-        lead.classList.add("switch-summary");
-        const hint = document.createElement("span");
-        hint.textContent = "仅提前翻译当前播放位置后 90 秒，减少 Token 消耗";
+        tokenLabel.replaceWith(labelRow);
         lead.append(hint);
       }
     }
