@@ -431,6 +431,16 @@ html:has(.settings-page) {
   flex: 1;
 }
 
+.language-setting {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: center;
+}
+
+.language-icon {
+  grid-row: span 2;
+}
+
 .setting-label {
   font-size: 14px;
   font-weight: 400;

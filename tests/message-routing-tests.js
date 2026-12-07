@@ -10,6 +10,8 @@ const vm = require("node:vm");
 const background = join(__dirname, "../src/background");
 const listeners = [];
 const installedListeners = [];
+const startupListeners = [];
+let browserLanguage = "en";
 let toolbarClick;
 let tabUpdated;
 let tabRemoved;
@@ -49,12 +51,13 @@ globalThis.chrome = {
   },
   windows: { onFocusChanged: { addListener() {} } },
   action: { onClicked: { addListener: (listener) => (toolbarClick = listener) } },
+  i18n: { getUILanguage: () => browserLanguage },
   runtime: {
     id: "routing-fixture",
     getURL: (path) => extension + "/" + path,
     onMessage: { addListener: (listener) => listeners.push(listener) },
     onInstalled: { addListener: (listener) => installedListeners.push(listener) },
-    onStartup: { addListener() {} }
+    onStartup: { addListener: (listener) => startupListeners.push(listener) }
   },
   storage: {
     local,
@@ -1767,5 +1770,54 @@ test("reset authorization, storage boundary, failure results, and late editor wr
     }
     Object.assign(values, snapshot);
     sessionValues.delete(roomKey);
+  }
+});
+
+test("only a fresh install initializes the interface language and preserves saved preferences", async () => {
+  const old = { ...values };
+  const install = (reason) =>
+    Promise.all(installedListeners.map((listener) => listener({ reason })));
+  try {
+    values.targetLanguage = "ja";
+    values.commentComposerTargetLanguage = "ko";
+    values.chatComposerTargetLanguage = "en";
+    for (const [locale, expected] of [
+      ["zh-CN", "zh-CN"],
+      ["zh-SG", "zh-CN"],
+      ["zh-Hans", "zh-CN"],
+      ["en-GB", "en"],
+      ["ja-JP", "ja"],
+      ["ko-KR", "ko"],
+      ["fr-FR", "en"],
+      ["zh-TW", "en"],
+      ["zh-Hant-CN", "en"]
+    ]) {
+      delete values.uiLanguage;
+      browserLanguage = locale;
+      await install("install");
+      assert.equal(values.uiLanguage, expected, locale);
+    }
+    browserLanguage = "en-US";
+    values.uiLanguage = "ko";
+    await install("install");
+    assert.equal(values.uiLanguage, "ko");
+    for (const preference of ["ja", "invalid", undefined]) {
+      if (preference === undefined) {
+        delete values.uiLanguage;
+      } else {
+        values.uiLanguage = preference;
+      }
+      await install("update");
+      await Promise.all(startupListeners.map((listener) => listener()));
+      assert.equal(values.uiLanguage, preference);
+    }
+    assert.equal(values.targetLanguage, "ja");
+    assert.equal(values.commentComposerTargetLanguage, "ko");
+    assert.equal(values.chatComposerTargetLanguage, "en");
+  } finally {
+    for (const key of Object.keys(values)) {
+      delete values[key];
+    }
+    Object.assign(values, old);
   }
 });

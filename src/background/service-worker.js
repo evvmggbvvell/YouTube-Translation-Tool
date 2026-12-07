@@ -2259,7 +2259,18 @@ function contentRequest(message, sender) {
   }
 }
 
-chrome.runtime.onInstalled.addListener(migrateLegacySubtitleAppearance);
+chrome.runtime.onInstalled.addListener((details) => {
+  const migration = migrateLegacySubtitleAppearance();
+  if (details?.reason !== "install") {
+    return migration;
+  }
+  return Promise.all([
+    migration,
+    YTT.BackgroundSettings.initializeInstalledUILanguage().catch(() => {
+      console.warn("YTT could not initialize the interface language");
+    })
+  ]);
+});
 chrome.runtime.onStartup.addListener(migrateLegacySubtitleAppearance);
 
 chrome.runtime.onMessage.addListener(

@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  var languages = Object.freeze({ "zh-CN": "简体中文", en: "English", ja: "日本語", ko: "한국어" });
+  var languages = YTT.Constants.UI_LANGUAGES;
   var translatedLanguages = ["en", "ja", "ko", "zh-CN"];
   var strings = {
     恢复默认设置: ["Restore defaults", "既定の設定に戻す", "기본 설정 복원"],

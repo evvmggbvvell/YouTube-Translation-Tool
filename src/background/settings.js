@@ -50,6 +50,24 @@
     return resetRevision ? { resetRevision } : {};
   }
 
+  function initializeInstalledUILanguage() {
+    return YTT.SettingsWrites.run(async () => {
+      const { uiLanguage } = await chrome.storage.local.get("uiLanguage");
+      if (Object.hasOwn(YTT.Constants.UI_LANGUAGES, uiLanguage)) {
+        return;
+      }
+      const [language, ...subtags] = chrome.i18n.getUILanguage().toLowerCase().split("-");
+      const simplified =
+        language === "zh" &&
+        !subtags.includes("hant") &&
+        (subtags.includes("hans") || ["cn", "sg"].includes(subtags[0]));
+      const supported = ["en", "ja", "ko"].includes(language);
+      await chrome.storage.local.set({
+        uiLanguage: simplified ? "zh-CN" : supported ? language : "en"
+      });
+    });
+  }
+
   function defaultPreferences() {
     const c = YTT.Constants;
     const appearance = YTT.SubtitleAppearance;
@@ -121,6 +139,7 @@
     getSettings,
     getLiveChatSettings,
     revisionField,
+    initializeInstalledUILanguage,
     resetDefaults
   });
 })();

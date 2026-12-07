@@ -295,6 +295,7 @@
     DEEPSEEK_MODEL_DISPLAY_NAME: "V4.1 Flash",
     DEEPSEEK_MODEL_SHORT_NAME: "V4.1 Flash",
     DEFAULT_UI_LANGUAGE: "zh-CN",
+    UI_LANGUAGES: Object.freeze({ "zh-CN": "简体中文", en: "English", ja: "日本語", ko: "한국어" }),
     DEFAULT_BUTTON_SETTINGS: Object.freeze({
       autoDimPageTranslationButton: false
     }),
