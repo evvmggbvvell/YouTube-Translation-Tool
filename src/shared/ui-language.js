@@ -904,6 +904,17 @@
     跟随系统: ["Follow system", "システムに従う", "시스템 설정 따름"],
     语言与外观: ["Language & appearance", "言語と外観", "언어 및 모양"],
     悬浮按钮: ["Floating button", "フローティングボタン", "플로팅 버튼"],
+    模型分配: ["Model assignment", "モデルの割り当て", "모델 할당"],
+    分类控制与清理策略: [
+      "Cache categories & eviction",
+      "キャッシュの分類と削除方式",
+      "캐시 분류 및 정리 정책"
+    ],
+    "未单独指定模型的翻译功能均使用全局翻译模型。": [
+      "Translation features without a separate model use the global translation model.",
+      "個別にモデルを指定していない翻訳機能は、グローバル翻訳モデルを使用します。",
+      "별도 모델이 지정되지 않은 번역 기능은 전역 번역 모델을 사용합니다."
+    ],
     设置模式: ["Settings mode", "設定モード", "설정 모드"],
     闲置时自动淡化: [
       "Auto-dim when idle",

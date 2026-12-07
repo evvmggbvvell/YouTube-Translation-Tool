@@ -216,69 +216,6 @@
                 </div>
               </div>
             </div>
-
-            <div class="section-group">
-              <h2 class="group-title">设置模式</h2>
-              <div class="setting-card">
-                <div class="setting-list">
-                  <label class="setting-row is-switch">
-                    <span class="setting-info">
-                      <span class="setting-label">高级模式</span>
-                      <span class="setting-desc">显示模型分配、扫描间隔与缓存策略等进阶选项。关闭时保留已保存设置。</span>
-                    </span>
-                    <span class="setting-control">
-                      <input id="advancedMode" type="checkbox" role="switch" disabled />
-                    </span>
-                  </label>
-                  <label id="developerModeRow" class="setting-row is-switch is-child-row" hidden>
-                    <span class="setting-info">
-                      <span class="setting-label">开发者模式</span>
-                      <span class="setting-desc">显示开发者诊断工具入口。</span>
-                    </span>
-                    <span class="setting-control">
-                      <input id="developerMode" type="checkbox" role="switch" disabled />
-                    </span>
-                  </label>
-                  <div id="developerToolsEntryRow" class="setting-row is-child-row" hidden>
-                    <div class="setting-info">
-                      <span class="setting-label">开发者工具</span>
-                      <p class="setting-desc">读取或清理当前 YouTube 标签页的会话诊断日志。</p>
-                    </div>
-                    <div class="setting-control">
-                      <button id="openDeveloperTools" class="btn-secondary" type="button">
-                        打开诊断工具 →
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- 1.1 二级页面：开发者工具 -->
-          <section id="section-developer-tools" class="settings-section" data-section="developer-tools" hidden>
-            <div class="section-group">
-              <h2 class="group-title">基础诊断日志</h2>
-              <p class="group-desc">仅按需读取受信任后台记录的会话级诊断日志，不包含 API Key 或敏感正文。</p>
-              <div class="setting-card">
-                <div class="setting-list">
-                  <div class="setting-row">
-                    <div class="setting-info">
-                      <label class="setting-label" for="diagnosticTabSelect">目标 YouTube 标签页</label>
-                    </div>
-                    <div class="setting-control control-inline">
-                      <select id="diagnosticTabSelect"></select>
-                      <button id="refreshDiagnosticLogs" class="btn-secondary" type="button">读取日志</button>
-                      <button id="clearDiagnosticLogs" class="btn-secondary" type="button">清空日志</button>
-                    </div>
-                  </div>
-                  <div class="setting-row is-stacked diagnostic-panel-row">
-                    <p id="diagnosticLogsStatus" class="feedback" role="status"></p>
-                    <pre id="diagnosticLogsOutput" class="diagnostic-output" aria-label="诊断日志输出"></pre>
-                  </div>
-                </div>
-              </div>
-            </div>
           </section>
 
           <!-- 2. 翻译服务 -->
@@ -346,9 +283,9 @@
               </div>
             </div>
 
-            <div id="advancedModelAllocationGroup" class="section-group" hidden>
-              <h2 class="group-title">模型分配（高级）</h2>
-              <p class="group-desc">当前支持全局默认、发送前翻译与直播接收三个独立配置层级；其余场景暂跟随对应层级共享模型。</p>
+            <div class="section-group">
+              <h2 class="group-title">模型分配</h2>
+              <p class="group-desc">未单独指定模型的翻译功能均使用全局翻译模型。</p>
               <div class="setting-card">
                 <div class="setting-list">
                   <div class="setting-row">
@@ -370,25 +307,6 @@
                     </div>
                   </div>
                 </div>
-              </div>
-              <div class="setting-card scenario-map" aria-label="12 组场景当前模型归属">
-                <div class="scenario-map-header">
-                  <h3 class="subgroup-title">各场景模型归属</h3>
-                </div>
-                <ul class="scenario-map-list">
-                  <li><span>字幕、文字稿与时间轴（含 SRT 导出）</span><span class="scenario-map-ref">跟随全局默认</span></li>
-                  <li><span>章节标题</span><span class="scenario-map-ref">跟随全局默认</span></li>
-                  <li><span>视频及播放列表标题</span><span class="scenario-map-ref">跟随全局默认</span></li>
-                  <li><span>视频简介</span><span class="scenario-map-ref">跟随全局默认</span></li>
-                  <li><span>频道名称</span><span class="scenario-map-ref">跟随全局默认</span></li>
-                  <li><span>频道说明</span><span class="scenario-map-ref">跟随全局默认</span></li>
-                  <li><span>评论与回复阅读</span><span class="scenario-map-ref">跟随全局默认</span></li>
-                  <li><span>社区帖子</span><span class="scenario-map-ref">跟随全局默认</span></li>
-                  <li><span>评论发送前</span><span class="scenario-map-ref">使用「发送前翻译模型」</span></li>
-                  <li><span>直播发送前</span><span class="scenario-map-ref">共享「发送前翻译模型」</span></li>
-                  <li><span>实时聊天接收</span><span class="scenario-map-ref">使用「直播与回放接收模型」</span></li>
-                  <li><span>回放聊天接收</span><span class="scenario-map-ref">共享「直播与回放接收模型」</span></li>
-                </ul>
               </div>
             </div>
           </section>
@@ -613,7 +531,7 @@
                       <select id="liveChatTargetLanguage" disabled></select>
                     </div>
                   </div>
-                  <div id="liveChatIntervalGroup" class="setting-row" hidden>
+                  <div class="setting-row">
                     <div class="setting-info">
                       <label class="setting-label" for="liveChatAutoTranslateIntervalMs">自动扫描间隔</label>
                       <p id="liveChatAutoIntervalDescription" class="setting-desc">检查新聊天消息的时间间隔，仅翻译尚未处理的消息。</p>
@@ -781,8 +699,8 @@
               </div>
             </div>
 
-            <div id="advancedCacheGroup" class="section-group" hidden>
-              <h2 class="group-title">分类控制与清理策略（高级）</h2>
+            <div class="section-group">
+              <h2 class="group-title">分类控制与清理策略</h2>
               <p class="group-desc"
                 >视频、播放列表及章节标题与频道名称由「缓存标题」控制。评论与回复由「缓存评论」控制。视频字幕与外部字幕译文由「缓存字幕」控制。视频简介、频道说明与社区帖子只受总开关控制。</p
               >
@@ -880,6 +798,67 @@
                         删除所有外部字幕
                       </button>
                     </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="section-group">
+              <div class="setting-card">
+                <div class="setting-list">
+                  <div id="developerToolsEntryRow" class="setting-row">
+                    <div class="setting-info">
+                      <span class="setting-label">开发者工具</span>
+                      <p class="setting-desc">读取或清理当前 YouTube 标签页的会话诊断日志。</p>
+                    </div>
+                    <div class="setting-control">
+                      <button id="openDeveloperTools" class="btn-secondary" type="button">
+                        打开诊断工具 →
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 数据与管理二级页面：开发者工具 -->
+          <section
+            id="section-developer-tools"
+            class="settings-section"
+            data-section="developer-tools"
+            hidden
+          >
+            <div class="section-group">
+              <h2 class="group-title">基础诊断日志</h2>
+              <p class="group-desc"
+                >仅按需读取受信任后台记录的会话级诊断日志，不包含 API Key 或敏感正文。</p
+              >
+              <div class="setting-card">
+                <div class="setting-list">
+                  <div class="setting-row">
+                    <div class="setting-info">
+                      <label class="setting-label" for="diagnosticTabSelect"
+                        >目标 YouTube 标签页</label
+                      >
+                    </div>
+                    <div class="setting-control control-inline">
+                      <select id="diagnosticTabSelect"></select>
+                      <button id="refreshDiagnosticLogs" class="btn-secondary" type="button"
+                        >读取日志</button
+                      >
+                      <button id="clearDiagnosticLogs" class="btn-secondary" type="button"
+                        >清空日志</button
+                      >
+                    </div>
+                  </div>
+                  <div class="setting-row is-stacked diagnostic-panel-row">
+                    <p id="diagnosticLogsStatus" class="feedback" role="status"></p>
+                    <pre
+                      id="diagnosticLogsOutput"
+                      class="diagnostic-output"
+                      aria-label="诊断日志输出"
+                    ></pre>
                   </div>
                 </div>
               </div>

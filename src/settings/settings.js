@@ -15,7 +15,7 @@
     chatComposerTargetLanguage: constants.DEFAULT_COMMENT_COMPOSER_LANGUAGE,
     ...constants.DEFAULT_COMMENT_COMPOSER_SETTINGS,
     ...constants.DEFAULT_CHAT_COMPOSER_SETTINGS,
-    ...constants.DEFAULT_SETTINGS_UI_PREFERENCES,
+    settingsPageWidth: constants.DEFAULT_SETTINGS_UI_PREFERENCES.settingsPageWidth,
     ...constants.DEFAULT_BUTTON_SETTINGS,
     ...constants.DEFAULT_YOUTUBE_INTERFACE_SETTINGS,
     ...constants.DEFAULT_COMMENT_SETTINGS,
@@ -41,7 +41,7 @@
 
   const SUBPAGE_PARENTS = {
     providers: "translation",
-    "developer-tools": "general"
+    "developer-tools": "data"
   };
 
   const navButtons = [...document.querySelectorAll(".nav-item[data-nav]")];
@@ -171,21 +171,13 @@
   const liveChatReceiveDescription = document.getElementById("liveChatTranslateDescription");
   const liveChatReceiveModelHint = document.getElementById("liveChatReceiveModelHint");
   const liveChatTarget = document.getElementById("liveChatTargetLanguage");
-  const liveChatIntervalGroup = document.getElementById("liveChatIntervalGroup");
 
   const autoDim = document.getElementById("autoDimPageTranslationButton");
   const resetButtonPosition = document.getElementById("resetButtonPosition");
   const resetButtonPositionStatus = document.getElementById("resetButtonPositionStatus");
 
-  const advancedMode = document.getElementById("advancedMode");
-  const developerMode = document.getElementById("developerMode");
-  const developerModeRow = document.getElementById("developerModeRow");
-  const developerToolsEntryRow = document.getElementById("developerToolsEntryRow");
   const openDeveloperTools = document.getElementById("openDeveloperTools");
   const openProvidersSubpage = document.getElementById("openProvidersSubpage");
-
-  const advancedModelAllocationGroup = document.getElementById("advancedModelAllocationGroup");
-  const advancedCacheGroup = document.getElementById("advancedCacheGroup");
 
   const diagnosticTabSelect = document.getElementById("diagnosticTabSelect");
   const refreshDiagnosticLogs = document.getElementById("refreshDiagnosticLogs");
@@ -454,38 +446,6 @@
   });
   cacheStrategies.forEach((control) => {
     control.addEventListener("change", () => saveSetting("cacheStrategy", control.value));
-  });
-
-  function renderModeVisibility() {
-    const isAdvanced = advancedMode.checked === true;
-    const isDeveloper = isAdvanced && developerMode.checked === true;
-    developerModeRow.hidden = !isAdvanced;
-    developerToolsEntryRow.hidden = !isDeveloper;
-    advancedModelAllocationGroup.hidden = !isAdvanced;
-    liveChatIntervalGroup.hidden = !isAdvanced;
-    advancedCacheGroup.hidden = !isAdvanced;
-    if (!isDeveloper && activeView === "developer-tools") {
-      showView("general");
-    }
-  }
-
-  advancedMode.addEventListener("change", async () => {
-    const nextAdvanced = advancedMode.checked === true;
-    if (!nextAdvanced && developerMode.checked) {
-      developerMode.checked = false;
-      renderModeVisibility();
-      await savePreferences({ advancedMode: false, developerMode: false });
-      return;
-    }
-    renderModeVisibility();
-    void saveSetting("advancedMode", nextAdvanced);
-  });
-
-  developerMode.addEventListener("change", () => {
-    const nextDeveloper = advancedMode.checked && developerMode.checked === true;
-    developerMode.checked = nextDeveloper;
-    renderModeVisibility();
-    void saveSetting("developerMode", nextDeveloper);
   });
 
   resetButtonPosition.addEventListener("click", async () => {
@@ -1417,16 +1377,6 @@
     if (changes.settingsPageWidth && !widthEditing && widthWrites === 0) {
       renderSettingsPageWidth(changes.settingsPageWidth.newValue);
     }
-    if (changes.advancedMode) {
-      advancedMode.checked = changes.advancedMode.newValue === true;
-    }
-    if (changes.developerMode) {
-      developerMode.checked =
-        advancedMode.checked && changes.developerMode.newValue === true;
-    }
-    if (changes.advancedMode || changes.developerMode) {
-      renderModeVisibility();
-    }
     if (changes.modelId) {
       selectGlobalModel(changes.modelId.newValue);
       renderModel();
@@ -1740,8 +1690,6 @@
       autoDim,
       resetButtonPosition,
       openReset,
-      advancedMode,
-      developerMode,
       ...settingSwitches,
       titleBatch,
       ...cacheControls,

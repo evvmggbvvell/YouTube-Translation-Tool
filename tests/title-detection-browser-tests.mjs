@@ -88,7 +88,8 @@ async function launchChrome() {
           arg === "--reset-settings-only" ||
           arg === "--composer-prompt-settings-only" ||
           arg === "--comment-composer-prompt-only" ||
-          arg === "--cache-management-settings-only"
+          arg === "--cache-management-settings-only" ||
+          arg === "--settings-2a-only"
       )
         ? [
             "--host-resolver-rules=MAP api.deepseek.com ~NOTFOUND, MAP generativelanguage.googleapis.com ~NOTFOUND"
@@ -1274,9 +1275,7 @@ async function main() {
       (await command("Target.getTargets")).targetInfos.find((target) => target.url === settingsUrl)
     );
     const settings = await attach(settingsTarget.targetId);
-    await until(() =>
-      evaluate(settings, '!document.getElementById("advancedMode").disabled')
-    );
+    await until(() => evaluate(settings, '!document.getElementById("modelId").disabled'));
     await command(
       "Emulation.setDeviceMetricsOverride",
       { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false },
@@ -1620,26 +1619,6 @@ async function main() {
       await evaluate(settings, '!document.getElementById("section-help").hidden'),
       true
     );
-    await evaluate(settings, 'document.querySelector(\'[data-nav="general"]\').click(); true');
-    await evaluate(
-      settings,
-      '(() => { const adv = document.getElementById("advancedMode"); adv.click(); return true; })()'
-    );
-    await until(() => evaluate(settings, '!document.getElementById("developerModeRow").hidden'));
-    await evaluate(
-      settings,
-      '(() => { const dev = document.getElementById("developerMode"); dev.click(); return true; })()'
-    );
-    await until(() =>
-      evaluate(settings, '!document.getElementById("developerToolsEntryRow").hidden')
-    );
-    await evaluate(settings, 'document.getElementById("advancedMode").click(); true');
-    await until(() =>
-      evaluate(
-        settings,
-        'document.getElementById("developerModeRow").hidden && !document.getElementById("developerMode").checked'
-      )
-    );
 
     await evaluate(settings, 'document.querySelector(\'[data-nav="translation"]\').click(); true');
     await until(() => evaluate(settings, '!document.getElementById("section-translation").hidden'));
@@ -1923,10 +1902,11 @@ async function main() {
     );
   };
   await command("Fetch.enable", { patterns: [{ urlPattern: youtube + "/*" }] }, page);
-  if (process.argv.includes("--cache-management-settings-only")) {
+  const settings2A = process.argv.includes("--settings-2a-only");
+  if (settings2A || process.argv.includes("--cache-management-settings-only")) {
     const work = (source) => evaluate(worker, source);
     await work(`chrome.storage.local.set({
-      uiLanguage: "zh-CN", advancedMode: true, cacheEnabled: false, cacheTitles: true,
+      uiLanguage: "zh-CN", advancedMode: false, developerMode: false, cacheEnabled: false, cacheTitles: true,
       cacheComments: false, cacheSubtitles: true, cacheCapacityMB: 200, cacheStrategy: "fifo"
     })`);
     const { targetId: options } = await command("Target.createTarget", {
@@ -2006,11 +1986,47 @@ async function main() {
     ]) {
       assert.equal(await readSettings(`${field(id)}.disabled`), false);
     }
+    assert.equal(await readSettings(`${field("cacheTitles")}.getClientRects().length > 0`), true);
+    const diagnosticTabId = 123456;
+    await work(`serviceLog(${diagnosticTabId}, {}, "info", "fixture", "existing diagnostic")`);
+    await readSettings(
+      `chrome.tabs.query = async () => [{ id: ${diagnosticTabId}, title: "Fixture" }]; true`
+    );
+    await click("openDeveloperTools");
+    assert.equal((await counts())[2], 0);
+    assert.equal(
+      await readSettings(
+        `document.querySelector('[data-nav="data"]').getAttribute("aria-current") === "page"`
+      ),
+      true
+    );
+    await until(async () =>
+      (await contents("diagnosticLogsOutput")).includes("existing diagnostic")
+    );
+    assert.equal(await work(`getLogs(${diagnosticTabId}).then(({ logs }) => logs.length)`), 1);
+    assert.deepEqual(await work('chrome.storage.local.get(["advancedMode", "developerMode"])'), {
+      advancedMode: false,
+      developerMode: false
+    });
+    await click("clearDiagnosticLogs");
+    await until(() => work(`getLogs(${diagnosticTabId}).then(({ logs }) => logs.length === 0)`));
+    await click("subpageBack");
+    await until(() => readSettings('!document.getElementById("section-data").hidden'));
+    assert.equal((await counts())[2], 1);
+    await work("chrome.storage.local.set({advancedMode: true, developerMode: true})");
+    assert.equal(await readSettings(`${field("cacheTitles")}.getClientRects().length > 0`), true);
     await work("chrome.storage.local.set({cacheEnabled: true})");
     await until(() => childrenDisabled(false));
     assert.match(await contents("cacheTypes"), /频道名称.*视频字幕.*视频简介.*社区帖子/);
     assert.equal(await readSettings(`${field("cacheComments")}.checked`), false);
     assert.equal(await readSettings(`document.querySelector('input[value="fifo"]').checked`), true);
+    await click("cacheComments");
+    await readSettings(`document.querySelector('input[value="lru"]').click(); true`);
+    await until(() =>
+      work(
+        'chrome.storage.local.get(["cacheComments", "cacheStrategy"]).then(s => s.cacheComments === true && s.cacheStrategy === "lru")'
+      )
+    );
     await work("chrome.storage.local.set({cacheEnabled: false})");
     await until(() => childrenDisabled(true));
     await readSettings(`${f}.visibility(true); true`);
@@ -2077,11 +2093,20 @@ async function main() {
     console.log(
       "Cache settings classification, controls, cleanup results and visible polling passed"
     );
-    return;
+    if (!settings2A) {
+      return;
+    }
+    await command("Target.closeTarget", { targetId: options });
   }
-  if (process.argv.includes("--composer-prompt-settings-only")) {
+  if (settings2A || process.argv.includes("--composer-prompt-settings-only")) {
     const workerRead = (source) => evaluate(worker, source);
     const store = (values) => workerRead(`chrome.storage.local.set(${JSON.stringify(values)})`);
+    await workerRead(`globalThis.modelFixtureRequests = 0;
+      globalThis.fetch = async () => {
+        modelFixtureRequests++;
+        throw new Error("Unexpected network request");
+      };
+      true`);
     await store({
       modelId: "chrome-local-translator",
       commentComposerModelId: "follow-global",
@@ -2094,6 +2119,53 @@ async function main() {
     const readSettings = (source) => evaluate(settingsTab, source);
     await until(() => readSettings('document.getElementById("modelId")?.disabled === false'));
     await readSettings(`document.querySelector('[data-nav="content"]').click(); true`);
+    if (settings2A) {
+      const preserved = {
+        liveChatAutoTranslateIntervalMs: 500,
+        titleBatchSize: 30,
+        commentBatchSize: 50,
+        postBatchSize: 20
+      };
+      const visibleField = (id) =>
+        readSettings(`document.getElementById("${id}").getClientRects().length > 0`);
+      const selectView = (id) =>
+        readSettings(`document.querySelector('[data-nav="${id}"]').click(); true`);
+      for (const enabled of [false, true]) {
+        const historical = { advancedMode: enabled, developerMode: enabled, ...preserved };
+        await store(historical);
+        await selectView("general");
+        assert.equal(
+          await readSettings('!document.querySelector("#advancedMode, #developerMode")'),
+          true
+        );
+        await selectView("translation");
+        assert.equal(await visibleField("commentComposerModelId"), true);
+        assert.equal(await visibleField("liveChatReceiveModelId"), true);
+        await selectView("content");
+        for (const [id, value] of Object.entries(preserved)) {
+          assert.equal(await visibleField(id), true, id);
+          await until(() => readSettings(`document.getElementById("${id}").value === "${value}"`));
+        }
+        assert.deepEqual(
+          await workerRead(`chrome.storage.local.get(${JSON.stringify(Object.keys(historical))})`),
+          historical
+        );
+      }
+      await selectView("translation");
+      for (const id of ["commentComposerModelId", "liveChatReceiveModelId"]) {
+        await readSettings(`(() => {
+          const select = document.getElementById("${id}");
+          select.value = "deepseek-flash";
+          select.dispatchEvent(new Event("change"));
+          return true;
+        })()`);
+        await until(() =>
+          workerRead(`chrome.storage.local.get("${id}").then(s => s["${id}"] === "deepseek-flash")`)
+        );
+      }
+      await store({ commentComposerModelId: "follow-global" });
+      await selectView("content");
+    }
     const snapshot = () =>
       readSettings(`(() => {
         const input = document.getElementById("composerCustomPrompt");
@@ -2131,12 +2203,6 @@ async function main() {
       "Composer prompt settings: effective engine, locale and preserved instructions passed"
     );
 
-    await workerRead(`globalThis.modelFixtureRequests = 0;
-      globalThis.fetch = async () => {
-        modelFixtureRequests++;
-        throw new Error("Unexpected network request");
-      };
-      true`);
     await store({
       apiKey: "model-compat-fixture",
       geminiApiKey: "model-compat-gemini-fixture",
@@ -2339,6 +2405,13 @@ async function main() {
     await releaseSettingsLock();
     await expectStoredPrompt("离开新版前的最后输入");
     await until(() => readSettings('location.pathname === "/src/settings/legacy-settings.html"'));
+    if (settings2A) {
+      await until(() => readSettings('document.getElementById("modelId")?.disabled === false'));
+      await readSettings('document.getElementById("switchToNewSettings").click(); true');
+      await until(() => readSettings('location.pathname === "/src/settings/settings.html"'));
+      await until(() => readSettings('document.getElementById("modelId")?.disabled === false'));
+      assert.equal(await workerRead("modelFixtureRequests"), 0);
+    }
     console.log(
       "Composer prompt settings: rapid navigation, deduplication, IME, clear, reload and reset passed"
     );

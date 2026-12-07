@@ -653,40 +653,6 @@ html:has(.settings-page) {
   color: var(--ink);
 }
 
-/* 12 组场景模型归属卡片 */
-.scenario-map {
-  padding-block: 14px;
-}
-
-.scenario-map-header {
-  margin-bottom: 8px;
-}
-
-.scenario-map-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-}
-
-.scenario-map-list li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 0;
-  font-size: 13px;
-}
-
-.scenario-map-list li + li {
-  border-top: 1px solid var(--settings-divider);
-}
-
-.scenario-map-ref {
-  color: var(--muted);
-  white-space: nowrap;
-}
-
 /* 分段选择器：macOS 柔和胶囊槽样式 */
 .settings-page .segments {
   display: flex;

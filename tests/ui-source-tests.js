@@ -41,8 +41,7 @@ assert(
 );
 [
   "switchToLegacySettings",
-  "advancedMode",
-  "developerMode",
+  "openDeveloperTools",
   "resetButtonPosition",
   "testDeepSeekConnection",
   "commentComposerEnabled",
@@ -56,6 +55,10 @@ assert(
 ].forEach(function (id) {
   assert(settingsHtml.includes('id="' + id + '"'), "missing new settings id: " + id);
 });
+assert(!/advancedMode|developerMode|scenario-map/.test(settingsHtml + settings + settingsCss));
+const dataSection = settingsHtml.split('<section id="section-data"')[1].split("</section>")[0];
+assert(dataSection.includes('id="openDeveloperTools"'));
+assert(!settingsHtml.includes('data-nav="developer-tools"'));
 [
   "titleDisplayMode",
   "titleDisplayModeStatus",
@@ -121,7 +124,7 @@ assert(/id="composerCustomPrompt"/.test(settingsHtml) && !/id="composerCustomPro
 ["标题与简介", "评论翻译", "社区帖子", "直播与回放", "发送翻译"].forEach(function (groupTitle) {
   assert(settingsHtml.includes(groupTitle), "missing content group: " + groupTitle);
 });
-["语言与外观", "YouTube 界面", "悬浮按钮", "设置模式"].forEach(function (groupTitle) {
+["语言与外观", "YouTube 界面", "悬浮按钮"].forEach(function (groupTitle) {
   assert(settingsHtml.includes(groupTitle), "missing general group: " + groupTitle);
 });
 assert(!manifest.includes("src/settings/settings.html") || !JSON.parse(manifest).web_accessible_resources.some((entry) => entry.resources.some((r) => r.includes("settings.html"))));
