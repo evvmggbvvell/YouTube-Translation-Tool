@@ -639,6 +639,11 @@
       "전역에서 선택한 엔진은 실시간 채팅에서 사용할 수 없습니다."
     ],
     跟随全局设置: ["Use global setting", "全体設定に従う", "전역 설정 따르기"],
+    "当前保存的模型不可用，请选择可用的翻译模型。": [
+      "The saved model is unavailable. Choose an available translation model.",
+      "保存されているモデルは利用できません。利用可能な翻訳モデルを選択してください。",
+      "저장된 모델을 사용할 수 없습니다. 사용 가능한 번역 모델을 선택하세요."
+    ],
     "此引擎暂未接入，请选择 DeepSeek 或 Chrome 本地翻译。": [
       "This engine is not available yet. Choose DeepSeek or Chrome on-device.",
       "このエンジンは未対応です。DeepSeek または Chrome ローカル翻訳を選択してください。",

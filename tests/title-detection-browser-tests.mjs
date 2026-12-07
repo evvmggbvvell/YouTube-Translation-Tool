@@ -2176,6 +2176,10 @@ async function main() {
         live: "follow-global",
         unavailable: true
       });
+      assert.equal(
+        await readSettings('document.getElementById("modelStatus").textContent'),
+        "The saved model is unavailable. Choose an available translation model."
+      );
       assert.deepEqual(await engines(), [id, id, id]);
       await expectPrompt(true);
     }

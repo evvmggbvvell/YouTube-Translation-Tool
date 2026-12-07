@@ -741,7 +741,7 @@
   function renderModel() {
     const supported = constants.isGlobalEngineSelectable(model.value);
     modelStatus.hidden = supported;
-    modelStatus.textContent = locale.text("此引擎暂未接入，请选择 DeepSeek 或 Chrome 本地翻译。");
+    modelStatus.textContent = locale.text("当前保存的模型不可用，请选择可用的翻译模型。");
   }
 
   function renderComposerPromptAvailability() {

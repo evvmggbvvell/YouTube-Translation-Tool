@@ -1,5 +1,9 @@
 # 当前状态
 
+2026-12-07 · 新版设置第一阶段 1C：全局历史预留标识以选中的禁用选项回显，保持后台不可用状态和场景继承。全局及场景解析共用现有默认值和类型检查。新版不可用提示完成四语更新。详见[归档计划](plans/archive/settings-model-compatibility-1c.md)。
+
+- `bash scripts/verify-fast.sh` 与公共静音 Chrome `--composer-prompt-settings-only` 通过，覆盖历史预留值、异常值、有效 Gemini、场景继承、1A 指令及 1B 缓存联动。模拟模型请求为零。未执行全量 Chrome、实站、真实模型或语言包下载。
+
 2026-12-06 · 修复视频标题翻译语义丢失及同语言混合品牌重复翻译问题：在 [utils.js](../src/shared/utils.js) 新增品牌/型号/缩写/数字感知的 `isSameLanguageTitle` 与 `hasForeignLatinProse`，修复 [local-translator.js](../src/content/local-translator.js) 对同语言含英文品牌型号（如 `iPad mini 8`、`iPhone 18 Pro`）误回退至 `en` 导致 Chrome 本地引擎截断原文的问题；在 [video-title-translation.js](../src/content/video-title-translation.js) 与 [title-translation.js](../src/background/title-translation.js) 跳过主体语言与目标语言一致的标题请求（不标记已翻译、不显示「查看原文」、不写缓存、不消耗额度），优化标题提示词禁止摘要/重写/省略并要求保留品牌型号与大小写，新增 `detectTitleAnomaly` 拦截异常截断（`ABNORMAL_TRUNCATION`）与严重语义丢失（`SEMANTIC_LOSS`），并将 [constants.js](../src/shared/constants.js) 的 `TITLE_PROMPT_VERSION` 升至 `"v2"` 自然隔离历史错误标题缓存而不清空全部翻译缓存。
 
 - `bash scripts/verify-fast.sh` 全量通过（含 `tests/title-translation-tests.js`、`tests/title-detector-tests.js`、`tests/local-translator-tests.js`、`tests/api-key-boundary-tests.js` 等全部独立 Node 测试、文档与架构检查及 `git diff --check`）。Chrome 自动化套件与真实 YouTube/真实付费模型实测未运行。
