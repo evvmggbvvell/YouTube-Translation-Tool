@@ -324,8 +324,7 @@ assert(
   settingsHtml.includes('id="externalFilesUsage"') &&
     settingsHtml.includes('id="externalCacheUsage"') &&
     settingsHtml.includes('id="clearExternalTranslationCache"') &&
-    settingsHtml.includes('id="deleteAllExternalSubtitles"') &&
-    settingsHtml.includes("清除翻译缓存不会删除已导入的外部字幕文件。")
+    settingsHtml.includes('id="deleteAllExternalSubtitles"')
 );
 const controlsJs = fs.readFileSync(root + "src/content/youtube-player-controls.js", "utf8");
 assert(
@@ -344,69 +343,20 @@ assert(
     uiLanguage.includes("未来开发")
 );
 
-// 新版设置页 5.5 阶段：信息按钮、浮动气泡与侧边栏关于图标静态边界
-assert(
-  settingsHtml.includes('id="infoPopover"') &&
-    settingsHtml.includes('id="pageInfoButton"') &&
-    settingsHtml.includes('data-page-info-target="subtitlesPageDescription"')
-);
+// 新版设置页：侧边栏关于图标、保留警告/状态与普通说明文本精简边界
 assert(
   /data-nav="about"[\s\S]*?M9\.8 10\.2H12V16\.5M9\.5 16\.5H14\.5/.test(settingsHtml) &&
     /data-nav="content"[\s\S]*?M4 6h16M4 10h10M4 14h16M4 18h10/.test(settingsHtml)
 );
-const migratedInfoTargets = [
-  "settingsWideLayoutDescription",
-  "autoDimDescription",
-  "resetButtonPositionDescription",
-  "homeShortsDescription",
-  "guideShortsDescription",
-  "globalModelDescription",
-  "globalTargetDescription",
-  "modelAssignmentDescription",
-  "composerModelDescription",
-  "liveChatReceiveModelHint",
-  "chromeLanguagePacksDescription",
-  "geminiTestHint",
-  "subtitlesPageDescription",
-  "descriptionTranslationHint",
-  "liveChatGroupDescription",
-  "liveChatTranslateDescription",
-  "liveChatAutoIntervalDescription",
-  "composerGroupDescription",
-  "composerCustomPromptDescription",
-  "cacheEnabledDescription",
-  "cacheTypes",
-  "cacheCategoryGroupDescription",
-  "cacheStrategyLruDescription",
-  "cacheStrategyFifoDescription",
-  "externalSubtitleGroupDescription",
-  "clearExternalDescription",
-  "deleteExternalDescription",
-  "developerToolsDescription",
-  "diagnosticLogsGroupDescription",
-  "resetSettingsDescriptionHint"
-];
-migratedInfoTargets.forEach((targetId) => {
-  assert(
-    settingsHtml.includes('data-info-target="' + targetId + '"') ||
-      settingsHtml.includes('data-page-info-target="' + targetId + '"'),
-    "missing info button target: " + targetId
-  );
-  assert(
-    new RegExp('id="' + targetId + '"[^>]*\\bhidden\\b').test(settingsHtml),
-    "migrated description should be hidden by default: " + targetId
-  );
-});
-assert(!/<label\b[^>]*>(?:(?!<\/label\b).)*class="info-btn"/s.test(settingsHtml));
+assert(
+  !settingsHtml.includes('id="infoPopover"') &&
+    !settingsHtml.includes('class="info-btn"') &&
+    !settings.includes("tokenSavingDescription")
+);
 assert(
   settingsHtml.includes('id="geminiPrivacyHint"') &&
     !/id="geminiPrivacyHint"[^>]*\bhidden\b/.test(settingsHtml) &&
-    settingsHtml.includes('id="cacheTypesStatus"') &&
-    !/id="cacheTypesStatus"[^>]*\bhidden\b/.test(settingsHtml)
-);
-assert(
-  settings.includes("tokenSavingDescription") &&
-    settings.includes("function openInfoPopover") &&
-    settings.includes("function closeInfoPopover")
+    settingsHtml.includes('id="cacheTypes"') &&
+    !/id="cacheTypes"[^>]*\bhidden\b/.test(settingsHtml)
 );
 console.log("UI source tests passed");

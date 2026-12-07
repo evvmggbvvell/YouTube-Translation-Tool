@@ -103,24 +103,7 @@
               <button id="subpageBack" class="btn-ghost subpage-back-btn" type="button" hidden>
                 ← 返回
               </button>
-              <div class="page-title-row">
-                <h1 id="pageTitle">通用</h1>
-                <button
-                  id="pageInfoButton"
-                  class="info-btn"
-                  type="button"
-                  aria-label="查看说明"
-                  aria-controls="infoPopover"
-                  aria-expanded="false"
-                  hidden
-                >
-                  <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <circle cx="12" cy="12" r="9"></circle>
-                    <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                    <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                  </svg>
-                </button>
-              </div>
+              <h1 id="pageTitle">通用</h1>
             </div>
             <div class="topbar-actions">
               <button id="switchToLegacySettings" class="legacy-switch-btn" type="button">
@@ -155,30 +138,9 @@
                       <select id="uiLanguage" disabled></select>
                     </div>
                   </div>
-                  <div class="setting-row is-switch">
+                  <label class="setting-row is-switch">
                     <span class="setting-info">
-                      <span class="setting-label-row">
-                        <label id="settingsWideLayoutLabel" class="setting-label" for="settingsWideLayout"
-                          >宽屏布局</label
-                        >
-                        <button
-                          class="info-btn"
-                          type="button"
-                          aria-label="查看说明"
-                          aria-controls="infoPopover"
-                          aria-expanded="false"
-                          data-info-target="settingsWideLayoutDescription"
-                        >
-                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <circle cx="12" cy="12" r="9"></circle>
-                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                          </svg>
-                        </button>
-                      </span>
-                      <span id="settingsWideLayoutDescription" class="setting-desc" hidden
-                        >充分利用窗口可用空间。</span
-                      >
+                      <span id="settingsWideLayoutLabel" class="setting-label">宽屏布局</span>
                     </span>
                     <span class="setting-control">
                       <input
@@ -186,11 +148,10 @@
                         type="checkbox"
                         role="switch"
                         aria-labelledby="settingsWideLayoutLabel"
-                        aria-describedby="settingsWideLayoutDescription"
                         disabled
                       />
                     </span>
-                  </div>
+                  </label>
                 </div>
               </div>
             </div>
@@ -199,57 +160,17 @@
               <h2 class="group-title">悬浮按钮</h2>
               <div class="setting-card">
                 <div class="setting-list">
-                  <div class="setting-row is-switch">
+                  <label class="setting-row is-switch">
                     <span class="setting-info">
-                      <span class="setting-label-row">
-                        <label class="setting-label" for="autoDimPageTranslationButton">闲置时自动淡化</label>
-                        <button
-                          class="info-btn"
-                          type="button"
-                          aria-label="查看说明"
-                          aria-controls="infoPopover"
-                          aria-expanded="false"
-                          data-info-target="autoDimDescription"
-                        >
-                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <circle cx="12" cy="12" r="9"></circle>
-                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                          </svg>
-                        </button>
-                      </span>
-                      <span id="autoDimDescription" class="setting-desc" hidden>闲置 8 秒后降低不透明度。</span>
+                      <span class="setting-label">闲置时自动淡化</span>
                     </span>
                     <span class="setting-control">
-                      <input
-                        id="autoDimPageTranslationButton"
-                        type="checkbox"
-                        role="switch"
-                        aria-describedby="autoDimDescription"
-                        disabled
-                      />
+                      <input id="autoDimPageTranslationButton" type="checkbox" role="switch" disabled />
                     </span>
-                  </div>
+                  </label>
                   <div class="setting-row">
                     <div class="setting-info">
-                      <span class="setting-label-row">
-                        <span class="setting-label">按钮位置</span>
-                        <button
-                          class="info-btn"
-                          type="button"
-                          aria-label="查看说明"
-                          aria-controls="infoPopover"
-                          aria-expanded="false"
-                          data-info-target="resetButtonPositionDescription"
-                        >
-                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <circle cx="12" cy="12" r="9"></circle>
-                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                          </svg>
-                        </button>
-                      </span>
-                      <p id="resetButtonPositionDescription" class="setting-desc" hidden>恢复到默认右下角位置。</p>
+                      <span class="setting-label">按钮位置</span>
                       <p id="resetButtonPositionStatus" class="feedback" role="status" hidden></p>
                     </div>
                     <div class="setting-control">
@@ -266,30 +187,9 @@
               <h2 class="group-title">YouTube 界面</h2>
               <div class="setting-card">
                 <div class="setting-list">
-                  <div class="setting-row is-switch">
+                  <label class="setting-row is-switch">
                     <span class="setting-info">
-                      <span class="setting-label-row">
-                        <label id="homeShortsLabel" class="setting-label" for="hideYouTubeHomeShorts"
-                          >隐藏首页 Shorts</label
-                        >
-                        <button
-                          class="info-btn"
-                          type="button"
-                          aria-label="查看说明"
-                          aria-controls="infoPopover"
-                          aria-expanded="false"
-                          data-info-target="homeShortsDescription"
-                        >
-                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <circle cx="12" cy="12" r="9"></circle>
-                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                          </svg>
-                        </button>
-                      </span>
-                      <span id="homeShortsDescription" class="setting-desc" hidden
-                        >隐藏首页的 Shorts 推荐区域及短视频卡片。</span
-                      >
+                      <span id="homeShortsLabel" class="setting-label">隐藏首页 Shorts</span>
                     </span>
                     <span class="setting-control">
                       <input
@@ -297,35 +197,13 @@
                         type="checkbox"
                         role="switch"
                         aria-labelledby="homeShortsLabel"
-                        aria-describedby="homeShortsDescription"
                         disabled
                       />
                     </span>
-                  </div>
-                  <div class="setting-row is-switch">
+                  </label>
+                  <label class="setting-row is-switch">
                     <span class="setting-info">
-                      <span class="setting-label-row">
-                        <label id="guideShortsLabel" class="setting-label" for="hideYouTubeGuideShorts"
-                          >隐藏侧边栏 Shorts</label
-                        >
-                        <button
-                          class="info-btn"
-                          type="button"
-                          aria-label="查看说明"
-                          aria-controls="infoPopover"
-                          aria-expanded="false"
-                          data-info-target="guideShortsDescription"
-                        >
-                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <circle cx="12" cy="12" r="9"></circle>
-                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                          </svg>
-                        </button>
-                      </span>
-                      <span id="guideShortsDescription" class="setting-desc" hidden
-                        >隐藏左侧导航栏中的 Shorts 入口。</span
-                      >
+                      <span id="guideShortsLabel" class="setting-label">隐藏侧边栏 Shorts</span>
                     </span>
                     <span class="setting-control">
                       <input
@@ -333,11 +211,10 @@
                         type="checkbox"
                         role="switch"
                         aria-labelledby="guideShortsLabel"
-                        aria-describedby="guideShortsDescription"
                         disabled
                       />
                     </span>
-                  </div>
+                  </label>
                 </div>
               </div>
             </div>
@@ -351,24 +228,7 @@
                 <div class="setting-list">
                   <div class="setting-row">
                     <div class="setting-info">
-                      <span class="setting-label-row">
-                        <label class="setting-label" for="modelId">全局默认翻译模型</label>
-                        <button
-                          class="info-btn"
-                          type="button"
-                          aria-label="查看说明"
-                          aria-controls="infoPopover"
-                          aria-expanded="false"
-                          data-info-target="globalModelDescription"
-                        >
-                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <circle cx="12" cy="12" r="9"></circle>
-                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                          </svg>
-                        </button>
-                      </span>
-                      <p id="globalModelDescription" class="setting-desc" hidden>未单独配置场景的默认翻译引擎。</p>
+                      <label class="setting-label" for="modelId">全局默认翻译模型</label>
                       <p id="modelStatus" class="model-status" role="status" hidden></p>
                     </div>
                     <div class="setting-control">
@@ -377,26 +237,7 @@
                   </div>
                   <div class="setting-row">
                     <div class="setting-info">
-                      <span class="setting-label-row">
-                        <label class="setting-label" for="targetLanguage">全局默认目标语言</label>
-                        <button
-                          class="info-btn"
-                          type="button"
-                          aria-label="查看说明"
-                          aria-controls="infoPopover"
-                          aria-expanded="false"
-                          data-info-target="globalTargetDescription"
-                        >
-                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <circle cx="12" cy="12" r="9"></circle>
-                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                          </svg>
-                        </button>
-                      </span>
-                      <p id="globalTargetDescription" class="setting-desc" hidden
-                        >适用于所有阅读类翻译，发送前翻译语言单独选择。</p
-                      >
+                      <label class="setting-label" for="targetLanguage">全局默认目标语言</label>
                     </div>
                     <div class="setting-control">
                       <select id="targetLanguage" disabled></select>
@@ -407,51 +248,13 @@
             </div>
 
             <div class="section-group">
-              <div class="group-title-row">
-                <h2 class="group-title">模型分配</h2>
-                <button
-                  class="info-btn"
-                  type="button"
-                  aria-label="查看说明"
-                  aria-controls="infoPopover"
-                  aria-expanded="false"
-                  data-info-target="modelAssignmentDescription"
-                >
-                  <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <circle cx="12" cy="12" r="9"></circle>
-                    <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                    <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                  </svg>
-                </button>
-              </div>
-              <p id="modelAssignmentDescription" class="group-desc" hidden
-                >未单独指定模型的翻译功能均使用全局翻译模型。</p
-              >
+              <h2 class="group-title">模型分配</h2>
               <div class="setting-card">
                 <div class="setting-list">
                   <div class="setting-row">
                     <div class="setting-info">
-                      <span class="setting-label-row">
-                        <label class="setting-label" for="commentComposerModelId"
-                          >发送前翻译模型（评论与直播草稿）</label
-                        >
-                        <button
-                          class="info-btn"
-                          type="button"
-                          aria-label="查看说明"
-                          aria-controls="infoPopover"
-                          aria-expanded="false"
-                          data-info-target="composerModelDescription"
-                        >
-                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <circle cx="12" cy="12" r="9"></circle>
-                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                          </svg>
-                        </button>
-                      </span>
-                      <p id="composerModelDescription" class="setting-desc" hidden
-                        >同时用于评论与直播聊天发送前翻译。</p
+                      <label class="setting-label" for="commentComposerModelId"
+                        >发送前翻译模型（评论与直播草稿）</label
                       >
                     </div>
                     <div class="setting-control">
@@ -460,26 +263,8 @@
                   </div>
                   <div class="setting-row">
                     <div class="setting-info">
-                      <span class="setting-label-row">
-                        <label class="setting-label" for="liveChatReceiveModelId">直播与回放接收模型</label>
-                        <button
-                          class="info-btn"
-                          type="button"
-                          aria-label="查看说明"
-                          aria-controls="infoPopover"
-                          aria-expanded="false"
-                          data-info-target="liveChatReceiveModelHint"
-                        >
-                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <circle cx="12" cy="12" r="9"></circle>
-                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                          </svg>
-                        </button>
-                      </span>
-                      <p id="liveChatReceiveModelHint" class="setting-desc" hidden
-                        >同时用于实时直播与回放聊天接收翻译。</p
-                      >
+                      <label class="setting-label" for="liveChatReceiveModelId">直播与回放接收模型</label>
+                      <p id="liveChatReceiveModelHint" class="setting-desc" hidden></p>
                     </div>
                     <div class="setting-control">
                       <select id="liveChatReceiveModelId" disabled></select>
@@ -499,26 +284,7 @@
                 <div class="setting-list">
                   <div class="setting-row">
                     <div class="setting-info">
-                      <span class="setting-label-row">
-                        <span class="setting-label">Chrome 本地语言包</span>
-                        <button
-                          class="info-btn"
-                          type="button"
-                          aria-label="查看说明"
-                          aria-controls="infoPopover"
-                          aria-expanded="false"
-                          data-info-target="chromeLanguagePacksDescription"
-                        >
-                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <circle cx="12" cy="12" r="9"></circle>
-                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                          </svg>
-                        </button>
-                      </span>
-                      <p id="chromeLanguagePacksDescription" class="setting-desc" hidden
-                        >管理 Chrome 本地翻译语言包。</p
-                      >
+                      <span class="setting-label">Chrome 本地语言包</span>
                       <p
                         id="chromeLanguagePacksError"
                         class="feedback is-error"
@@ -531,7 +297,6 @@
                         id="openChromeLanguagePacks"
                         class="btn-secondary"
                         type="button"
-                        aria-describedby="chromeLanguagePacksDescription"
                       >
                         管理语言包 ↗
                       </button>
@@ -582,23 +347,7 @@
                   <div class="setting-row is-stacked">
                     <div class="setting-info">
                       <div class="group-header-row provider-key-heading">
-                        <span class="setting-label-row">
-                          <label class="setting-label" for="geminiKeyInput">Gemini API Key</label>
-                          <button
-                            class="info-btn"
-                            type="button"
-                            aria-label="查看说明"
-                            aria-controls="infoPopover"
-                            aria-expanded="false"
-                            data-info-target="geminiTestHint"
-                          >
-                            <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                              <circle cx="12" cy="12" r="9"></circle>
-                              <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                              <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                            </svg>
-                          </button>
-                        </span>
+                        <label class="setting-label" for="geminiKeyInput">Gemini API Key</label>
                         <a
                           id="getGeminiApiKeyLink"
                           class="text-link"
@@ -634,9 +383,6 @@
                       </button>
                     </div>
                     <p id="geminiTestResult" class="feedback" role="status" hidden></p>
-                    <p id="geminiTestHint" class="setting-desc" hidden>
-                      测试连接仅检查凭据与模型可访问性；点击「测试生成」会发送极短文本并可能产生少量 API 费用。
-                    </p>
                     <p id="geminiPrivacyHint" class="setting-desc">
                       Gemini 翻译会将必要文本发送至 Google 服务器处理，并按您的 API 账户产生费用。
                     </p>
@@ -647,16 +393,7 @@
           </section>
 
           <!-- 3. 字幕：阶段 A 720px 单栏卡片布局（无预览） -->
-          <section
-            id="section-subtitles"
-            class="settings-section"
-            data-section="subtitles"
-            data-page-info-target="subtitlesPageDescription"
-            hidden
-          >
-            <p id="subtitlesPageDescription" class="group-desc" hidden
-              >字幕默认目标语言在「翻译服务」页面设置；此处配置实时与播放器面板同步的字幕开关、位置与外观。</p
-            >
+          <section id="section-subtitles" class="settings-section" data-section="subtitles" hidden>
             <div id="subtitleMount" class="panel subtitle-mount"></div>
           </section>
 
@@ -676,39 +413,14 @@
                       <input id="titleTranslateEnabled" type="checkbox" role="switch" disabled />
                     </span>
                   </label>
-                  <div class="setting-row is-switch">
+                  <label class="setting-row is-switch">
                     <span class="setting-info">
-                      <span class="setting-label-row">
-                        <label class="setting-label" for="translateVideoDescription">翻译简介</label>
-                        <button
-                          class="info-btn"
-                          type="button"
-                          aria-label="查看说明"
-                          aria-controls="infoPopover"
-                          aria-expanded="false"
-                          data-info-target="descriptionTranslationHint"
-                        >
-                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <circle cx="12" cy="12" r="9"></circle>
-                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                          </svg>
-                        </button>
-                      </span>
-                      <span id="descriptionTranslationHint" class="setting-desc" hidden
-                        >点击悬浮按钮时同时翻译视频简介。</span
-                      >
+                      <span class="setting-label">翻译简介</span>
                     </span>
                     <span class="setting-control">
-                      <input
-                        id="translateVideoDescription"
-                        type="checkbox"
-                        role="switch"
-                        aria-describedby="descriptionTranslationHint"
-                        disabled
-                      />
+                      <input id="translateVideoDescription" type="checkbox" role="switch" disabled />
                     </span>
-                  </div>
+                  </label>
                   <div class="setting-row">
                     <div class="setting-info">
                       <label class="setting-label" for="titleBatchSize">每次翻译标题上限</label>
@@ -767,52 +479,13 @@
 
             <!-- 直播与回放 -->
             <div class="section-group">
-              <div class="group-title-row">
-                <h2 class="group-title">直播与回放</h2>
-                <button
-                  class="info-btn"
-                  type="button"
-                  aria-label="查看说明"
-                  aria-controls="infoPopover"
-                  aria-expanded="false"
-                  data-info-target="liveChatGroupDescription"
-                >
-                  <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <circle cx="12" cy="12" r="9"></circle>
-                    <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                    <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                  </svg>
-                </button>
-              </div>
-              <p id="liveChatGroupDescription" class="group-desc" hidden
-                >仅管理聊天接收翻译；聊天室顶部的开关仅作用于当前标签页与当前房间。</p
-              >
+              <h2 class="group-title">直播与回放</h2>
               <div class="setting-card">
                 <div class="setting-list">
-                  <div class="setting-row is-switch">
+                  <label class="setting-row is-switch">
                     <span class="setting-info">
-                      <span class="setting-label-row">
-                        <label id="liveChatTranslateLabel" class="setting-label" for="liveChatTranslateEnabled"
-                          >默认开启聊天翻译</label
-                        >
-                        <button
-                          class="info-btn"
-                          type="button"
-                          aria-label="查看说明"
-                          aria-controls="infoPopover"
-                          aria-expanded="false"
-                          data-info-target="liveChatTranslateDescription"
-                        >
-                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <circle cx="12" cy="12" r="9"></circle>
-                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                          </svg>
-                        </button>
-                      </span>
-                      <span id="liveChatTranslateDescription" class="setting-desc" hidden
-                        >在设备端翻译，不消耗云端 API 额度。</span
-                      >
+                      <span id="liveChatTranslateLabel" class="setting-label">默认开启聊天翻译</span>
+                      <span id="liveChatTranslateDescription" class="setting-desc" hidden></span>
                     </span>
                     <span class="setting-control">
                       <input
@@ -824,34 +497,14 @@
                         disabled
                       />
                     </span>
-                  </div>
+                  </label>
                   <div class="setting-row">
                     <div class="setting-info">
-                      <span class="setting-label-row">
-                        <label class="setting-label" for="liveChatAutoTranslateIntervalMs">自动扫描间隔</label>
-                        <button
-                          class="info-btn"
-                          type="button"
-                          aria-label="查看说明"
-                          aria-controls="infoPopover"
-                          aria-expanded="false"
-                          data-info-target="liveChatAutoIntervalDescription"
-                        >
-                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <circle cx="12" cy="12" r="9"></circle>
-                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                          </svg>
-                        </button>
-                      </span>
-                      <p id="liveChatAutoIntervalDescription" class="setting-desc" hidden
-                        >检查新聊天消息的时间间隔，仅翻译尚未处理的消息。</p
-                      >
+                      <label class="setting-label" for="liveChatAutoTranslateIntervalMs">自动扫描间隔</label>
                     </div>
                     <div class="setting-control">
                       <select
                         id="liveChatAutoTranslateIntervalMs"
-                        aria-describedby="liveChatAutoIntervalDescription"
                         disabled
                       ></select>
                     </div>
@@ -898,26 +551,7 @@
 
             <!-- 发送翻译 -->
             <div class="section-group">
-              <div class="group-title-row">
-                <h2 class="group-title">发送翻译</h2>
-                <button
-                  class="info-btn"
-                  type="button"
-                  aria-label="查看说明"
-                  aria-controls="infoPopover"
-                  aria-expanded="false"
-                  data-info-target="composerGroupDescription"
-                >
-                  <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <circle cx="12" cy="12" r="9"></circle>
-                    <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                    <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                  </svg>
-                </button>
-              </div>
-              <p id="composerGroupDescription" class="group-desc" hidden
-                >发送翻译模型由「翻译服务」页面统一管理。</p
-              >
+              <h2 class="group-title">发送翻译</h2>
               <div class="setting-card">
                 <div class="setting-list">
                   <label class="setting-row is-switch">
@@ -953,26 +587,7 @@
                     </div>
                   </div>
                   <div class="setting-row is-stacked custom-instruction-block">
-                    <span class="setting-label-row">
-                      <h3 class="subgroup-title">自定义翻译指令</h3>
-                      <button
-                        class="info-btn"
-                        type="button"
-                        aria-label="查看说明"
-                        aria-controls="infoPopover"
-                        aria-expanded="false"
-                        data-info-target="composerCustomPromptDescription"
-                      >
-                        <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                          <circle cx="12" cy="12" r="9"></circle>
-                          <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                          <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                        </svg>
-                      </button>
-                    </span>
-                    <p id="composerCustomPromptDescription" class="setting-desc" hidden
-                      >指导 AI 按照指定的语气、风格和表达习惯进行翻译。</p
-                    >
+                    <h3 class="subgroup-title">自定义翻译指令</h3>
                     <textarea
                       id="composerCustomPrompt"
                       class="custom-instruction-input"
@@ -994,39 +609,14 @@
               <h2 class="group-title">翻译缓存</h2>
               <div class="setting-card">
                 <div class="setting-list">
-                  <div class="setting-row is-switch">
+                  <label class="setting-row is-switch">
                     <span class="setting-info">
-                      <span class="setting-label-row">
-                        <label class="setting-label" for="cacheEnabled">启用翻译缓存</label>
-                        <button
-                          class="info-btn"
-                          type="button"
-                          aria-label="查看说明"
-                          aria-controls="infoPopover"
-                          aria-expanded="false"
-                          data-info-target="cacheEnabledDescription"
-                        >
-                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <circle cx="12" cy="12" r="9"></circle>
-                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                          </svg>
-                        </button>
-                      </span>
-                      <span id="cacheEnabledDescription" class="setting-desc" hidden
-                        >在本地 IndexedDB 保存译文以减少重复请求。</span
-                      >
+                      <span class="setting-label">启用翻译缓存</span>
                     </span>
                     <span class="setting-control">
-                      <input
-                        id="cacheEnabled"
-                        type="checkbox"
-                        role="switch"
-                        aria-describedby="cacheEnabledDescription"
-                        disabled
-                      />
+                      <input id="cacheEnabled" type="checkbox" role="switch" disabled />
                     </span>
-                  </div>
+                  </label>
                   <div class="setting-row is-child-row">
                     <div class="setting-info">
                       <label class="setting-label" for="cacheCapacityMB">最大缓存容量</label>
@@ -1058,25 +648,8 @@
                   </div>
                   <div class="setting-row">
                     <div class="setting-info">
-                      <span class="setting-label-row">
-                        <span class="setting-label">已启用缓存类型</span>
-                        <button
-                          class="info-btn"
-                          type="button"
-                          aria-label="查看说明"
-                          aria-controls="infoPopover"
-                          aria-expanded="false"
-                          data-info-target="cacheTypes"
-                        >
-                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <circle cx="12" cy="12" r="9"></circle>
-                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                          </svg>
-                        </button>
-                      </span>
-                      <p id="cacheTypesStatus" class="setting-desc" role="status"></p>
-                      <p id="cacheTypes" class="setting-desc" hidden></p>
+                      <span class="setting-label">已启用缓存类型</span>
+                      <p id="cacheTypes" class="setting-desc"></p>
                     </div>
                     <div class="setting-control">
                       <button id="clearTranslationCache" class="btn-secondary" type="button" disabled>
@@ -1089,26 +662,7 @@
             </div>
 
             <div class="section-group">
-              <div class="group-title-row">
-                <h2 class="group-title">分类控制与清理策略</h2>
-                <button
-                  class="info-btn"
-                  type="button"
-                  aria-label="查看说明"
-                  aria-controls="infoPopover"
-                  aria-expanded="false"
-                  data-info-target="cacheCategoryGroupDescription"
-                >
-                  <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <circle cx="12" cy="12" r="9"></circle>
-                    <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                    <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                  </svg>
-                </button>
-              </div>
-              <p id="cacheCategoryGroupDescription" class="group-desc" hidden
-                >视频、播放列表及章节标题与频道名称由「缓存标题」控制。评论与回复由「缓存评论」控制。视频字幕与外部字幕译文由「缓存字幕」控制。视频简介、频道说明与社区帖子只受总开关控制。</p
-              >
+              <h2 class="group-title">分类控制与清理策略</h2>
               <div class="setting-card">
                 <div class="setting-list">
                   <label class="setting-row is-switch">
@@ -1126,52 +680,14 @@
                   <div class="setting-row is-stacked" role="radiogroup" aria-labelledby="cacheStrategyLabel">
                     <span id="cacheStrategyLabel" class="setting-label">自动清理策略</span>
                     <div class="cache-strategy-options">
-                      <div class="cache-strategy-option">
-                        <label>
-                          <input type="radio" name="cacheStrategy" value="lru" disabled />
-                          <span>最近最少使用（LRU）</span>
-                        </label>
-                        <button
-                          class="info-btn"
-                          type="button"
-                          aria-label="查看说明"
-                          aria-controls="infoPopover"
-                          aria-expanded="false"
-                          data-info-target="cacheStrategyLruDescription"
-                        >
-                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <circle cx="12" cy="12" r="9"></circle>
-                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                          </svg>
-                        </button>
-                        <span id="cacheStrategyLruDescription" class="cache-strategy-description" hidden
-                          >—— 优先删除最久没查看的译文</span
-                        >
-                      </div>
-                      <div class="cache-strategy-option">
-                        <label>
-                          <input type="radio" name="cacheStrategy" value="fifo" disabled />
-                          <span>先进先出（FIFO）</span>
-                        </label>
-                        <button
-                          class="info-btn"
-                          type="button"
-                          aria-label="查看说明"
-                          aria-controls="infoPopover"
-                          aria-expanded="false"
-                          data-info-target="cacheStrategyFifoDescription"
-                        >
-                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <circle cx="12" cy="12" r="9"></circle>
-                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                          </svg>
-                        </button>
-                        <span id="cacheStrategyFifoDescription" class="cache-strategy-description" hidden
-                          >—— 优先删除最早保存的译文</span
-                        >
-                      </div>
+                      <label>
+                        <input type="radio" name="cacheStrategy" value="lru" disabled />
+                        <span>最近最少使用（LRU）</span>
+                      </label>
+                      <label>
+                        <input type="radio" name="cacheStrategy" value="fifo" disabled />
+                        <span>先进先出（FIFO）</span>
+                      </label>
                     </div>
                   </div>
                 </div>
@@ -1179,27 +695,7 @@
             </div>
 
             <div class="section-group">
-              <div class="group-title-row">
-                <h2 class="group-title">外部字幕</h2>
-                <button
-                  class="info-btn"
-                  type="button"
-                  aria-label="查看说明"
-                  aria-controls="infoPopover"
-                  aria-expanded="false"
-                  data-info-target="externalSubtitleGroupDescription"
-                >
-                  <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <circle cx="12" cy="12" r="9"></circle>
-                    <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                    <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                  </svg>
-                </button>
-              </div>
-              <p id="externalSubtitleGroupDescription" class="group-desc" hidden>
-                <span>清除翻译缓存不会删除已导入的外部字幕文件。</span>
-                <span>外部字幕译文与普通缓存使用相同的容量及清理策略设置，各自计算用量。</span>
-              </p>
+              <h2 class="group-title">外部字幕</h2>
               <div class="setting-card">
                 <div class="setting-list">
                   <div class="setting-row">
@@ -1220,26 +716,7 @@
                   </div>
                   <div class="setting-row">
                     <div class="setting-info">
-                      <span class="setting-label-row">
-                        <span class="setting-label">清除外部译文</span>
-                        <button
-                          class="info-btn"
-                          type="button"
-                          aria-label="查看说明"
-                          aria-controls="infoPopover"
-                          aria-expanded="false"
-                          data-info-target="clearExternalDescription"
-                        >
-                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <circle cx="12" cy="12" r="9"></circle>
-                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                          </svg>
-                        </button>
-                      </span>
-                      <span id="clearExternalDescription" class="setting-desc" hidden
-                        >保留原始外部字幕文件与时间轴校准参数。</span
-                      >
+                      <span class="setting-label">清除外部译文</span>
                       <p id="clearExternalFeedback" class="feedback" role="status"></p>
                     </div>
                     <div class="setting-control">
@@ -1255,26 +732,7 @@
                   </div>
                   <div class="setting-row">
                     <div class="setting-info">
-                      <span class="setting-label-row">
-                        <span class="setting-label">删除所有外部字幕</span>
-                        <button
-                          class="info-btn"
-                          type="button"
-                          aria-label="查看说明"
-                          aria-controls="infoPopover"
-                          aria-expanded="false"
-                          data-info-target="deleteExternalDescription"
-                        >
-                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <circle cx="12" cy="12" r="9"></circle>
-                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                          </svg>
-                        </button>
-                      </span>
-                      <span id="deleteExternalDescription" class="setting-desc" hidden
-                        >同时删除已保存的外部字幕文件、视频关联、时间轴校准及对应译文。</span
-                      >
+                      <span class="setting-label">删除所有外部字幕</span>
                       <p id="deleteExternalFeedback" class="feedback" role="status"></p>
                     </div>
                     <div class="setting-control">
@@ -1297,26 +755,7 @@
                 <div class="setting-list">
                   <div id="developerToolsEntryRow" class="setting-row">
                     <div class="setting-info">
-                      <span class="setting-label-row">
-                        <span class="setting-label">开发者工具</span>
-                        <button
-                          class="info-btn"
-                          type="button"
-                          aria-label="查看说明"
-                          aria-controls="infoPopover"
-                          aria-expanded="false"
-                          data-info-target="developerToolsDescription"
-                        >
-                          <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <circle cx="12" cy="12" r="9"></circle>
-                            <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                            <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                          </svg>
-                        </button>
-                      </span>
-                      <p id="developerToolsDescription" class="setting-desc" hidden
-                        >读取或清理当前 YouTube 标签页的会话诊断日志。</p
-                      >
+                      <span class="setting-label">开发者工具</span>
                     </div>
                     <div class="setting-control">
                       <button id="openDeveloperTools" class="btn-secondary" type="button">
@@ -1332,26 +771,7 @@
               <div class="setting-card">
                 <div class="setting-row">
                   <div class="setting-info">
-                    <span class="setting-label-row">
-                      <h2 class="setting-label" id="resetSettingsTitle">恢复默认设置</h2>
-                      <button
-                        class="info-btn"
-                        type="button"
-                        aria-label="查看说明"
-                        aria-controls="infoPopover"
-                        aria-expanded="false"
-                        data-info-target="resetSettingsDescriptionHint"
-                      >
-                        <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                          <circle cx="12" cy="12" r="9"></circle>
-                          <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                          <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                        </svg>
-                      </button>
-                    </span>
-                    <p id="resetSettingsDescriptionHint" class="setting-desc" hidden
-                      >恢复个性化设置，保留 API Key、翻译缓存、缓存管理设置及已导入的数据。</p
-                    >
+                    <h2 class="setting-label" id="resetSettingsTitle">恢复默认设置</h2>
                   </div>
                   <div class="setting-control">
                     <button id="openResetSettings" class="btn-secondary" type="button" disabled
@@ -1371,26 +791,7 @@
             hidden
           >
             <div class="section-group">
-              <div class="group-title-row">
-                <h2 class="group-title">基础诊断日志</h2>
-                <button
-                  class="info-btn"
-                  type="button"
-                  aria-label="查看说明"
-                  aria-controls="infoPopover"
-                  aria-expanded="false"
-                  data-info-target="diagnosticLogsGroupDescription"
-                >
-                  <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <circle cx="12" cy="12" r="9"></circle>
-                    <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"></circle>
-                    <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
-                  </svg>
-                </button>
-              </div>
-              <p id="diagnosticLogsGroupDescription" class="group-desc" hidden
-                >仅按需读取受信任后台记录的会话级诊断日志，不包含 API Key 或敏感正文。</p
-              >
+              <h2 class="group-title">基础诊断日志</h2>
               <div class="setting-card">
                 <div class="setting-list">
                   <div class="setting-row">
@@ -1521,8 +922,6 @@
         </div>
       </main>
     </div>
-
-    <div id="infoPopover" class="info-popover" role="region" aria-label="查看说明" hidden></div>
 
     <dialog
       id="resetSettingsDialog"
