@@ -2889,7 +2889,7 @@ export async function testLiveChat({
   await until(async () => (await rendered("target-cn")) === 1);
   const beforeLanguageChange = (await replayStats()).localRequests;
   const setLanguage = (language) =>
-    readWorker(`chrome.storage.local.set({liveChatTargetLanguage:${JSON.stringify(language)}})`);
+    readWorker(`chrome.storage.local.set({targetLanguage:${JSON.stringify(language)}})`);
   await setLanguage("zh-TW");
   await until(() =>
     read('document.querySelector("#target-cn-0 .ytt-live-chat-translation")?.lang === "zh-TW"')

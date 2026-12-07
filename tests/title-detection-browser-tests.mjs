@@ -90,6 +90,7 @@ async function launchChrome() {
           arg === "--composer-prompt-settings-only" ||
           arg === "--comment-composer-prompt-only" ||
           arg === "--shorts-comments-only" ||
+          arg === "--live-global-language-only" ||
           arg === "--cache-management-settings-only" ||
           arg === "--settings-2a-only" ||
           arg === "--settings-2b-only" ||
@@ -3215,7 +3216,11 @@ async function main() {
     });
     return;
   }
-  if (process.argv.includes("--live-cloud-only") || process.argv.includes("--live-cloud-soak")) {
+  if (
+    process.argv.includes("--live-cloud-only") ||
+    process.argv.includes("--live-cloud-soak") ||
+    process.argv.includes("--live-global-language-only")
+  ) {
     await command("Target.activateTarget", { targetId });
     await testLiveChatMultiEngine({
       page,
@@ -3237,7 +3242,8 @@ async function main() {
         await command("Page.navigate", { url: youtube + path }, session);
         return { targetId, session, isolated: await extensionWorld(session) };
       },
-      soak: process.argv.includes("--live-cloud-soak")
+      soak: process.argv.includes("--live-cloud-soak"),
+      globalLanguageOnly: process.argv.includes("--live-global-language-only")
     });
     return;
   }

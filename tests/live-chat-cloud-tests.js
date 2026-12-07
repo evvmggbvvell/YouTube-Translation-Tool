@@ -314,6 +314,82 @@ test("an automatic live request rechecks foreground after the document proof", a
   assert.equal(requests, 1);
 });
 
+test("replacing a live language session releases its lease without timeout backoff", async () => {
+  const { session } = storage();
+  const videoId = "fixture0004";
+  const url = "https://www.youtube.com/live_chat?v=" + videoId;
+  const sender = { tab: { id: 1, url }, url, frameId: 0, documentId: "doc-1" };
+  chrome.tabs = {
+    get: async () => ({ url }),
+    sendMessage: async () => ({ ok: true })
+  };
+  const requests = new Map();
+  const dispatched = Promise.withResolvers();
+  const settings = {
+    engine: "deepseek-flash",
+    selection: "deepseek-flash",
+    targetLanguage: "zh-CN",
+    enabled: true
+  };
+  const handler = YTT.LiveChatCloudTranslation.createHandler({
+    getSettings: async () => settings,
+    isForeground: async () => true,
+    shared: {
+      register(_tab, requestId) {
+        const controller = new AbortController();
+        requests.set(requestId, controller);
+        return { signal: controller.signal, release: () => requests.delete(requestId) };
+      },
+      cancel(_tab, requestId) {
+        requests.get(requestId).abort();
+      }
+    },
+    admission: YTT.LiveChatCloudAdmission.createAdmission(),
+    hasOnlyFields: (value, fields) => Object.keys(value).every((key) => fields.includes(key)),
+    async fetchDeepSeek(_operation, { admission, signal }) {
+      const denial = await admission.reserve();
+      if (denial.code) {
+        return denial;
+      }
+      if (settings.targetLanguage === "zh-CN") {
+        dispatched.resolve();
+        await new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }));
+        return { code: codes.TRANSLATION_TIMEOUT };
+      }
+      return {
+        ok: true,
+        status: 200,
+        payload: {
+          choices: [
+            {
+              finish_reason: "stop",
+              message: { content: '{"translations":[{"id":"a","translatedText":"譯文"}]}' }
+            }
+          ]
+        }
+      };
+    }
+  });
+  const batch = (requestId) => ({
+    videoId,
+    sessionId: handler.open(sender, videoId, settings),
+    generation: 1,
+    requestId,
+    source: "auto",
+    targetLanguage: settings.targetLanguage,
+    deadline: Date.now() + 15000,
+    items: [{ id: "a", text: "hello" }]
+  });
+  const old = handler.translate(batch("old-language"), sender, videoId);
+  await dispatched.promise;
+  settings.targetLanguage = "zh-TW";
+  const next = batch("new-language");
+  assert.equal((await old).code, codes.TRANSLATION_REQUEST_ABORTED);
+  assert.deepEqual(session.data[sessionKey].leases, []);
+  assert.equal(session.data[sessionKey].pauses.deepseek, null);
+  assert.equal((await handler.translate(next, sender, videoId)).ok, true);
+});
+
 test("bounded payload is private and rejects truncated, malformed and duplicate outputs", () => {
   const { requestBody, parseResponse } = YTT.LiveChatCloudTranslation;
   const { bodyText, validItems, limits } = YTT.LiveChatCloudProtocol;

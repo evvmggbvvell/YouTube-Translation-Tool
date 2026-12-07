@@ -27,8 +27,11 @@
     const constants = YTT.Constants;
     const defaults = constants.DEFAULT_LIVE_CHAT_TRANSLATION_SETTINGS;
     const stored = await chrome.storage.local.get({
-      ...defaults,
+      liveChatTranslateEnabled: defaults.liveChatTranslateEnabled,
+      liveChatAutoTranslateIntervalMs: defaults.liveChatAutoTranslateIntervalMs,
+      liveChatReceiveModelId: defaults.liveChatReceiveModelId,
       ...YTT.SettingsWrites.revisionDefaults,
+      targetLanguage: constants.TARGET_LANGUAGE,
       modelId: constants.CHROME_LOCAL_MODEL_ID,
       uiLanguage: "zh-CN"
     });
@@ -38,9 +41,7 @@
       autoIntervalMs: constants.liveChatAutoInterval(stored.liveChatAutoTranslateIntervalMs),
       selection,
       engine: constants.liveChatEffectiveModel(selection, stored.modelId),
-      targetLanguage: constants.TARGET_LANGUAGES.includes(stored.liveChatTargetLanguage)
-        ? stored.liveChatTargetLanguage
-        : defaults.liveChatTargetLanguage,
+      targetLanguage: normalizeSettings(stored).targetLanguage,
       uiLanguage: typeof stored.uiLanguage === "string" ? stored.uiLanguage : "zh-CN",
       ...revisionField(stored[YTT.SettingsWrites.revisionKey])
     };
@@ -98,7 +99,6 @@
       liveChatTranslateEnabled: c.DEFAULT_LIVE_CHAT_TRANSLATION_SETTINGS.liveChatTranslateEnabled,
       liveChatAutoTranslateIntervalMs: c.liveChatAutoInterval(),
       liveChatReceiveModelId: c.DEFAULT_LIVE_CHAT_TRANSLATION_SETTINGS.liveChatReceiveModelId,
-      liveChatTargetLanguage: c.DEFAULT_LIVE_CHAT_TRANSLATION_SETTINGS.liveChatTargetLanguage,
       autoDimPageTranslationButton: c.DEFAULT_BUTTON_SETTINGS.autoDimPageTranslationButton,
       hideYouTubeHomeShorts: c.DEFAULT_YOUTUBE_INTERFACE_SETTINGS.hideYouTubeHomeShorts,
       hideYouTubeGuideShorts: c.DEFAULT_YOUTUBE_INTERFACE_SETTINGS.hideYouTubeGuideShorts

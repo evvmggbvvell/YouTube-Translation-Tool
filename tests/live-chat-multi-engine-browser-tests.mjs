@@ -13,7 +13,8 @@ export async function testLiveChatMultiEngine({
   youtube,
   videoId,
   openPath,
-  soak
+  soak,
+  globalLanguageOnly
 }) {
   await readWorker(`(async () => {
     globalThis.cloudFixture = { count: 0, sizes: [], latency: [], recent: [], ordinary: [], status: 200, delay:110 };
@@ -71,6 +72,90 @@ export async function testLiveChatMultiEngine({
         page
       );
     }
+  }
+  if (globalLanguageOnly) {
+    const receiveToggle = ".ytt-live-chat-switch";
+    const translation = "#fixture-language-row .ytt-live-chat-translation";
+    const state = () => read(`document.querySelector("${translation}")?.lang || ""`);
+    const set = (settings) =>
+      readWorker(`chrome.storage.local.set(${JSON.stringify(settings)})`);
+    const target = (language) => set({ targetLanguage: language });
+    const row = (text) =>
+      read(`document.querySelector("#items").innerHTML = ${JSON.stringify(
+        '<yt-live-chat-text-message-renderer id="fixture-language-row"><span id="message">' +
+          text +
+          "</span></yt-live-chat-text-message-renderer>"
+      )}; true`);
+    const setting = (world, type) =>
+      world(`chrome.runtime.sendMessage(${JSON.stringify({ type })})`);
+    const receive = (world) => setting(world, "GET_LIVE_CHAT_TRANSLATION_SETTINGS");
+    await set({
+      liveChatTargetLanguage: "ja",
+      chatComposerTargetLanguage: "en",
+      composerCustomPrompt: "Fixture draft instruction",
+      liveChatAutoTranslateIntervalMs: 1000
+    });
+    assert.equal((await receive(isolated)).targetLanguage, "zh-CN");
+    await row("こんにちは fixture cached");
+    await target("zh-TW");
+    await until(async () => (await receive(isolated)).targetLanguage === "zh-TW");
+    assert.equal(await count(), 0);
+    assert.equal((await receive(isolated)).enabled, false);
+    await target("zh-CN");
+    await until(async () => (await receive(isolated)).targetLanguage === "zh-CN");
+    await click(receiveToggle);
+    await until(async () => (await state()) === "zh-CN");
+    const cachedCount = await count();
+
+    await set({ liveChatTargetLanguage: "ko" });
+    assert.equal((await receive(isolated)).targetLanguage, "zh-CN");
+    assert.equal(await state(), "zh-CN");
+    await readWorker("cloudFixture.delay = 400; true");
+    await row("こんにちは fixture held");
+    await until(async () => (await count()) === cachedCount + 1);
+    await target("zh-TW");
+    await until(async () => (await receive(isolated)).targetLanguage === "zh-TW");
+    assert.equal((await receive(isolated)).enabled, true);
+    await until(async () => (await stats()).timerIntervalMs === 1000);
+    const resumed = await stats();
+    assert.equal(await count(), cachedCount + 1, "language change defers to the existing scan timer");
+    assert.equal(await state(), "");
+    await readWorker("cloudFixture.delay = 30; true");
+    await row("こんにちは fixture cached");
+    await until(async () => (await state()) === "zh-TW").catch(async (error) => {
+      throw new Error(
+        "Live receive did not resume after the language change " +
+          JSON.stringify({ state: await state(), stats: await stats(), mockRequests: await count() }),
+        { cause: error }
+      );
+    });
+    assert.ok((await stats()).autoTicks > resumed.autoTicks);
+    assert.equal(await count(), cachedCount + 2);
+    await target("zh-CN");
+    await until(async () => (await state()) === "zh-CN");
+    assert.equal(await count(), cachedCount + 2, "switching back reuses the existing session cache");
+    assert.equal((await setting(isolated, "GET_CHAT_COMPOSER_LANGUAGE")).targetLanguage, "en");
+    assert.equal(
+      await readWorker('chrome.storage.local.get("composerCustomPrompt").then(v => v.composerCustomPrompt)'),
+      "Fixture draft instruction"
+    );
+
+    await command("Page.navigate", { url: youtube + "/live_chat_replay?v=" + videoId }, page);
+    const replay = await readContent();
+    await until(() => read('document.querySelector(".ytt-live-chat-switch")?.disabled === false'));
+    await set({ liveChatReceiveModelId: "follow-global", targetLanguage: "zh-TW" });
+    await until(async () => (await receive(replay)).targetLanguage === "zh-TW");
+    const preferences = await receive(replay);
+    assert.equal(preferences.selection, "follow-global");
+    assert.equal(preferences.engine, "deepseek-flash");
+    if (!preferences.enabled) {
+      await click(receiveToggle);
+    }
+    await row("こんにちは fixture replay");
+    await until(async () => (await state()) === "zh-TW");
+    assert.equal(await readWorker("cloudFixture.recent.at(-1).targetLanguage"), "zh-TW");
+    console.log("Live and replay global language, in-flight isolation, cache and draft settings verified");
+    return;
   }
   const installFeed = (perSecond, retained = 26, rowPx = 6) => `(() => {
     const items = document.querySelector("#items");

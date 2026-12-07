@@ -268,9 +268,13 @@
             admission: admissionHook
           });
         }
+        const outcome =
+          subscription.signal.aborted && response.code === codes.TRANSLATION_TIMEOUT
+            ? abort
+            : response;
         const pause =
           reserved || response.code === codes.EMPTY_API_KEY
-            ? await admission.finish(job, response)
+            ? await admission.finish(job, outcome)
             : null;
         reserved = false;
         if (subscription.signal.aborted || !(await authorized(true))) {

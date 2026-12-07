@@ -1100,7 +1100,13 @@ test("live chat receiver translation settings are authorized only for live chat 
     await answered(getSettings, chat, defaultReply);
     values.liveChatTranslateEnabled = true;
     values.liveChatTargetLanguage = "zh-TW";
-    await answered(getSettings, popout, { ...enabledReply, targetLanguage: "zh-TW" });
+    values.targetLanguage = "fr";
+    await answered(getSettings, popout, { ...enabledReply, targetLanguage: "fr" });
+    await answered(getSettings, replay, { ...enabledReply, targetLanguage: "fr" });
+    values.liveChatTargetLanguage = "ja";
+    await answered(getSettings, replay, { ...enabledReply, targetLanguage: "fr" });
+    values.targetLanguage = "invalid";
+    await answered(getSettings, replay, enabledReply);
     for (const [message, sender] of [
       [getSettings, page],
       [getSettings, settings],
@@ -1124,6 +1130,7 @@ test("live chat receiver translation settings are authorized only for live chat 
     sessionValues.clear();
     delete values.liveChatTranslateEnabled;
     delete values.liveChatTargetLanguage;
+    delete values.targetLanguage;
     delete values.liveChatAutoTranslateIntervalMs;
   }
 });
@@ -1694,6 +1701,7 @@ test("reset authorization, storage boundary, failure results, and late editor wr
     cacheCapacityMB: 200,
     cacheStrategy: "fifo",
     commentTargetLanguage: "ja",
+    liveChatTargetLanguage: "ko",
     [YTT.Constants.CACHE_INDEX_KEY]: [{ key: "ystTranslation:unmigrated" }],
     "ystTranslation:unmigrated": { translations: { cue: "historical" } },
     futureSetting: { unknown: true }
@@ -1719,6 +1727,7 @@ test("reset authorization, storage boundary, failure results, and late editor wr
     subtitleAppearance: { ...YTT.SubtitleAppearance.defaults }
   };
   delete defaults.commentTargetLanguage;
+  delete defaults.liveChatTargetLanguage;
   const changed = Object.fromEntries(
     Object.entries(defaults).map(([key, value]) => [
       key,

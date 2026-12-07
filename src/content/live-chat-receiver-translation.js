@@ -85,7 +85,7 @@
   let activeCloudIdentity;
   let cachedBytes = 0;
   const encoder = new TextEncoder();
-  let targetLanguage = constants.DEFAULT_LIVE_CHAT_TRANSLATION_SETTINGS.liveChatTargetLanguage;
+  let targetLanguage = constants.TARGET_LANGUAGE;
   let settingsReady = false;
   let settingsRevision = 0;
   let resetRevision = 0;
@@ -833,7 +833,7 @@
     );
   }
 
-  function syncAutoTimer(prepareDetector = false) {
+  function syncAutoTimer(prepareDetector = false, scanImmediately = true) {
     const running = autoEligible();
     const interval = running ? autoIntervalMs : undefined;
     if (timerIntervalMs !== interval) {
@@ -855,10 +855,10 @@
       return;
     }
     autoRunning = running;
-    if (running) {
-      translateVisibleMessages(false, prepareDetector === true);
-    } else {
+    if (!running) {
       pauseAutomaticTasks();
+    } else if (scanImmediately) {
+      translateVisibleMessages(false, prepareDetector === true);
     }
   }
 
@@ -1185,7 +1185,7 @@
     const nextEnabled = response.enabled === true;
     const nextLanguage = constants.TARGET_LANGUAGES.includes(response.targetLanguage)
       ? response.targetLanguage
-      : constants.DEFAULT_LIVE_CHAT_TRANSLATION_SETTINGS.liveChatTargetLanguage;
+      : constants.TARGET_LANGUAGE;
     const nextEngine = response.engine || constants.CHROME_LOCAL_MODEL_ID;
     const changedEngine = nextEngine !== engine;
     const changedSession = cloudSessionId !== response.sessionId;
@@ -1211,7 +1211,7 @@
     ) {
       showFeedback("当前直播翻译引擎尚未接入");
     }
-    syncAutoTimer();
+    syncAutoTimer(false, !changedLanguage);
   }
 
   // 保留手动译文的身份清理能力，实时关闭时不接收自动翻译任务。
@@ -1330,6 +1330,9 @@
         (message.credentialsChanged && isCloud())
       ) {
         settingsReady = false;
+        if (message.targetLanguageChanged) {
+          targetLanguage = undefined;
+        }
         stopAndReset();
       }
       void refreshSettings();

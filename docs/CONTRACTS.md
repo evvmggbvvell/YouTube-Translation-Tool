@@ -176,7 +176,7 @@
 
 ### 直播实时聊天本地翻译
 
-- 独立设置页在 `chrome.storage.local` 保存 `liveChatTranslateEnabled`（默认 `false`）、`liveChatTargetLanguage`（默认 `"zh-CN"`）和数值键 `liveChatAutoTranslateIntervalMs`（允许 100、200、500、1000、2000、5000，缺省和非法值回退至 200）。`GET_LIVE_CHAT_TRANSLATION_SETTINGS` 返回房间开关及设置快照，包括规范化的 `autoIntervalMs`。开关作用域是当前 tab 与聊天，临时状态保存在 `chrome.storage.session`，同聊天 iframe 重建时继续生效。
+- 独立设置页在 `chrome.storage.local` 保存 `liveChatTranslateEnabled`（默认 `false`）和数值键 `liveChatAutoTranslateIntervalMs`（允许 100、200、500、1000、2000、5000，缺省和非法值回退至 200）。`GET_LIVE_CHAT_TRANSLATION_SETTINGS` 返回房间开关及设置快照，包括规范化的 `autoIntervalMs`。开关作用域是当前 tab 与聊天，临时状态保存在 `chrome.storage.session`，同聊天 iframe 重建时继续生效。实时及回放读取规范化后的全局 `targetLanguage`，旧 `liveChatTargetLanguage` 及既有值保留并退出复位白名单。
 - [接收模块](../src/content/live-chat-receiver-translation.js) 在实时和回放顶部复用同一圆形文A按钮。可信点击更新当前房间的自动翻译偏好，`aria-pressed` 反映偏好，悬停提示使用设置快照中的界面语言。满足运行资格时立即扫描，之后按间隔扫描可见区。扫描复用接收模块的共享执行器。已显示、命中缓存或已有任务的消息不占新增名额。每次最多新增 24 个不同文本任务，本地等待上限 100、运行并发 2，同文任务最多挂接 200 节点。间隔更新经既有设置通知替换单个定时器，保留有效任务。
 - 当前接收控件只提供自动扫描开关。开启或恢复前台时会立即扫描。批次协议仍识别 `source: "manual"`，当前界面没有独立的一次性翻译入口。
 - [前台模块](../src/background/live-chat-foreground.js) 使用 `tabs.onActivated`、`windows.onFocusChanged` 发出 Worker 专用 `LIVE_CHAT_FOREGROUND_CHANGED` 失效通知。聊天文档经 `GET_LIVE_CHAT_FOREGROUND`（仅 `type`）获取资格，Worker 校验视频和源文档，再读取对应活动 tab 与当前实际聚焦、未最小化的窗口。查询跨事件失效，资格只在运行期持有。接收模块结合顶层、聊天文档及容器可见性、房间开关与配置运行单一定时器。暂停丢弃仅自动触发的待办，保留显示、LRU 与房间开关。恢复立即扫描一次。已开始的请求允许按原身份安全结算。
@@ -185,7 +185,7 @@
 
 ### 直播接收多引擎与云端任务
 
-- 可信偏好 `liveChatReceiveModelId` 默认 `chrome-local-translator`，另允许 `deepseek-flash`、`follow-global`。跟随时使用规范化的 `modelId`，包括暂未接入的预留值。显式选择保持独立。原房间启用、目标语言、Key 与草稿偏好继续使用各自现有状态。设置读取返回 `selection` 与 `engine`，实际云端、当前文档有资格时同时返回 `sessionId`；设置读取与切换本身不进入模型请求。通知按有效配置使旧批次失效并恢复原文。
+- 可信偏好 `liveChatReceiveModelId` 默认 `chrome-local-translator`，另允许 `deepseek-flash`、`follow-global`。跟随时使用规范化的 `modelId`，包括暂未接入的预留值。显式选择保持独立。房间启用、Key 与独立草稿偏好继续使用各自现有状态。设置读取返回 `selection` 与 `engine`，实际云端、当前文档有资格时同时返回 `sessionId`；设置读取与切换本身不进入模型请求。通知按有效配置使旧批次失效并恢复原文。全局语言变化取消旧云端会话，接收端清除旧队列并隔离迟到结果，保留按语言区分的近期缓存。已启用的接收翻译在下一次正常扫描时处理可见消息，已关闭时保持关闭。
 - 消息白名单仍由 Worker 的 `chatRequest` 所有。批请求是 `{ type, videoId, sessionId, generation, requestId, source, targetLanguage, deadline, items }`，条目仅 `{ id, text }`；取消保留同一视频、会话、generation、请求 ID。Worker 按原始 sender 绑定 tab、frame、documentId、聊天路径、视频及设置值，并在发起前向原 documentId 发送 `VERIFY_LIVE_CHAT_RECEIVE_CONTEXT` 确认仍可见、仍属原直播间及当前批次。包含自动任务的请求还核对当前房间的受信任开关，并在出站前最后核对 Worker 前台资格。回复逐项匹配并确认会话与期限，可带脱敏错误、重试时间。
 - 云端专用处理器只把正文、批次内不透明 ID 和翻译参数交给 `fetchDeepSeek`；原生消息 ID、作者、时间、付款、个人链接和图片元数据不属于请求载荷。响应按 ID 映射，重复、缺失、未知、超限项不得错位；截断数据不渲染。独立直播提示词沿用 `deepseek-flash` 与原凭据承载服务。现有安全参数和非直播请求预算不受拒绝的直播申请消耗。
 - 扫描登记完成后立即提交可用批次，执行期间积累下一批，结束后继续派发。共享等待上限 24、任务期限 20 秒。一批至多 20 项，单项 320、累计 2,400 UTF-16 单元，序列化 12 KiB，输出 1,024 tokens、每项 640 单元。截断后收缩后续批次大小。云端请求最长 8 秒，符合条件的服务失败至多重试一次，重试仍需有效期限和启动资格。

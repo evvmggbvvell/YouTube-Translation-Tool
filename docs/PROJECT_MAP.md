@@ -134,6 +134,8 @@ YTT_CHROME_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
 
 同一入口加 `--shorts-comments-only` 可运行全局语言与 Shorts 评论阅读专项，覆盖历史键隔离、语言切换、旧请求迟到及按语言复用缓存，并覆盖屏幕外已加载评论、懒加载续接、名额上限、节点复用、关闭、迟到响应、显示模式、重试、历史导航及 Watch 缓存复用。完整套件同时包含 Watch 和社区评论用例。共享 Chrome 入口通过 DevTools 核对每次启动及重启的 `--mute-audio`。共享页面初始化脚本设置 `video.muted`，专项断言刷新、Watch SPA、Shorts 换视频与播放器节点替换后的静音状态。
 
+同一入口加 `--live-global-language-only` 可用少量合成聊天消息核对实时及回放接收的全局语言、开关、旧云端请求失效、正常定时扫描、语言缓存复用、历史键及发送前语言隔离。
+
 ## 旧版原地升级验证
 
 ```sh

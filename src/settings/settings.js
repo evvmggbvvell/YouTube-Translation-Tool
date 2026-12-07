@@ -124,7 +124,6 @@
   const liveChatReceiveModel = document.getElementById("liveChatReceiveModelId");
   const liveChatReceiveDescription = document.getElementById("liveChatTranslateDescription");
   const liveChatReceiveModelHint = document.getElementById("liveChatReceiveModelHint");
-  const liveChatTarget = document.getElementById("liveChatTargetLanguage");
 
   const autoDim = document.getElementById("autoDimPageTranslationButton");
   const resetButtonPosition = document.getElementById("resetButtonPosition");
@@ -352,11 +351,9 @@
 
   constants.TARGET_LANGUAGES.forEach(function (code) {
     target.add(new Option(YTT.Utils.languageLabel(code), code));
-    liveChatTarget.add(new Option(YTT.Utils.languageLabel(code), code));
     commentComposerTarget.add(new Option(YTT.Utils.languageLabel(code), code));
     chatComposerTarget.add(new Option(YTT.Utils.languageLabel(code), code));
   });
-  liveChatTarget.addEventListener("change", () => saveSetting(liveChatTarget.id, liveChatTarget.value));
   commentComposerTarget.addEventListener("change", () =>
     saveSetting(commentComposerTarget.id, commentComposerTarget.value)
   );
@@ -1171,14 +1168,16 @@
       }
       if (control === model && !constants.isGlobalEngineSelectable(value)) {
         renderModel();
-        if (control === model) {
-          renderComposerPromptAvailability();
-          renderLiveChatEngine();
-        }
-        saveSetting(control.id, value);
-      });
-    }
-  );
+        return;
+      }
+      renderModel();
+      if (control === model) {
+        renderComposerPromptAvailability();
+        renderLiveChatEngine();
+      }
+      saveSetting(control.id, value);
+    });
+  });
 
   commentComposerModel.addEventListener("change", () => {
     if (
@@ -1477,12 +1476,6 @@
     if (titleUpdated) {
       renderTitleControls();
     }
-    if (changes.liveChatTargetLanguage) {
-      const liveLanguage = changes.liveChatTargetLanguage.newValue;
-      liveChatTarget.value = constants.TARGET_LANGUAGES.includes(liveLanguage)
-        ? liveLanguage
-        : defaults.liveChatTargetLanguage;
-    }
     if (changes.commentBatchSize) {
       const size = changes.commentBatchSize.newValue;
       commentBatch.value = constants.COMMENT_BATCH_SIZES.includes(size)
@@ -1712,7 +1705,6 @@
       commentComposerEnabled,
       chatComposerEnabled,
       titleTranslateEnabled,
-      liveChatTarget,
       liveChatAutoInterval,
       liveChatReceiveModel,
       commentBatch,

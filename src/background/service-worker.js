@@ -281,8 +281,7 @@ if (chrome.storage.onChanged) {
     ) {
       messages.push({ type: YTT.Messages.YOUTUBE_INTERFACE_SETTINGS_CHANGED });
     }
-    const liveIdentityChanged =
-      "liveChatReceiveModelId" in changes || "liveChatTargetLanguage" in changes;
+    const liveIdentityChanged = "liveChatReceiveModelId" in changes || targetChanged;
     if (reset || liveIdentityChanged || "liveChatTranslateEnabled" in changes) {
       liveChatCloud.cancelMatching(() => true);
     } else {
@@ -322,6 +321,7 @@ if (chrome.storage.onChanged) {
       messages.push({
         type: YTT.Messages.LIVE_CHAT_TRANSLATION_SETTINGS_CHANGED,
         reset: Boolean(reset) || liveIdentityChanged || "liveChatTranslateEnabled" in changes,
+        targetLanguageChanged: targetChanged,
         globalChanged: "modelId" in changes,
         credentialsChanged: "apiKey" in changes
       });

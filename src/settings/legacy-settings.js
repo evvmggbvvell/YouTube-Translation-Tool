@@ -50,7 +50,6 @@
   const liveChatAutoInterval = document.getElementById("liveChatAutoTranslateIntervalMs");
   const liveChatReceiveModel = document.getElementById("liveChatReceiveModelId");
   const liveChatReceiveDescription = document.getElementById("liveChatTranslateDescription");
-  var liveChatTarget = document.getElementById("liveChatTargetLanguage");
   var autoDim = document.getElementById("autoDimPageTranslationButton");
   var postBatch = document.getElementById("postBatchSize");
   var postDisplay = document.getElementById("postDisplayMode");
@@ -188,10 +187,6 @@
   });
   constants.TARGET_LANGUAGES.forEach(function (code) {
     target.add(new Option(YTT.Utils.languageLabel(code), code));
-    liveChatTarget.add(new Option(YTT.Utils.languageLabel(code), code));
-  });
-  liveChatTarget.addEventListener("change", function () {
-    saveSetting(liveChatTarget.id, liveChatTarget.value);
   });
 
   constants.COMMENT_BATCH_SIZES.forEach(function (size) {
@@ -617,11 +612,13 @@
       }
       if (control === model && !constants.isGlobalEngineSelectable(value)) {
         renderModel();
-        if (control === model) renderLiveChatEngine();
-        saveSetting(control.id, value);
-      });
-    }
-  );
+        return;
+      }
+      renderModel();
+      if (control === model) renderLiveChatEngine();
+      saveSetting(control.id, value);
+    });
+  });
   commentComposerModel.addEventListener("change", function () {
     if (
       Array.from(commentComposerModel.options).some(
@@ -723,12 +720,6 @@
     if (changes.targetLanguage) {
       var code = changes.targetLanguage.newValue;
       target.value = constants.TARGET_LANGUAGES.includes(code) ? code : defaults.targetLanguage;
-    }
-    if (changes.liveChatTargetLanguage) {
-      var liveLanguage = changes.liveChatTargetLanguage.newValue;
-      liveChatTarget.value = constants.TARGET_LANGUAGES.includes(liveLanguage)
-        ? liveLanguage
-        : defaults.liveChatTargetLanguage;
     }
     if (changes.commentBatchSize) {
       var size = changes.commentBatchSize.newValue;
@@ -914,7 +905,6 @@
       model,
       commentComposerModel,
       target,
-      liveChatTarget,
       liveChatAutoInterval,
       liveChatReceiveModel,
       commentBatch,

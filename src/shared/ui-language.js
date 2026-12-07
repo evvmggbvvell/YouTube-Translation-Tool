@@ -926,10 +926,10 @@
       "翻訳先にはグローバル設定の言語を使用します",
       "전체 번역 대상 언어를 사용합니다"
     ],
-    "适用于字幕、标题、简介、章节、频道和评论等阅读翻译。直播接收语言单独选择。": [
-      "Applies to reading translations such as subtitles, titles, descriptions, chapters, channels, and comments. Choose the live chat translation language separately.",
-      "字幕、タイトル、説明、チャプター、チャンネル、コメントなどの閲覧時の翻訳に適用されます。ライブチャットの受信翻訳言語は別途選択します。",
-      "자막, 제목, 설명, 챕터, 채널, 댓글 등 읽기 번역에 적용됩니다. 실시간 채팅 수신 번역 언어는 별도로 선택합니다."
+    "适用于所有阅读类翻译，发送前翻译语言单独选择。": [
+      "Applies to all reading translations. Choose the language for draft translations separately.",
+      "閲覧時の翻訳すべてに適用されます。送信前の翻訳先言語は別に選択します。",
+      "모든 읽기 번역에 적용됩니다. 전송 전 번역 언어는 별도로 선택합니다."
     ],
     评论发送前默认目标语言: [
       "Comment draft target language",
