@@ -1,8 +1,8 @@
 # 当前状态
 
-2026-12-07 · 新版设置页下拉选择器视觉优化：在 [settings.css](../src/settings/settings.css) 统一使用 `appearance: none`、12×16px 上下双 Chevron SVG（`1.5px` 描边、深浅色自适应、禁用态 `0.45` 透明度）及 `field-sizing: content` 半动态宽度（`min-width: 68px`、`max-width: min(250px, 100%)`、`padding: 4px 36px 4px 14px`、`text-overflow: ellipsis`），保持右侧对齐与 `< 600px` 窄屏全宽布局，未改动设置合同与交互逻辑。
+2026-12-07 · 新版设置页下拉选择器视觉优化：在 [settings.css](../src/settings/settings.css) 统一使用 `appearance: none`、12×16px 上下双 Chevron SVG（`1.5px` 描边、深浅色自适应、禁用态 `0.45` 透明度）及 `field-sizing: content` 半动态宽度（`min-width: 68px`、`max-width: min(250px, 100%)`、`padding: 4px 36px 4px 14px`、`text-overflow: ellipsis`），移除选择器自身的 `:focus` / `:focus-visible` 外部白色高亮框（`outline: 0`）并保持原有背景、边框、圆角、右侧对齐与 `< 600px` 窄屏全宽布局，同时保留页面其他控件的全局 `:focus-visible` 焦点环。
 
-- `bash scripts/verify-fast.sh` 与公共静音 Chrome `--settings-select-only` 通过，覆盖短/中/超长选项切换、右对齐、禁用态、键盘操作、`500/800/1280/1920px` 视口、四语及深浅色主题。未运行全量 Chrome 套件、真实 YouTube 或真实模型请求。
+- `bash scripts/verify-fast.sh` 与公共静音 Chrome `--settings-select-only` 通过，覆盖短/中/超长选项切换、右对齐、禁用态、点击与选择后无外部焦点框、键盘 `ArrowDown` / `Tab` 焦点保留、`500/800/1280/1920px` 视口、四语及深浅色主题。未运行全量 Chrome 套件、真实 YouTube 或真实模型请求。
 
 2026-12-07 · 新版设置第三阶段任务 1。Watch、Shorts 和社区评论及回复阅读统一使用全局语言。新版移除评论接收语言控件，旧版显示四语提示，保留历史值。现有译文和旧批次随语言切换失效，缓存按语言复用，发送前本地任务继续运行。
 

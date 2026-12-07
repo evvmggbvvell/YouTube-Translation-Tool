@@ -2036,13 +2036,62 @@ async function main() {
     assert.equal(disabledOpacity.opacity, "0.45");
     assert.equal(disabledOpacity.width < 160, true);
 
-    // 4. 键盘操作与四语、双布局、800px 紧凑 / 1280px 宽屏 / 500px 窄窗口验证
+    // 4. 焦点样式（无外部白色高亮框且保持原背景/边框/圆角/尺寸，同时保留其他控件键盘焦点环）与键盘操作
     await view("general");
+    const beforeFocus = await readSettings(`(() => {
+      const el = document.getElementById("uiLanguage");
+      const css = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      return { bg: css.backgroundColor, border: css.borderColor, radius: css.borderRadius, width: r.width, height: r.height };
+    })()`);
+    const selectCenter = await readSettings(`(() => {
+      const r = document.getElementById("uiLanguage").getBoundingClientRect();
+      return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+    })()`);
+    await command("Input.dispatchMouseEvent", { type: "mousePressed", x: selectCenter.x, y: selectCenter.y, button: "left", clickCount: 1 }, session);
+    await command("Input.dispatchMouseEvent", { type: "mouseReleased", x: selectCenter.x, y: selectCenter.y, button: "left", clickCount: 1 }, session);
+    await command("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, session);
+    await command("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, session);
+    const afterClickFocus = await readSettings(`(() => {
+      const el = document.getElementById("uiLanguage");
+      const css = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      return {
+        focused: document.activeElement === el,
+        outlineStyle: css.outlineStyle,
+        outlineWidth: css.outlineWidth,
+        boxShadow: css.boxShadow,
+        bg: css.backgroundColor,
+        border: css.borderColor,
+        radius: css.borderRadius,
+        width: r.width,
+        height: r.height
+      };
+    })()`);
+    assert.equal(afterClickFocus.outlineStyle, "none");
+    assert.equal(afterClickFocus.outlineWidth, "0px");
+    assert.equal(afterClickFocus.boxShadow, "none");
+    assert.equal(afterClickFocus.bg, beforeFocus.bg);
+    assert.equal(afterClickFocus.border, beforeFocus.border);
+    assert.equal(afterClickFocus.radius, beforeFocus.radius);
+    assert.equal(afterClickFocus.height, beforeFocus.height);
+
     await readSettings(`document.getElementById("uiLanguage").focus(); true`);
     await command("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 }, session);
     await command("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 }, session);
     const keyChanged = await readSettings(`document.getElementById("uiLanguage").value`);
     assert.notEqual(keyChanged, "");
+
+    // 验证非 select 控件仍保留全局 :focus-visible 焦点识别
+    await readSettings(`document.querySelector('[data-nav="general"]').focus(); true`);
+    await command("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 }, session);
+    await command("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 }, session);
+    const nonSelectFocusVisible = await readSettings(`(() => {
+      const el = document.activeElement;
+      return { tag: el.tagName, outlineStyle: getComputedStyle(el).outlineStyle };
+    })()`);
+    assert.equal(nonSelectFocusVisible.tag, "BUTTON");
+    assert.notEqual(nonSelectFocusVisible.outlineStyle, "none");
 
     for (const [width, wide, theme, locale] of [
       [500, false, "light", "en"],

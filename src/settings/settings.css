@@ -572,6 +572,13 @@ html:has(.settings-page) {
   cursor: not-allowed;
 }
 
+.setting-control select:focus,
+.setting-control select:focus-visible,
+.key-row select:focus,
+.key-row select:focus-visible {
+  outline: 0;
+}
+
 .btn-secondary,
 .settings-page .text-button,
 .settings-page .secondary {
