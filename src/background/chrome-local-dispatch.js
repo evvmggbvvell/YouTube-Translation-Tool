@@ -100,7 +100,7 @@
 
     function run(
       sender,
-      { items, signal, sourceLanguage, targetLanguage, allowDownload, onDispatch }
+      { items, signal, sourceLanguage, targetLanguage, allowDownload, onDispatch, kind }
     ) {
       if (
         signal?.aborted ||
@@ -125,6 +125,7 @@
           route,
           tabRoute,
           items,
+          kind,
           targetLanguage,
           sourceLanguage,
           allowDownload,

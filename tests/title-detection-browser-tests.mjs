@@ -89,6 +89,7 @@ async function launchChrome() {
           arg === "--settings-2e-only" ||
           arg === "--composer-prompt-settings-only" ||
           arg === "--comment-composer-prompt-only" ||
+          arg === "--shorts-comments-only" ||
           arg === "--cache-management-settings-only" ||
           arg === "--settings-2a-only" ||
           arg === "--settings-2b-only" ||
@@ -957,11 +958,12 @@ async function testShortsComments(page, worker) {
 
   const preferences = {
     commentDisplayMode: "replace",
-    commentTargetLanguage: "ja",
+    commentTargetLanguage: "zh-CN",
     commentBatchSize: 20,
     cacheEnabled: true,
     cacheComments: true,
-    targetLanguage: "zh-CN"
+    targetLanguage: "ja",
+    modelId: "deepseek-flash"
   };
   const keys = Object.keys(preferences);
   const prior = await workerRead(`chrome.storage.local.get(${JSON.stringify(keys)})`);
@@ -987,6 +989,9 @@ async function testShortsComments(page, worker) {
       }
       if (comment === "Continue 0") {
         await new Promise(resolve => { globalThis.releaseRepeatedComment = resolve; });
+      }
+      if (comment === "Held during language change") {
+        await new Promise(resolve => { globalThis.releaseLanguageComment = resolve; });
       }
       if (comment.startsWith("Close ")) {
         await new Promise(resolve => releaseClosedComments.push(resolve));
@@ -1210,8 +1215,42 @@ async function testShortsComments(page, worker) {
     await click();
     await until(() => read(`${text("main")} === "翻訳 Short main"`));
     assert.equal(await requestCount(), 50);
+    await workerRead('chrome.storage.local.set({ commentTargetLanguage: "ko" })');
+    await nextPaint();
+    assert.equal(
+      await read(`${view("main")}.querySelector(".ytt-comment-translation-text").lang`),
+      "ja"
+    );
+
+    await read(
+      `document.querySelector("ytd-comments").insertAdjacentHTML("beforeend", ${JSON.stringify(
+        shortsComment("language-held", "Held during language change")
+      )}); true`
+    );
+    await click();
+    await until(() => workerRead('typeof releaseLanguageComment === "function"'));
+    await workerRead('chrome.storage.local.set({ targetLanguage: "fr" })');
+    await until(() => read(`!${view("main")} && !${view("language-held")}`));
+    await workerRead("releaseLanguageComment(); true");
+    await until(() => workerRead("sharedTranslationRequests.pending().flights === 0"));
+    await nextPaint();
+    assert.equal(await requestCount(), 51, "language change does not start translation");
+    assert.equal(await read(`Boolean(${view("language-held")})`), false);
+    await read(`${comment("language-held")}.remove(); true`);
+    await click();
+    await until(() =>
+      read(`${view("main")}?.querySelector(".ytt-comment-translation-text")?.lang === "fr"`)
+    );
+    assert.equal(await requestCount(), 52, "French cannot reuse a Japanese cache entry");
+    await workerRead('chrome.storage.local.set({ targetLanguage: "ja" })');
+    await until(() => read(`!${view("main")}`));
+    await click();
+    await until(() =>
+      read(`${view("main")}?.querySelector(".ytt-comment-translation-text")?.lang === "ja"`)
+    );
+    assert.equal(await requestCount(), 52, "switching back reuses the Japanese cache");
     console.log(
-      "Shorts comment fixture: DOM batch, lazy continuation, recycled rows, panel close, late responses, mute and Watch cache verified"
+      "Shorts comment fixture: DOM batch, lazy continuation, recycled rows, mute, Watch cache and global language change verified"
     );
   } finally {
     await workerRead(`(async () => {

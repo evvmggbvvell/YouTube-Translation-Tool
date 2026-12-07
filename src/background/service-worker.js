@@ -78,7 +78,6 @@ const translateComposerDraft = YTT.ComposerDraft.createHandler({
 });
 
 const translateComment = YTT.CommentTranslation.createHandler({
-  getSettings,
   getCommentSettings,
   validTranslationText,
   cacheIdentity,
@@ -165,12 +164,14 @@ if (chrome.storage.onChanged) {
     var messages = [],
       key = YTT.SubtitleAppearance.key;
     const reset = changes[settingsWrites.revisionKey];
-    if (
-      ["modelId", "targetLanguage", "commentTargetLanguage", "commentComposerModelId"].some(
-        (key) => key in changes
-      )
-    ) {
+    const targetChanged =
+      "targetLanguage" in changes &&
+      normalizeSettings({ targetLanguage: changes.targetLanguage.oldValue }).targetLanguage !==
+        normalizeSettings({ targetLanguage: changes.targetLanguage.newValue }).targetLanguage;
+    if ("modelId" in changes || "commentComposerModelId" in changes) {
       localDispatcher.cancelMatching(() => true);
+    } else if (targetChanged) {
+      localDispatcher.cancelMatching((job) => job.kind !== "draft" && job.kind !== "chat-draft");
     }
     if (
       "pageTranslationButtonPosition" in changes &&
@@ -202,12 +203,15 @@ if (chrome.storage.onChanged) {
       });
     }
     if (
+      targetChanged ||
       "modelId" in changes ||
-      Object.keys(YTT.Constants.DEFAULT_COMMENT_SETTINGS).some((key) => key in changes)
+      "commentBatchSize" in changes ||
+      "commentDisplayMode" in changes ||
+      "hideNativeCommentTranslation" in changes
     ) {
       messages.push({
         type: YTT.Messages.COMMENT_SETTINGS_CHANGED,
-        engineChanged: "modelId" in changes
+        translationIdentityChanged: targetChanged || "modelId" in changes
       });
     }
     if (
@@ -393,14 +397,16 @@ async function getCommentSettings() {
   const constants = YTT.Constants;
   const defaults = constants.DEFAULT_COMMENT_SETTINGS;
   const stored = await chrome.storage.local.get({
-    ...defaults,
-    modelId: constants.CHROME_LOCAL_MODEL_ID
+    modelId: constants.CHROME_LOCAL_MODEL_ID,
+    targetLanguage: constants.TARGET_LANGUAGE,
+    commentBatchSize: defaults.commentBatchSize,
+    commentDisplayMode: defaults.commentDisplayMode,
+    hideNativeCommentTranslation: defaults.hideNativeCommentTranslation
   });
+  const { modelId, targetLanguage } = normalizeSettings(stored);
   return {
-    modelId: normalizeSettings(stored).modelId,
-    commentTargetLanguage: constants.COMMENT_TARGET_LANGUAGES.includes(stored.commentTargetLanguage)
-      ? stored.commentTargetLanguage
-      : defaults.commentTargetLanguage,
+    modelId,
+    commentTargetLanguage: targetLanguage,
     commentBatchSize: constants.COMMENT_BATCH_SIZES.includes(stored.commentBatchSize)
       ? stored.commentBatchSize
       : defaults.commentBatchSize,
@@ -846,6 +852,7 @@ async function requestComment(
     const result = await translateLocal(sender, {
       targetLanguage,
       items: [{ id: kind, text }],
+      kind,
       allowDownload: true,
       signal
     });

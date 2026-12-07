@@ -44,7 +44,6 @@
   var geminiPrivacyHint = document.getElementById("geminiPrivacyHint");
   var getGeminiApiKeyLink = document.getElementById("getGeminiApiKeyLink");
   var modelStatus = document.getElementById("modelStatus");
-  var commentTarget = document.getElementById("commentTargetLanguage");
   var commentBatch = document.getElementById("commentBatchSize");
   var commentDisplay = document.getElementById("commentDisplayMode");
   var hideNative = document.getElementById("hideNativeCommentTranslation");
@@ -195,9 +194,6 @@
     saveSetting(liveChatTarget.id, liveChatTarget.value);
   });
 
-  constants.COMMENT_TARGET_LANGUAGES.forEach(function (code) {
-    commentTarget.add(new Option(YTT.Utils.languageLabel(code), code));
-  });
   constants.COMMENT_BATCH_SIZES.forEach(function (size) {
     commentBatch.add(new Option(String(size), String(size)));
   });
@@ -611,19 +607,15 @@
     return savePreferences({ [name]: value }, revision);
   }
 
-  [uiLanguage, model, target, commentTarget, commentBatch, hideNative, autoDim].forEach(
-    function (control) {
-      control.addEventListener("change", function () {
-        var value = control.value;
-        if (control.type === "checkbox") {
-          value = control.checked;
-        } else if (control === commentBatch) {
-          value = Number(value);
-        }
-        if (control === model && !constants.isGlobalEngineSelectable(value)) {
-          renderModel();
-          return;
-        }
+  [uiLanguage, model, target, commentBatch, hideNative, autoDim].forEach(function (control) {
+    control.addEventListener("change", function () {
+      var value = control.value;
+      if (control.type === "checkbox") {
+        value = control.checked;
+      } else if (control === commentBatch) {
+        value = Number(value);
+      }
+      if (control === model && !constants.isGlobalEngineSelectable(value)) {
         renderModel();
         if (control === model) renderLiveChatEngine();
         saveSetting(control.id, value);
@@ -731,12 +723,6 @@
     if (changes.targetLanguage) {
       var code = changes.targetLanguage.newValue;
       target.value = constants.TARGET_LANGUAGES.includes(code) ? code : defaults.targetLanguage;
-    }
-    if (changes.commentTargetLanguage) {
-      var language = changes.commentTargetLanguage.newValue;
-      commentTarget.value = constants.COMMENT_TARGET_LANGUAGES.includes(language)
-        ? language
-        : defaults.commentTargetLanguage;
     }
     if (changes.liveChatTargetLanguage) {
       var liveLanguage = changes.liveChatTargetLanguage.newValue;
@@ -928,7 +914,6 @@
       model,
       commentComposerModel,
       target,
-      commentTarget,
       liveChatTarget,
       liveChatAutoInterval,
       liveChatReceiveModel,

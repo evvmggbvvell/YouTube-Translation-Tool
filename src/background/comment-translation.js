@@ -2,7 +2,6 @@
   "use strict";
 
   function createHandler({
-    getSettings,
     getCommentSettings,
     validTranslationText,
     cacheIdentity,
@@ -17,19 +16,14 @@
         return { ok: false, code: codes.TRANSLATION_REQUEST_FAILED };
       }
       const text = message.text.trim();
-      const [settings, commentSettings] = await Promise.all([getSettings(), getCommentSettings()]);
+      const { modelId, commentTargetLanguage } = await getCommentSettings();
       if (
-        message.targetLanguage !== commentSettings.commentTargetLanguage ||
-        (message.modelId !== undefined && message.modelId !== settings.modelId)
+        message.targetLanguage !== commentTargetLanguage ||
+        (message.modelId !== undefined && message.modelId !== modelId)
       ) {
         return { ok: false, code: codes.TRANSLATION_REQUEST_ABORTED };
       }
-      if (
-        !constants.isModelSupportedInScenario(
-          settings.modelId,
-          constants.TRANSLATION_SCENARIOS.COMMENT
-        )
-      ) {
+      if (!constants.isModelSupportedInScenario(modelId, constants.TRANSLATION_SCENARIOS.COMMENT)) {
         return { ok: false, code: codes.MODEL_UNAVAILABLE };
       }
       const videoId = cacheIdentity(message.videoId);
@@ -37,8 +31,8 @@
       const key = JSON.stringify([
         "comment",
         constants.COMMENT_PROMPT_VERSION,
-        constants.cacheTranslationModel(settings.modelId),
-        commentSettings.commentTargetLanguage,
+        constants.cacheTranslationModel(modelId),
+        commentTargetLanguage,
         postId ? "post:" + postId : videoId,
         commentId,
         text
@@ -57,8 +51,8 @@
         epoch,
         async (_, signal) => {
           const response = await requestComment(
-            settings.modelId,
-            commentSettings.commentTargetLanguage,
+            modelId,
+            commentTargetLanguage,
             text,
             tabId,
             "comment",
@@ -86,7 +80,7 @@
         undefined,
         undefined,
         false,
-        YTT.TranslationEngines?.flightScope(settings.modelId, sender)
+        YTT.TranslationEngines?.flightScope(modelId, sender)
       ).then((response) =>
         response.ok
           ? { ok: true, translation: response.data.translations[0].translatedText }

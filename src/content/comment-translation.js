@@ -957,8 +957,7 @@
   };
   chrome.runtime.onMessage.addListener((message, sender) => {
     if (sender.id === chrome.runtime.id && message?.type === COMMENT_SETTINGS_CHANGED) {
-      if (message.engineChanged) {
-        stopShortsBatch();
+      if (message.translationIdentityChanged) {
         clearComments();
       }
       refreshSettings();

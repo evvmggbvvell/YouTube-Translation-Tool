@@ -84,7 +84,6 @@
       titleTranslateSidebar: c.DEFAULT_TITLE_SETTINGS.titleTranslateSidebar,
       titleBatchSize: c.DEFAULT_TITLE_SETTINGS.titleBatchSize,
       translateVideoDescription: c.DEFAULT_DESCRIPTION_SETTINGS.translateVideoDescription,
-      commentTargetLanguage: c.DEFAULT_COMMENT_SETTINGS.commentTargetLanguage,
       commentBatchSize: c.DEFAULT_COMMENT_SETTINGS.commentBatchSize,
       commentDisplayMode: c.DEFAULT_COMMENT_SETTINGS.commentDisplayMode,
       hideNativeCommentTranslation: c.DEFAULT_COMMENT_SETTINGS.hideNativeCommentTranslation,

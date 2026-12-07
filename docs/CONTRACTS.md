@@ -213,12 +213,12 @@
 ### 评论阅读与社区帖子处理器
 
 - Worker 校验评论的视频或帖子身份及社区帖子的路由键后，分别调用后台的 [comment-translation.js](../src/background/comment-translation.js) 和 [community-post-translation.js](../src/background/community-post-translation.js)。两者负责各自的输入、缓存键和结果。Worker 提供设置读取、共享校验、`requestComment` 和在途请求合并，底层存储由 `YTT.TranslationCache` 管理。
-- 评论使用评论目标语言与通用模型，按视频或帖子、评论 ID 和去掉首尾空白的原文区分缓存，并遵循评论缓存开关。帖子使用通用目标语言和模型，缓存键包含版本及未经裁剪的占位符正文；搜索结果页（`/results`）与频道首页（`/@...`、`/@.../featured`、`/channel/...`、`/c/...`、`/user/...`，排除 `?lb` 及其他频道标签页）同步经 `YTT.Utils.communityPostRoute` 授权 `LOOKUP_COMMUNITY_POSTS` / `TRANSLATE_COMMUNITY_POST`（含 `#home-content-text` 横向帖子卡片与可选 `truncated` 布尔字段），完整正文复用 `"post"` 键跨页互通，截断预览使用独立 `"post-snippet"` 键防止污染完整正文缓存。查找只返回缓存命中或 `null`，不请求模型。命中与新译文都必须保持 `⟦YSTn⟧` 的原有个数、值和顺序，乱序结果不得写入缓存。
+- 评论使用全局 `targetLanguage` 与通用模型。运行时 `GET_COMMENT_SETTINGS` 的 `commentTargetLanguage` 字段是规范化后的全局语言，历史同名存储键保留并退出复位白名单。评论缓存身份沿用模型、目标语言、视频或帖子、评论 ID 和去掉首尾空白的原文，并遵循评论缓存开关。帖子使用通用目标语言和模型，缓存键包含版本及未经裁剪的占位符正文；搜索结果页（`/results`）与频道首页（`/@...`、`/@.../featured`、`/channel/...`、`/c/...`、`/user/...`，排除 `?lb` 及其他频道标签页）同步经 `YTT.Utils.communityPostRoute` 授权 `LOOKUP_COMMUNITY_POSTS` / `TRANSLATE_COMMUNITY_POST`（含 `#home-content-text` 横向帖子卡片与可选 `truncated` 布尔字段），完整正文复用 `"post"` 键跨页互通，截断预览使用独立 `"post-snippet"` 键防止污染完整正文缓存。查找只返回缓存命中或 `null`，不请求模型。命中与新译文都必须保持 `⟦YSTn⟧` 的原有个数、值和顺序，乱序结果不得写入缓存。
 - 搜索结果的社区帖子在 `CommunityPostTranslation` 的 `syncView()` 统一使用原位覆盖，并保留查看原文和恢复译文。频道首页帖子卡片同样强制原位覆盖译文，不受 `postDisplayMode` 影响，且不挂载 `.ytt-post-translation` 容器或切换按钮（零额外占位、完整继承原生卡片尺寸与截断规则，保留 `edits` 原文快照与跨页共享缓存）。缓存恢复、设置刷新与重新挂载共用该规则。频道社区列表及帖子详情继续采用保存的帖子显示设置，评论与回复沿用自己的显示模式。
 - `YTT.Utils.commentRoute(url, { includeShorts: true })` 识别 Shorts 评论阅读路由。相同视频的 Watch 与 Shorts 共用 `videoId`，持久化评论键与旧记录兼容。评论模块用路由和布局区分页面实例，切换时清理待发队列和已挂载的译文。
 - Shorts 评论阅读范围是打开的原生评论面板中已加载的正文和展开的回复。正文永久链接须提供当前视频 ID 和评论 ID。评论模块继续按 ID 与原文绑定作业，DOM 复用时重新校验身份，异步渲染前再核对面板、节点和原文。
 - 悬浮按钮点击通过 `CommentTranslation.translateLoaded` 开始一轮 Shorts 批次。评论模块固定本轮 `commentBatchSize`，已存在的作业可绑定到新节点，新作业各占一个名额，失败仍可行内重试。面板 DOM 更新时补充候选，额度用完即停止收集，并等待已登记作业结算。按钮接收独立的已翻译数、失败数、待处理数和额度快照。在额度有剩余且队列空闲时提示继续滚动。
-- 面板关闭或移除、视频切换、导航、离页和评论语种变化时，评论模块结束旧批次并移除尚未派发的批次作业。已发请求继续走原有缓存路径，只有身份仍匹配的节点可以显示结果。滚动和展开回复由用户操作。
+- 面板关闭或移除、视频切换、导航、离页和全局目标语言变化时，评论模块结束旧批次并移除尚未派发的批次作业。已发请求继续走原有缓存路径，只有身份仍匹配的节点可以显示结果。语言切换通过既有 `COMMENT_SETTINGS_CHANGED` 的 `translationIdentityChanged` 标记结束批次并撤下旧译文。后续翻译由用户发起，切回原语言后可复用缓存。仅全局目标语言变更时，本地派发器取消阅读任务，独立的评论和直播草稿任务继续运行。滚动和展开回复由用户操作。
 
 ### 频道名称按需翻译
 

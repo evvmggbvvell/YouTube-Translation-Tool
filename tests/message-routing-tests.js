@@ -619,6 +619,58 @@ test("Shorts authorizes only current-video comments, description, and single-tit
   );
 });
 
+test("comment reading uses the global language without changing the draft language", async () => {
+  const snapshot = { ...values };
+  const get = { type: "GET_COMMENT_SETTINGS" };
+  const expected = {
+    modelId: YTT.Constants.CHROME_LOCAL_MODEL_ID,
+    commentTargetLanguage: "fr",
+    commentBatchSize: YTT.Constants.DEFAULT_COMMENT_SETTINGS.commentBatchSize,
+    commentDisplayMode: "replace",
+    hideNativeCommentTranslation: true
+  };
+  try {
+    Object.assign(values, {
+      targetLanguage: "fr",
+      commentTargetLanguage: "ja",
+      commentComposerTargetLanguage: "ko"
+    });
+    for (const path of ["/watch?v=" + videoId, "/shorts/" + videoId, "/post/fixture"]) {
+      const url = youtube + path;
+      await answered(
+        get,
+        { ...page, url, tab: { ...page.tab, url } },
+        {
+          ok: true,
+          settings: expected
+        }
+      );
+    }
+    await answered(
+      {
+        type: "TRANSLATE_COMMENT",
+        videoId,
+        text: "Fixture comment",
+        targetLanguage: "ja"
+      },
+      page,
+      { ok: false, code: "TRANSLATION_REQUEST_ABORTED" }
+    );
+    values.commentTargetLanguage = "en";
+    await answered(get, page, { ok: true, settings: expected });
+    const draft = await dispatch({ type: "GET_COMMENT_COMPOSER_LANGUAGE" }, page).reply;
+    assert.equal(draft.targetLanguage, "ko");
+    values.targetLanguage = "invalid";
+    await answered(get, page, {
+      ok: true,
+      settings: { ...expected, commentTargetLanguage: YTT.Constants.TARGET_LANGUAGE }
+    });
+  } finally {
+    for (const key of Object.keys(values)) delete values[key];
+    Object.assign(values, snapshot);
+  }
+});
+
 test("YouTube interface settings expose only strict booleans to top-level YouTube", async () => {
   const home = { ...page, url: youtube + "/", tab: { id: 7, url: youtube + "/" } };
   const reply = (hideYouTubeHomeShorts, hideYouTubeGuideShorts) => ({
@@ -1641,6 +1693,7 @@ test("reset authorization, storage boundary, failure results, and late editor wr
     cacheSubtitles: false,
     cacheCapacityMB: 200,
     cacheStrategy: "fifo",
+    commentTargetLanguage: "ja",
     [YTT.Constants.CACHE_INDEX_KEY]: [{ key: "ystTranslation:unmigrated" }],
     "ystTranslation:unmigrated": { translations: { cue: "historical" } },
     futureSetting: { unknown: true }
@@ -1665,6 +1718,7 @@ test("reset authorization, storage boundary, failure results, and late editor wr
     uiLanguage: constants.DEFAULT_UI_LANGUAGE,
     subtitleAppearance: { ...YTT.SubtitleAppearance.defaults }
   };
+  delete defaults.commentTargetLanguage;
   const changed = Object.fromEntries(
     Object.entries(defaults).map(([key, value]) => [
       key,

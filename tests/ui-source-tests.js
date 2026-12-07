@@ -185,7 +185,7 @@ var [general, comments, subtitles] = ["generalHeading", "commentsHeading", "subt
 );
 assert(general >= 0 && general < comments && comments < subtitles);
 [
-  "commentTargetLanguage",
+  "commentReadingLanguageHint",
   "commentBatchSize",
   "commentDisplayMode",
   "hideNativeCommentTranslation"
