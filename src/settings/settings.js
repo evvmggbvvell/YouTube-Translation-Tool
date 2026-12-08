@@ -1604,7 +1604,9 @@
     appearanceOptions.id = "appearanceSettings";
     appearanceOptions.classList.add("is-child-group");
     appearanceOptions.hidden = true;
-    appearanceContent.append(copySlot(appearance, "toggle"), appearanceOptions);
+    const preview = document.getElementById("yttLivePreviewTemplate").content.cloneNode(true);
+    const appearancePreview = YTT.SubtitleAppearancePreview.mount(preview);
+    appearanceContent.append(preview, copySlot(appearance, "toggle"), appearanceOptions);
     subtitleMount.append(
       createSubtitleGroup("基本设置", core),
       createSubtitleGroup("字幕位置", copySlot(position, "content"), copyReset(position)),
@@ -1614,7 +1616,8 @@
       root: subtitleMount,
       settingsPage: true,
       showSettingsError: showError,
-      confirmCustomFontRemoval
+      confirmCustomFontRemoval,
+      appearancePreview
     });
   }
 

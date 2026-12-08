@@ -105,7 +105,7 @@ assert(panel.includes("chrome.storage.onChanged.removeListener(storageChanged)")
 
 assert(
   settings.includes(
-    "initializeSubtitlePanel({\n      root: subtitleMount,\n      settingsPage: true,\n      showSettingsError: showError,\n      confirmCustomFontRemoval\n    })"
+    "initializeSubtitlePanel({\n      root: subtitleMount,\n      settingsPage: true,\n      showSettingsError: showError,\n      confirmCustomFontRemoval,\n      appearancePreview\n    })"
   )
 );
 assert(settings.includes("YTT.Messages.SAVE_API_KEY"));
@@ -236,6 +236,8 @@ assert(
   !settingsHtml.includes("subtitlePreviewTemplate") &&
     !settingsHtml.includes("subtitlePreview") &&
     !settingsHtml.includes("previewCaptions") &&
+    settingsHtml.includes('id="yttLivePreviewToggle"') &&
+    settingsHtml.includes('aria-controls="yttLivePreview"') &&
     !settingsHtml.includes('name="scene"')
 );
 assert(legacyHtml.includes('id="subtitlePreviewTemplate"') && legacyHtml.includes('name="scene"'));

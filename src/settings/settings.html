@@ -392,9 +392,23 @@
             </div>
           </section>
 
-          <!-- 3. 字幕：阶段 A 720px 单栏卡片布局（无预览） -->
+          <!-- 3. 字幕 -->
           <section id="section-subtitles" class="settings-section" data-section="subtitles" hidden>
             <div id="subtitleMount" class="panel subtitle-mount"></div>
+            <template id="yttLivePreviewTemplate">
+              <label class="setting-row is-switch">
+                <span class="setting-label">实时预览</span>
+                <input
+                  id="yttLivePreviewToggle"
+                  type="checkbox"
+                  role="switch"
+                  aria-controls="yttLivePreview"
+                />
+              </label>
+              <div id="yttLivePreview" class="ytt-live-preview" hidden>
+                <span></span>
+              </div>
+            </template>
           </section>
 
           <!-- 4. 内容翻译：720px 单栏卡片布局（标题与简介 → 评论翻译 → 直播与回放 → 社区帖子 → 发送翻译） -->
@@ -948,6 +962,7 @@
     <script src="../shared/subtitle-appearance.js"></script>
     <script src="../shared/ui-language.js"></script>
     <script src="subtitle-font-manager.js"></script>
+    <script src="subtitle-appearance-preview.js"></script>
     <script src="../panel/panel.js"></script>
     <script src="settings.js"></script>
   </body>

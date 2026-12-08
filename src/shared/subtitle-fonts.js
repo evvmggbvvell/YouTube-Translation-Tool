@@ -88,7 +88,7 @@
     return chrome.storage.local.set({ [revisionKey]: crypto.randomUUID() });
   }
 
-  function createLoader(read, onChange) {
+  function createLoader(read, onChange, { retryFailed = true } = {}) {
     let selected = null;
     let loaded = null;
     let generation = 0;
@@ -96,7 +96,7 @@
 
     function select(id) {
       const next = isManaged(id) ? id : null;
-      if (next === selected && (loaded || pending || !next)) {
+      if (next === selected && (!retryFailed || loaded || pending || !next)) {
         return;
       }
       selected = next;

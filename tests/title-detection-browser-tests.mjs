@@ -98,6 +98,7 @@ async function launchChrome() {
           arg === "--settings-2d-only" ||
           arg === "--settings-2f-only" ||
           arg === "--shared-subtitle-settings-only" ||
+          arg === "--subtitle-phase4-only" ||
           arg === "--settings-select-only"
       )
         ? [
@@ -3407,6 +3408,96 @@ async function main() {
       playerPanelWorld,
       restartWorker
     });
+    return;
+  }
+  if (process.argv.includes("--subtitle-phase4-only")) {
+    const write = (values) => evaluate(worker, `chrome.storage.local.set(${JSON.stringify(values)})`);
+    await write({
+      uiLanguage: "zh-CN",
+      enabled: false,
+      targetLanguage: "fr",
+      subtitleAppearance: { enabled: true, font: "serif", color: "yellow", size: 31, weight: 700,
+        outline: "thick", box: "dark", shadow: false }
+    });
+    await evaluate(worker, `globalThis.subtitlePreviewNetworkRequests = 0;
+      globalThis.fetch = async () => {
+        subtitlePreviewNetworkRequests++;
+        throw new Error("Unexpected network request");
+      }; true`);
+    const { targetId: options } = await command("Target.createTarget", {
+      url: origin + "/src/settings/settings.html"
+    });
+    const settings = await attach(options);
+    const preview = (expression) => evaluate(settings, expression);
+    const sample = 'document.querySelector("#yttLivePreview > span")';
+    const region = 'document.getElementById("yttLivePreview")';
+    const toggle = 'document.getElementById("yttLivePreviewToggle")';
+    try {
+      await until(() => preview(`${toggle}?.disabled === false`));
+      await preview(`document.querySelector('[data-nav="subtitles"]').click(); true`);
+      assert.deepEqual(await preview(`[${toggle}.checked, ${region}.offsetHeight]`), [false, 0]);
+      await preview(`globalThis.previewWrites = 0;
+        const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+        chrome.runtime.sendMessage = (message) => {
+          if (message.type !== YTT.Messages.UPDATE_SUBTITLE_APPEARANCE) return send(message);
+          previewWrites++;
+          if (message.patch.size === 38) {
+            return new Promise(resolve => globalThis.finishPreviewWrite = () => resolve(send(message)));
+          }
+          return send(message);
+        };
+        ${toggle}.click(); true`);
+      assert.equal(await preview("previewWrites"), 0);
+      assert.deepEqual(
+        await preview(`[ ${sample}.textContent, ${sample}.style.fontSize, ${sample}.style.fontWeight,
+          ${sample}.style.color, ${sample}.style.backgroundColor, ${sample}.style.fontFamily.includes("Georgia"),
+          ${sample}.style.textShadow.includes("rgb(0, 0, 0)") ]`),
+        ["这是字幕外观预览。", "31px", "700", "rgb(255, 214, 90)", "rgba(0, 0, 0, 0.67)", true, true]
+      );
+      await preview(`const slider = document.getElementById("captionSize");
+        slider.value = "38";
+        slider.dispatchEvent(new Event("input", { bubbles: true })); true`);
+      assert.equal(await preview(`${sample}.style.fontSize`), "38px");
+      assert.equal(await evaluate(worker, 'chrome.storage.local.get("subtitleAppearance").then(s => s.subtitleAppearance.size)'), 31);
+      await preview("finishPreviewWrite()");
+      await write({ subtitleAppearance: { enabled: true, color: "blue", size: 38, shadow: true } });
+      await until(() => preview(`${sample}.style.color === "rgb(130, 213, 255)"`));
+      for (const [width, wide, language, scheme] of [
+        [500, false, "en", "dark"],
+        [800, false, "ja", "light"],
+        [1280, true, "ko", "dark"],
+        [1280, true, "zh-CN", "light"]
+      ]) {
+        await command("Emulation.setDeviceMetricsOverride", { width, height: 760, deviceScaleFactor: 1, mobile: false }, settings);
+        await command("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] }, settings);
+        await write({ uiLanguage: language, settingsWideLayout: wide });
+        await until(() => preview(`${sample}.lang === "${language}" && document.documentElement.dataset.theme === "${scheme}"`));
+        assert.equal(await preview(`${sample}.textContent === YTT.UILanguage.text("这是字幕外观预览。")`), true);
+        assert.equal(await preview(`(() => {
+          const region = ${region};
+          const sample = ${sample};
+          sample.textContent = "Preview of subtitle appearance. ".repeat(12);
+          const { left, right, top, bottom } = region.getBoundingClientRect();
+          return sample.getClientRects().length > 1 &&
+            [...sample.getClientRects()].every(rect => rect.left >= left && rect.right <= right + 1 &&
+              rect.top >= top && rect.bottom <= bottom);
+        })()`), true);
+      }
+      await preview('document.getElementById("resetAppearance").click(); true');
+      await until(() => preview(`${sample}.style.fontSize === "26px"`));
+      await preview(`${toggle}.click(); true`);
+      assert.deepEqual(await preview(`[${region}.offsetHeight, previewWrites]`), [0, 2]);
+      assert.deepEqual(await evaluate(worker, 'chrome.storage.local.get(["enabled", "targetLanguage"])'), {
+        enabled: false, targetLanguage: "fr"
+      });
+      assert.equal(await evaluate(worker, "subtitlePreviewNetworkRequests"), 0);
+      await command("Page.reload", {}, settings);
+      await until(() => preview(`${toggle}?.disabled === false`));
+      assert.equal(await preview(`${toggle}.checked`), false);
+      console.log("Live subtitle preview: zero toggle writes, immediate styling, sync, resets, themes and layout passed");
+    } finally {
+      await command("Target.closeTarget", { targetId: options });
+    }
     return;
   }
   if (process.argv.includes("--shared-subtitle-settings-only")) {

@@ -290,6 +290,12 @@
     ],
     恢复默认: ["Restore defaults", "初期設定に戻す", "기본값 복원"],
     重置外观: ["Reset appearance", "外観をリセット", "모양 초기화"],
+    实时预览: ["Live preview", "リアルタイムプレビュー", "실시간 미리보기"],
+    "这是字幕外观预览。": [
+      "This is a preview of your subtitle appearance.",
+      "字幕の外観をプレビューしています。",
+      "자막 모양 미리보기입니다."
+    ],
     四语字幕效果预览: [
       "Subtitle preview in four languages",
       "4言語の字幕プレビュー",

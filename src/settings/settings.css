@@ -992,6 +992,19 @@ html:has(.settings-page) {
   gap: 0;
 }
 
+.ytt-live-preview {
+  padding: 14px 16px;
+  background: #57585c;
+  border-radius: var(--settings-card-radius);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.ytt-live-preview > span {
+  line-height: 1.5;
+  box-decoration-break: clone;
+}
+
 .subtitle-mount .appearance-settings > .switch-row {
   min-height: 46px;
   padding: 13px 0;

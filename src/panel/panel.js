@@ -6,7 +6,8 @@ YTT.initializeSubtitlePanel = function ({
   root = document,
   settingsPage = false,
   showSettingsError,
-  confirmCustomFontRemoval
+  confirmCustomFontRemoval,
+  appearancePreview
 } = {}) {
   var queryRoot = root;
   var current = subtitlePanelInstances.get(queryRoot);
@@ -171,6 +172,7 @@ YTT.initializeSubtitlePanel = function ({
       radio.checked = radio.value === displayed;
     });
     previewLoader?.select(appearance.enabled ? displayed : null);
+    appearancePreview?.update(appearance, displayed);
   }
 
   async function refreshFonts() {
@@ -1842,6 +1844,7 @@ YTT.initializeSubtitlePanel = function ({
     clearTimeout(noticeTimer);
     previewObserver?.disconnect();
     previewLoader?.select(null);
+    appearancePreview?.destroy();
     fontManager?.destroy();
     playerPanelController?.destroy();
   }
