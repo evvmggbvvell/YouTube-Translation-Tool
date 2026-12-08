@@ -9,13 +9,16 @@ if [[ "${1:-}" == "--format" ]]; then
   CHECK_FORMAT=true
 fi
 
-echo "==> 1/4 文档一致性检查"
+echo "==> 1/5 文档一致性检查"
 node scripts/check-docs.js
 
-echo "==> 2/4 架构边界与加载顺序检查"
+echo "==> 2/5 国际化完整性与规范检查"
+node scripts/check-i18n.js
+
+echo "==> 3/5 架构边界与加载顺序检查"
 node scripts/check-architecture.js
 
-echo "==> 3/4 运行全部独立 Node 单元测试"
+echo "==> 4/5 运行全部独立 Node 单元测试"
 for f in tests/*-tests.js; do
   case "$f" in
     tests/parser-tests.js|tests/service-worker-cache-tests.js) continue ;;
@@ -24,7 +27,7 @@ for f in tests/*-tests.js; do
   node "$f"
 done
 
-echo "==> 4/4 检查 Git 空白与冲突标记"
+echo "==> 5/5 检查 Git 空白与冲突标记"
 if [[ "$(git rev-parse --show-toplevel 2>/dev/null)" == "$(pwd -P)" ]]; then
   git diff --check
   git diff --cached --check

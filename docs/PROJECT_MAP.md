@@ -105,7 +105,7 @@ node scripts/check-docs.js
 - 检查地图行内代码中明确的源码/测试文件引用；带目录的路径按仓库根定位，简写文件名在现有源码目录及 `tests/` 中查找。模板、通配符和纯函数名不作为文件引用。
 - 仅枚举 `src/background/`、`src/content/` 直属 `.js` 文件，检查是否在「按任务查找」登记；同名模块须使用完整路径或相对文件链接区分。此项能发现该范围内新增模块漏登，不证明功能描述正确，也不验证是否已接入加载。
 - 不覆盖子目录或其他目录的新模块发现、任意 Markdown 语法（如 Setext/HTML 自定义锚点、嵌套括号链接）、符号存在性、职责、依赖或接口语义。公开接口和加载顺序仍须按任务核对实际源码、manifest、`importScripts` 及相关测试；检查不递归读取业务源码或历史。
-- 架构边界、加载顺序、子目录登记、安全隔离与旧标识守卫由 [check-architecture.js](../scripts/check-architecture.js) 检查；双 AI 提交前统一快速门禁为 [verify-fast.sh](../scripts/verify-fast.sh)（运行 `bash scripts/verify-fast.sh`，加 `--format` 附带 Prettier 格式检查）。
+- 架构边界、加载顺序、子目录登记、安全隔离与旧标识守卫由 [check-architecture.js](../scripts/check-architecture.js) 检查；国际化资源完整性、语义 Key 规范、显式绑定与登记一致性由 [check-i18n.js](../scripts/check-i18n.js) 检查（正反例单测见 [check-i18n.test.js](../scripts/check-i18n.test.js)）；双 AI 提交前统一快速门禁为 [verify-fast.sh](../scripts/verify-fast.sh)（运行 `bash scripts/verify-fast.sh`，加 `--format` 附带 Prettier 格式检查）。
 - 发布命令见 [README](../README.md#安全扫描与发布)。`scripts/release.py` 扫描工作区、独立 Git 仓库及生成的 ZIP；没有首个提交的独立仓库仍执行 Git 完整性与对象扫描。
 
 ## Chrome 模拟页面
