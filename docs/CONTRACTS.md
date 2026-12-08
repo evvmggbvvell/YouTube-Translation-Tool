@@ -153,6 +153,14 @@
 - 新版设置页直接显示独立模型、直播扫描间隔、批次上限和缓存策略。「开发者工具」归属「数据与管理」，进入子页停止数据统计轮询，返回可见数据页后恢复。诊断日志继续通过既有授权按需读取或清空。
 - `advancedMode` 与 `developerMode` 保留在共享默认设置中，沿用既有显式恢复默认行为。新版设置的加载、配置同步和导航均忽略这两个历史键。诊断日志采集和翻译执行独立于这两个值。
 
+### 界面国际化与语义 Key 合同
+
+- **公开接口与状态所有权**：`YTT.UILanguage`（[ui-language.js](../src/shared/ui-language.js)）是唯一的界面语言文案运行时，公开 `languages`、`text`、`textFor`、`bind`、`initialize`、`onChange`。不建立第二套国际化运行时，不增加用户语言存储键（继续沿用 `chrome.storage.local.uiLanguage`）。
+- **语义 Key 命名规则**：采用点分小写 ASCII 语义标识（`^[a-z][a-zA-Z0-9]*(?:\.[a-z][a-zA-Z0-9]*)+$`），按模块/功能/语义组织（如 `common.action.translate`、`settings.general.interfaceLanguage`、`panel.status.translatedProgress`、`noun.translation`、`externalSubtitles.deleteAllFailed`）。不依赖展示文案、页面位置或 DOM 序号；同文字不同语义必须分键（如动词 `common.action.translate` vs 名词 `noun.translation`）。
+- **新旧 Key 共存与安全回退**：渐进迁移期间，已迁移词条以语义 Key 作为 `strings` 中唯一译文真源（4 元数组 `[en, ja, ko, zh-CN]`），原中文 Key 通过单向 `legacyAliases` 映射指向对应语义 Key（禁止循环映射、禁止双份译文）。未迁移旧中文 Key 继续正常解析；无法匹配的语义 Key 在 `text`/`textFor` 返回空串、在 HTML 显式绑定保留初始回退文案，禁止将内部语义 Key 直接暴露给用户。占位符沿用 `{0}`/`{1}` 位置替换。
+- **显式 HTML 绑定**：支持 `data-i18n`（文本）及 `data-i18n-title`、`data-i18n-aria-label`、`data-i18n-placeholder`（属性）。显式绑定严格优先于旧 `TreeWalker` 文本匹配与属性扫描，并记录已绑定节点/属性避免重复处理；文本更新仅写入安全 `Text.data` 或无子元素时的 `textContent`，不使用 `innerHTML`，不破坏子图标/链接，不绑定 `<input>`/`<textarea>`/`<select>`/`<script>`/`<style>` 文本值。未迁移节点继续由 `TreeWalker` 与空白规范化机制兼容。
+- **业务状态隔离与迁移边界**：`uiLanguage` 仅控制 YTT 自有界面文案与 `<html lang>`，初始化、切换及重绘不得修改翻译目标语言/模型/指令、清除译文或缓存、重启字幕会话、取消/重发翻译任务或改变 YouTube 原生语言。当前阶段（2B-1）维持单文件词表与 4 语基线，语言资源拆分与全量迁移留待后续阶段。
+
 - 新版设置页在普通输入和输入法组合提交时尽早发起全局发送前指令写入，在设置切页、失焦、页面隐藏和离开时补交。前往旧版设置页前等待当前写入，失败时留在本页并显示错误。保存由共享设置锁串行，锁内比较复位修订和规范化值，过期编辑与同值写入跳过。浏览器终止页面时仍可能中断未完成的写入。
 
 ### 新版字幕外观实时预览

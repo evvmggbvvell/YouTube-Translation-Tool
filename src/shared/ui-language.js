@@ -3,6 +3,34 @@
   var languages = YTT.Constants.UI_LANGUAGES;
   var translatedLanguages = ["en", "ja", "ko", "zh-CN"];
   var strings = {
+    "common.action.translate": ["Translate", "翻訳", "번역", "翻译"],
+    "common.action.cancel": ["Cancel", "キャンセル", "취소", "取消"],
+    "common.action.save": ["Save", "保存", "저장", "保存"],
+    "settings.general.interfaceLanguage": ["UI language", "表示言語", "인터페이스 언어", "界面语言"],
+    "settings.general.interfaceTheme": ["Interface theme", "外観テーマ", "인터페이스 테마", "界面主题"],
+    "settings.subtitle.appearance": ["Subtitle appearance", "字幕の外観", "자막 모양", "字幕外观"],
+    "settings.subtitle.manageFonts": ["Manage fonts", "フォントを管理", "글꼴 관리", "管理字体"],
+    "settings.cache.clear": ["Clear cache", "キャッシュを消去", "캐시 지우기", "清除缓存"],
+    "settings.reset.action": ["Restore defaults", "既定の設定に戻す", "기본 설정 복원", "恢复默认设置"],
+    "panel.subtitle.settingsLabel": [
+      "Subtitle translation settings",
+      "字幕翻訳設定",
+      "자막 번역 설정",
+      "字幕翻译设置"
+    ],
+    "panel.subtitle.tokenSavingHint": [
+      "Translate only 90 seconds ahead of playback",
+      "再生位置から先の90秒間のみ翻訳",
+      "재생 위치부터 90초 앞까지만 번역",
+      "仅提前翻译当前播放位置后 90 秒"
+    ],
+    "settings.apiKey.placeholder": ["Enter API key", "API キーを入力", "API 키 입력", "请输入 API Key"],
+    "panel.status.translatedProgress": [
+      "Translated {0} / {1}",
+      "翻訳済み {0} / {1}",
+      "번역 완료 {0} / {1}",
+      "已翻译 {0} / {1}"
+    ],
     "删除 DeepSeek API Key？": [
       "Delete DeepSeek API key?",
       "DeepSeek の API キーを削除しますか？",
@@ -185,7 +213,6 @@
       ],
     清空全部翻译缓存: ["Clear all translations", "すべての翻訳を消去", "모든 번역 삭제"],
     翻译缓存清理: ["Translation cache cleanup", "翻訳キャッシュの消去", "번역 캐시 정리"],
-    清除缓存: ["Clear cache", "キャッシュを消去", "캐시 지우기"],
     "已清空普通译文。": [
       "Regular translations cleared.",
       "通常の翻訳を消去しました。",
@@ -203,7 +230,6 @@
       "「{0}」を削除します。字幕に使用中の場合は既定のフォントに戻ります。",
       "‘{0}’을 삭제합니다. 자막에서 사용 중이면 기본 글꼴로 돌아갑니다."
     ],
-    恢复默认设置: ["Restore defaults", "既定の設定に戻す", "기본 설정 복원"],
     "恢复默认设置？": [
       "Restore default settings?",
       "既定の設定に戻しますか？",
@@ -259,15 +285,9 @@
     "YTT 字幕控制面板": ["YTT Subtitle Controls", "YTT 字幕コントロール", "YTT 자막 제어"],
     字幕控制面板: ["Subtitle controls", "字幕コントロール", "자막 제어"],
     关闭控制面板: ["Close subtitle controls", "字幕コントロールを閉じる", "자막 제어 닫기"],
-    字幕翻译设置: ["Subtitle translation settings", "字幕翻訳設定", "자막 번역 설정"],
     基本设置: ["Basic settings", "基本設定", "기본 설정"],
     开启字幕翻译: ["Translate subtitles", "字幕を翻訳", "자막 번역 켜기"],
     "节省 Token": ["Save tokens", "トークンを節約", "토큰 절약"],
-    "仅提前翻译当前播放位置后 90 秒": [
-      "Translate only 90 seconds ahead of playback",
-      "再生位置から先の90秒間のみ翻訳",
-      "재생 위치부터 90초 앞까지만 번역"
-    ],
     双语字幕: ["Bilingual subtitles", "二言語字幕", "이중 언어 자막"],
     翻译进度: ["Translation progress", "翻訳の進行状況", "번역 진행률"],
     "正在检测字幕状态…": ["Checking subtitle status…", "字幕の状態を確認中…", "자막 상태 확인 중…"],
@@ -422,7 +442,6 @@
     重置位置: ["Reset position", "位置をリセット", "위치 초기화"],
     "水平位置 X": ["Horizontal position (X)", "水平位置 (X)", "가로 위치 (X)"],
     "垂直位置 Y": ["Vertical position (Y)", "垂直位置 (Y)", "세로 위치 (Y)"],
-    字幕外观: ["Subtitle appearance", "字幕の外観", "자막 모양"],
     字幕样式: ["Subtitle style", "字幕スタイル", "자막 스타일"],
     默认: ["Default", "デフォルト", "기본값"],
     自定义: ["Custom", "カスタム", "사용자 지정"],
@@ -490,7 +509,6 @@
       "すべての字幕を翻訳してエクスポート",
       "모든 자막을 번역한 후 내보내기"
     ],
-    取消: ["Cancel", "キャンセル", "취소"],
     "等待进入 YouTube 视频页": [
       "Waiting for a YouTube video",
       "YouTube の動画ページを待機中",
@@ -516,7 +534,6 @@
     查看原文: ["Show original", "原文を表示", "원문 보기"],
     聊天发送前翻译: ["Translate message", "メッセージを翻訳", "메시지 번역", "翻译消息"],
     翻译目标语言: ["Target language", "翻訳先の言語", "번역 대상 언어"],
-    翻译: ["Translate", "翻訳", "번역"],
     已复制: ["Copied", "コピー済み", "복사됨"],
     重新复制: ["Retry copy", "コピーを再試行", "복사 다시 시도"],
     替换: ["Replace", "置き換え", "바꾸기"],
@@ -681,7 +698,6 @@
       "現在の動画に接続できません",
       "현재 동영상에 연결할 수 없습니다"
     ],
-    "已翻译 {0} / {1}": ["Translated {0} / {1}", "翻訳済み {0} / {1}", "번역 완료 {0} / {1}"],
     翻译字幕已导出: [
       "Translated subtitles exported",
       "翻訳字幕をエクスポートしました",
@@ -814,8 +830,6 @@
       "YouTube 標準の翻訳ボタンを非表示にする",
       "YouTube 기본 번역 버튼 숨기기"
     ],
-    界面语言: ["UI language", "表示言語", "인터페이스 언어"],
-    界面主题: ["Interface theme", "外観テーマ", "인터페이스 테마"],
     跟随系统: ["Follow system", "システムに合わせる", "시스템 설정 따르기"],
     浅色模式: ["Light mode", "ライトモード", "라이트 모드"],
     深色模式: ["Dark mode", "ダークモード", "다크 모드"],
@@ -963,8 +977,6 @@
       "이 모델은 아직 지원되지 않습니다. 번역하려면 DeepSeek를 선택하세요."
     ],
     暂未接入: ["Not yet available", "未対応", "아직 지원되지 않음"],
-    "请输入 API Key": ["Enter API key", "API キーを入力", "API 키 입력"],
-    保存: ["Save", "保存", "저장"],
     删除: ["Delete", "削除", "삭제"],
     已配置: ["Configured", "設定済み", "설정됨"],
     未配置: ["Not configured", "未設定", "설정되지 않음"],
@@ -1234,7 +1246,6 @@
     系统: ["System", "システム", "시스템"],
     圆体: ["Rounded", "丸ゴシック", "둥근체"],
     文楷: ["WenKai", "文楷", "문해"],
-    管理字体: ["Manage fonts", "フォントを管理", "글꼴 관리"],
     展开: ["Show", "表示", "펼치기"],
     官方字体: ["Official fonts", "公式フォント", "공식 글꼴"],
     导入字体: ["Import font", "フォントを読み込む", "글꼴 가져오기"],
@@ -1312,16 +1323,77 @@
     已启用: ["Enabled", "有効", "사용 중"],
     已关闭: ["Disabled", "無効", "사용 안 함"]
   };
+  // 单向新旧键兼容映射：旧中文展示文案 -> 稳定语义 Key（零循环、译文唯一真源在 strings）。
+  var legacyAliases = {
+    翻译: "common.action.translate",
+    取消: "common.action.cancel",
+    保存: "common.action.save",
+    界面语言: "settings.general.interfaceLanguage",
+    界面主题: "settings.general.interfaceTheme",
+    字幕外观: "settings.subtitle.appearance",
+    管理字体: "settings.subtitle.manageFonts",
+    清除缓存: "settings.cache.clear",
+    恢复默认设置: "settings.reset.action",
+    字幕翻译设置: "panel.subtitle.settingsLabel",
+    "仅提前翻译当前播放位置后 90 秒": "panel.subtitle.tokenSavingHint",
+    "请输入 API Key": "settings.apiKey.placeholder",
+    "已翻译 {0} / {1}": "panel.status.translatedProgress"
+  };
+  var SEMANTIC_KEY_PATTERN = /^[a-z][a-zA-Z0-9]*(?:\.[a-z][a-zA-Z0-9]*)+$/;
+  var EXPLICIT_ATTRIBUTES = [
+    ["data-i18n-title", "title"],
+    ["data-i18n-aria-label", "aria-label"],
+    ["data-i18n-placeholder", "placeholder"]
+  ];
+  var NON_TEXT_BIND_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT", "SCRIPT", "STYLE"]);
   var bindings = [];
+  var boundElements = new WeakSet();
+  var boundTextNodes = new WeakSet();
+  var boundElementAttrs = new WeakMap();
   var listeners = new Set();
   var language = YTT.Constants.DEFAULT_UI_LANGUAGE;
+
+  function resolveKey(source) {
+    if (typeof source !== "string" || !source) {
+      return "";
+    }
+    if (Object.hasOwn(strings, source)) {
+      return source;
+    }
+    if (Object.hasOwn(legacyAliases, source)) {
+      var target = legacyAliases[source];
+      if (Object.hasOwn(strings, target)) {
+        return target;
+      }
+    }
+    return source;
+  }
+
+  function hasKey(source) {
+    return Object.hasOwn(strings, resolveKey(source));
+  }
+
+  function isSemanticKey(source) {
+    return typeof source === "string" && SEMANTIC_KEY_PATTERN.test(source);
+  }
 
   function text(source, ...values) {
     return textFor(language, source, ...values);
   }
 
   function textFor(locale, source, ...values) {
-    var message = strings[source]?.[translatedLanguages.indexOf(locale)] || source;
+    var key = resolveKey(source);
+    var entry = Object.hasOwn(strings, key) ? strings[key] : null;
+    var message;
+    if (entry) {
+      var index = translatedLanguages.indexOf(locale);
+      message =
+        entry[index] ||
+        (locale === "zh-CN" && !isSemanticKey(key) ? key : entry[0]) ||
+        "";
+    } else {
+      message = isSemanticKey(source) ? "" : String(source ?? "");
+    }
     return message.replace(/\{(\d+)\}/g, function (token, index) {
       return values[index] ?? token;
     });
@@ -1333,20 +1405,135 @@
       .trim();
   }
 
-  // Keep the original Chinese labels as the fallback for both documents.
-  function bind(root) {
-    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    for (var node = walker.nextNode(); node; node = walker.nextNode()) {
-      var label = normalizeStaticLabel(node.data);
-      if (Object.hasOwn(strings, label)) {
-        bindings.push({ node: node, source: label });
+  function hasBoundAttribute(element, attribute) {
+    var set = boundElementAttrs.get(element);
+    return Boolean(set && set.has(attribute));
+  }
+
+  function markBoundAttribute(element, attribute) {
+    var set = boundElementAttrs.get(element);
+    if (!set) {
+      set = new Set();
+      boundElementAttrs.set(element, set);
+    }
+    set.add(attribute);
+  }
+
+  function findDirectTextNode(element) {
+    var children = element.childNodes;
+    if (!children || !children.length) {
+      return null;
+    }
+    var firstText = null;
+    for (var i = 0; i < children.length; i++) {
+      var child = children[i];
+      if (child && child.nodeType === 3) {
+        if (!firstText) {
+          firstText = child;
+        }
+        if (normalizeStaticLabel(child.data)) {
+          return child;
+        }
       }
     }
-    root.querySelectorAll("[aria-label], [title], [placeholder]").forEach(function (element) {
+    return firstText;
+  }
+
+  function queryElements(root, selector) {
+    var list = [];
+    if (typeof root.matches === "function" && root.matches(selector)) {
+      list.push(root);
+    }
+    if (typeof root.querySelectorAll === "function") {
+      root.querySelectorAll(selector).forEach(function (element) {
+        list.push(element);
+      });
+    }
+    return list;
+  }
+
+  // Keep the original Chinese labels as the fallback for both documents.
+  function bind(root) {
+    if (!root) {
+      return;
+    }
+    // 1. 显式文本绑定优先于旧文本 TreeWalker 扫描，避免同一节点重复绑定。
+    queryElements(root, "[data-i18n]").forEach(function (element) {
+      if (
+        boundElements.has(element) ||
+        NON_TEXT_BIND_TAGS.has(String(element.tagName || "").toUpperCase())
+      ) {
+        return;
+      }
+      var key = normalizeStaticLabel(element.getAttribute("data-i18n"));
+      if (!key) {
+        return;
+      }
+      var textNode = findDirectTextNode(element);
+      if (textNode) {
+        boundElements.add(element);
+        boundTextNodes.add(textNode);
+        bindings.push({ node: textNode, source: key, fallback: textNode.data });
+      } else if (!element.children || element.children.length === 0) {
+        boundElements.add(element);
+        bindings.push({
+          node: element,
+          textContent: true,
+          source: key,
+          fallback: element.textContent || ""
+        });
+      }
+    });
+    // 2. 显式属性绑定（title / aria-label / placeholder）。
+    EXPLICIT_ATTRIBUTES.forEach(function (pair) {
+      var dataAttr = pair[0];
+      var targetAttr = pair[1];
+      queryElements(root, "[" + dataAttr + "]").forEach(function (element) {
+        if (hasBoundAttribute(element, targetAttr)) {
+          return;
+        }
+        var key = normalizeStaticLabel(element.getAttribute(dataAttr));
+        if (!key) {
+          return;
+        }
+        markBoundAttribute(element, targetAttr);
+        bindings.push({
+          node: element,
+          attribute: targetAttr,
+          source: key,
+          fallback: element.getAttribute(targetAttr) || ""
+        });
+      });
+    });
+    // 3. 兼容未迁移静态文本与属性节点（保留空白规范化）。
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (var node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (
+        boundTextNodes.has(node) ||
+        (node.parentElement && boundElements.has(node.parentElement))
+      ) {
+        continue;
+      }
+      var label = normalizeStaticLabel(node.data);
+      if (hasKey(label)) {
+        boundTextNodes.add(node);
+        bindings.push({ node: node, source: label, fallback: node.data });
+      }
+    }
+    queryElements(root, "[aria-label], [title], [placeholder]").forEach(function (element) {
       ["aria-label", "title", "placeholder"].forEach(function (attribute) {
+        if (hasBoundAttribute(element, attribute)) {
+          return;
+        }
         var label = normalizeStaticLabel(element.getAttribute(attribute));
-        if (Object.hasOwn(strings, label)) {
-          bindings.push({ node: element, attribute: attribute, source: label });
+        if (hasKey(label)) {
+          markBoundAttribute(element, attribute);
+          bindings.push({
+            node: element,
+            attribute: attribute,
+            source: label,
+            fallback: element.getAttribute(attribute) || ""
+          });
         }
       });
     });
@@ -1356,9 +1543,11 @@
     language = Object.hasOwn(languages, value) ? value : YTT.Constants.DEFAULT_UI_LANGUAGE;
     document.documentElement.lang = language;
     bindings.forEach(function (binding) {
-      var label = text(binding.source);
+      var label = hasKey(binding.source) ? text(binding.source) : binding.fallback;
       if (binding.attribute) {
         binding.node.setAttribute(binding.attribute, label);
+      } else if (binding.textContent) {
+        binding.node.textContent = label;
       } else {
         binding.node.data = label;
       }
@@ -1372,6 +1561,7 @@
     languages: languages,
     text: text,
     textFor: textFor,
+    bind: bind,
     initialize: async function () {
       bind(document.head);
       bind(document.body);

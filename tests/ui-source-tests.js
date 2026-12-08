@@ -458,9 +458,10 @@ assert(
   assert.equal(attrEl.attrs.title, "  恢复\n    默认设置  ");
   assert.equal(wrappedAttrEl.attrs["aria-label"], "  打开\n    扩展设置  ");
 
-  // I18N-04: 词典零重复键与语义冲突回归（动词 Translate vs 名词 Translation、单复数删除失败等）
+  // I18N-04 & 2B-1: 词典零重复键、兼容映射无循环及语义冲突回归
   const stringsStart = uiLanguage.indexOf("var strings = {");
-  const stringsEnd = uiLanguage.indexOf("};\n  var bindings", stringsStart);
+  const stringsEnd = uiLanguage.indexOf("  };\n  // 单向新旧键兼容映射", stringsStart);
+  assert(stringsStart >= 0 && stringsEnd > stringsStart, "expected strings block in ui-language.js");
   const seenKeys = new Set();
   const duplicateKeys = [];
   for (const line of uiLanguage.slice(stringsStart, stringsEnd).split("\n")) {
@@ -477,15 +478,136 @@ assert(
   assert.deepEqual(duplicateKeys, [], "ui-language.js must not contain duplicate keys");
 
   const tFor = sandbox.YTT.UILanguage.textFor;
+  // 1. 新旧 Key 共存与动词/名词区分
   assert.equal(tFor("en", "翻译"), "Translate");
-  assert.equal(tFor("ja", "翻译"), "翻訳");
-  assert.equal(tFor("ko", "翻译"), "번역");
+  assert.equal(tFor("en", "common.action.translate"), "Translate");
+  assert.equal(tFor("ja", "common.action.translate"), "翻訳");
+  assert.equal(tFor("ko", "common.action.translate"), "번역");
+  assert.equal(tFor("zh-CN", "common.action.translate"), "翻译");
   assert.equal(tFor("zh-CN", "翻译"), "翻译");
 
   assert.equal(tFor("en", "noun.translation"), "Translation");
   assert.equal(tFor("ja", "noun.translation"), "翻訳");
   assert.equal(tFor("ko", "noun.translation"), "번역");
   assert.equal(tFor("zh-CN", "noun.translation"), "翻译");
+
+  // 2. 未知语义 Key 安全回退（不向用户暴露内部 Key），普通动态文本透传
+  assert.equal(tFor("en", "unknown.semantic.key"), "");
+  assert.equal(tFor("zh-CN", "unknown.semantic.key"), "");
+  assert.equal(tFor("en", "Translated 3 / 10"), "Translated 3 / 10");
+
+  // 3. 动态占位符在四种语言中保持完整
+  assert.equal(tFor("en", "panel.status.translatedProgress", 3, 10), "Translated 3 / 10");
+  assert.equal(tFor("ja", "panel.status.translatedProgress", 3, 10), "翻訳済み 3 / 10");
+  assert.equal(tFor("ko", "panel.status.translatedProgress", 3, 10), "번역 완료 3 / 10");
+  assert.equal(tFor("zh-CN", "panel.status.translatedProgress", 3, 10), "已翻译 3 / 10");
+  assert.equal(tFor("en", "已翻译 {0} / {1}", 3, 10), "Translated 3 / 10");
+
+  // 4. 显式 HTML 绑定（文本 + 子图标保留 + 属性 + 未知 Key 安全回退 + 多次切语 + 输入框保护）
+  const iconChild = { nodeType: 1, tagName: "SVG" };
+  const btnTextNode = { nodeType: 3, data: "恢复默认设置" };
+  const explicitBtn = {
+    nodeType: 1,
+    tagName: "BUTTON",
+    childNodes: [iconChild, btnTextNode],
+    children: [iconChild],
+    attrs: {
+      "data-i18n": "settings.reset.action",
+      "data-i18n-title": "panel.subtitle.tokenSavingHint",
+      "data-i18n-aria-label": "panel.subtitle.settingsLabel",
+      title: "仅提前翻译当前播放位置后 90 秒",
+      "aria-label": "字幕翻译设置"
+    },
+    getAttribute(name) {
+      return this.attrs[name] ?? null;
+    },
+    setAttribute(name, value) {
+      this.attrs[name] = value;
+    }
+  };
+  btnTextNode.parentElement = explicitBtn;
+  const explicitInput = {
+    nodeType: 1,
+    tagName: "INPUT",
+    value: "user-typed-secret",
+    childNodes: [],
+    children: [],
+    attrs: {
+      "data-i18n": "common.action.save",
+      "data-i18n-placeholder": "settings.apiKey.placeholder",
+      placeholder: "请输入 API Key"
+    },
+    getAttribute(name) {
+      return this.attrs[name] ?? null;
+    },
+    setAttribute(name, value) {
+      this.attrs[name] = value;
+    }
+  };
+  const unknownKeyTextNode = { nodeType: 3, data: "安全默认文案" };
+  const unknownKeyEl = {
+    nodeType: 1,
+    tagName: "SPAN",
+    childNodes: [unknownKeyTextNode],
+    children: [],
+    attrs: { "data-i18n": "settings.nonexistent.key" },
+    getAttribute(name) {
+      return this.attrs[name] ?? null;
+    },
+    setAttribute(name, value) {
+      this.attrs[name] = value;
+    }
+  };
+  unknownKeyTextNode.parentElement = unknownKeyEl;
+  const legacyTextNode = { nodeType: 3, data: "字幕来源" };
+  const explicitRoot = {
+    __nodes: [btnTextNode, unknownKeyTextNode, legacyTextNode],
+    querySelectorAll(selector) {
+      const all = [explicitBtn, explicitInput, unknownKeyEl];
+      if (selector === "[data-i18n]") {
+        return all.filter((el) => el.getAttribute("data-i18n"));
+      }
+      if (selector === "[data-i18n-title]") {
+        return all.filter((el) => el.getAttribute("data-i18n-title"));
+      }
+      if (selector === "[data-i18n-aria-label]") {
+        return all.filter((el) => el.getAttribute("data-i18n-aria-label"));
+      }
+      if (selector === "[data-i18n-placeholder]") {
+        return all.filter((el) => el.getAttribute("data-i18n-placeholder"));
+      }
+      return all;
+    }
+  };
+  sandbox.YTT.UILanguage.bind(explicitRoot);
+  // 重复调用 bind 不产生重复绑定
+  sandbox.YTT.UILanguage.bind(explicitRoot);
+  storageListener({ uiLanguage: { newValue: "en" } }, "local");
+  assert.equal(btnTextNode.data, "Restore defaults");
+  assert.equal(explicitBtn.children[0], iconChild);
+  assert.equal(explicitBtn.attrs.title, "Translate only 90 seconds ahead of playback");
+  assert.equal(explicitBtn.attrs["aria-label"], "Subtitle translation settings");
+  assert.equal(explicitInput.attrs.placeholder, "Enter API key");
+  assert.equal(explicitInput.value, "user-typed-secret");
+  assert.equal(unknownKeyTextNode.data, "安全默认文案");
+  assert.equal(legacyTextNode.data, "Subtitle source");
+
+  // 多次切语（en -> ja -> ko -> zh-CN -> en）均稳定按原始语义 Key 解析
+  storageListener({ uiLanguage: { newValue: "ja" } }, "local");
+  assert.equal(btnTextNode.data, "既定の設定に戻す");
+  assert.equal(explicitInput.attrs.placeholder, "API キーを入力");
+  assert.equal(legacyTextNode.data, "字幕ソース");
+
+  storageListener({ uiLanguage: { newValue: "ko" } }, "local");
+  assert.equal(btnTextNode.data, "기본 설정 복원");
+  assert.equal(explicitInput.attrs.placeholder, "API 키 입력");
+
+  storageListener({ uiLanguage: { newValue: "zh-CN" } }, "local");
+  assert.equal(btnTextNode.data, "恢复默认设置");
+  assert.equal(explicitInput.attrs.placeholder, "请输入 API Key");
+
+  storageListener({ uiLanguage: { newValue: "en" } }, "local");
+  assert.equal(btnTextNode.data, "Restore defaults");
 
   assert.equal(tFor("en", "删除外部字幕文件失败。"), "Could not delete the external subtitle file.");
   assert.equal(
@@ -496,9 +618,21 @@ assert(
   for (const key of [
     "跟随系统",
     "取消",
+    "common.action.cancel",
     "翻译目标语言",
     "字幕",
     "保存",
+    "common.action.save",
+    "settings.general.interfaceLanguage",
+    "settings.general.interfaceTheme",
+    "settings.subtitle.appearance",
+    "settings.subtitle.manageFonts",
+    "settings.cache.clear",
+    "settings.reset.action",
+    "panel.subtitle.settingsLabel",
+    "panel.subtitle.tokenSavingHint",
+    "settings.apiKey.placeholder",
+    "panel.status.translatedProgress",
     "删除外部字幕文件失败。",
     "externalSubtitles.deleteAllFailed"
   ]) {
