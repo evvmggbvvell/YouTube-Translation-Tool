@@ -50,6 +50,10 @@
         "src/shared/messages.js",
         "src/shared/utils.js",
         "src/shared/ui-language.js",
+        "src/locales/zh-CN.json",
+        "src/locales/en.json",
+        "src/locales/ja.json",
+        "src/locales/ko.json",
         "src/shared/logger.js",
         "src/shared/debug-context.js"
       ],

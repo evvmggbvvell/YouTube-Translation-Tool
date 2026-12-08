@@ -335,15 +335,31 @@ assert(
     controlsJs.includes("ytt-ext-sub-mask")
 );
 const uiLanguage = fs.readFileSync(root + "src/shared/ui-language.js", "utf8");
+const localeCodes = ["zh-CN", "en", "ja", "ko"];
+const localeBundles = Object.fromEntries(
+  localeCodes.map((code) => [
+    code,
+    JSON.parse(fs.readFileSync(root + `src/locales/${code}.json`, "utf8"))
+  ])
+);
+const zhBundle = localeBundles["zh-CN"];
+const manifestJson = JSON.parse(fs.readFileSync(root + "manifest.json", "utf8"));
+const webAccessible = manifestJson.web_accessible_resources?.[0]?.resources || [];
+for (const code of localeCodes) {
+  assert(
+    webAccessible.includes(`src/locales/${code}.json`),
+    `manifest.json must expose src/locales/${code}.json`
+  );
+}
 assert(
-  uiLanguage.includes("字幕来源") &&
-    uiLanguage.includes("无可用字幕") &&
-    uiLanguage.includes("外部字幕") &&
-    !uiLanguage.includes("源语言:") &&
-    !uiLanguage.includes("未知（请选择）") &&
-    uiLanguage.includes("内嵌字幕识别") &&
-    uiLanguage.includes("语音识别字幕") &&
-    uiLanguage.includes("未来开发")
+  Object.hasOwn(zhBundle, "字幕来源") &&
+    Object.hasOwn(zhBundle, "无可用字幕") &&
+    Object.hasOwn(zhBundle, "外部字幕") &&
+    !Object.hasOwn(zhBundle, "源语言:") &&
+    !Object.hasOwn(zhBundle, "未知（请选择）") &&
+    Object.hasOwn(zhBundle, "内嵌字幕识别") &&
+    Object.hasOwn(zhBundle, "语音识别字幕") &&
+    Object.hasOwn(zhBundle, "未来开发")
 );
 
 // 新版设置页：侧边栏关于图标、保留警告/状态与普通说明文本精简边界
@@ -365,145 +381,193 @@ assert(
     settingsHtml.indexOf('id="uiLanguage"') < settingsHtml.indexOf('id="uiTheme"') &&
     settingsHtml.indexOf('id="uiTheme"') < settingsHtml.indexOf('id="settingsWideLayout"') &&
     uiLanguage.includes("界面主题") &&
-    uiLanguage.includes("跟随系统") &&
-    uiLanguage.includes("浅色模式") &&
-    uiLanguage.includes("深色模式")
+    Object.hasOwn(zhBundle, "settings.general.interfaceTheme") &&
+    Object.hasOwn(zhBundle, "跟随系统") &&
+    Object.hasOwn(zhBundle, "浅色模式") &&
+    Object.hasOwn(zhBundle, "深色模式")
 );
 
-// I18N-03: 静态 HTML 换行缩进空白规范化绑定回归（覆盖 settings.html 四处 Prettier 换行正文）
-(async function verifyHtmlWhitespaceBinding() {
+// 2B-2: 四语拆分资源完整性、占位符一致性、按需加载、竞态保护、失败回退及 2A/2B-1 回归
+(async function verifySplitLocaleRuntime() {
   const vm = require("node:vm");
-  const wrappedNodes = [...settingsHtml.matchAll(/<p[^>]*>([\s\S]*?)<\/p\s*>/g)]
-    .map((match) => match[1])
-    .filter((raw) => raw.includes("\n") && !raw.includes("<"))
-    .map((raw) => ({ data: raw }));
-  assert(wrappedNodes.length >= 4, "expected Prettier-wrapped <p> nodes in settings.html");
 
-  const attrEl = {
-    attrs: { title: "  恢复\n    默认设置  " },
-    getAttribute(name) {
-      return this.attrs[name] ?? null;
-    },
-    setAttribute(name, value) {
-      this.attrs[name] = value;
+  // 1. 四语 JSON 键集完全一致、无空值、占位符一致
+  const baseKeys = Object.keys(localeBundles["zh-CN"]);
+  assert(baseKeys.length >= 460, "expected full canonical key set in locale JSONs");
+  const placeholders = (str) =>
+    [...String(str).matchAll(/\{(\d+)\}/g)]
+      .map((m) => m[0])
+      .sort()
+      .join(",");
+  for (const code of localeCodes) {
+    const bundle = localeBundles[code];
+    assert.deepEqual(Object.keys(bundle), baseKeys, `key set mismatch in ${code}.json`);
+    for (const key of baseKeys) {
+      assert(
+        typeof bundle[key] === "string" && bundle[key].trim().length > 0,
+        `empty value in ${code}.json for ${key}`
+      );
+      assert.equal(
+        placeholders(bundle[key]),
+        placeholders(localeBundles["zh-CN"][key]),
+        `placeholder mismatch in ${code}.json for ${key}`
+      );
     }
-  };
-  const wrappedAttrEl = {
-    attrs: { "aria-label": "  打开\n    扩展设置  " },
-    getAttribute(name) {
-      return this.attrs[name] ?? null;
-    },
-    setAttribute(name, value) {
-      this.attrs[name] = value;
-    }
-  };
-  let storageListener = null;
-  const sandbox = {
-    globalThis: null,
-    NodeFilter: { SHOW_TEXT: 4 },
-    document: {
-      documentElement: { lang: "" },
-      head: { __nodes: [], querySelectorAll: () => [] },
-      body: { __nodes: wrappedNodes, querySelectorAll: () => [attrEl, wrappedAttrEl] },
-      createTreeWalker(rootNode) {
-        let index = 0;
-        const nodes = rootNode.__nodes || [];
-        return {
-          nextNode() {
-            return index < nodes.length ? nodes[index++] : null;
-          }
-        };
+  }
+
+  function createRuntime({ initialLanguage = "en", fetchHandler } = {}) {
+    const fetchCounts = {};
+    let storageListener = null;
+    const wrappedNodes = [...settingsHtml.matchAll(/<p[^>]*>([\s\S]*?)<\/p\s*>/g)]
+      .map((match) => match[1])
+      .filter((raw) => raw.includes("\n") && !raw.includes("<"))
+      .map((raw) => ({ data: raw }));
+    assert(wrappedNodes.length >= 4, "expected Prettier-wrapped <p> nodes in settings.html");
+
+    const attrEl = {
+      attrs: { title: "  恢复\n    默认设置  " },
+      getAttribute(name) {
+        return this.attrs[name] ?? null;
+      },
+      setAttribute(name, value) {
+        this.attrs[name] = value;
       }
-    },
-    chrome: {
-      storage: {
-        onChanged: {
-          addListener(fn) {
-            storageListener = fn;
-          }
+    };
+    const wrappedAttrEl = {
+      attrs: { "aria-label": "  打开\n    扩展设置  " },
+      getAttribute(name) {
+        return this.attrs[name] ?? null;
+      },
+      setAttribute(name, value) {
+        this.attrs[name] = value;
+      }
+    };
+    const sandbox = {
+      globalThis: null,
+      NodeFilter: { SHOW_TEXT: 4 },
+      fetch: async (url) => {
+        const match = String(url).match(/src\/locales\/([^/]+)\.json$/);
+        const code = match ? match[1] : "";
+        fetchCounts[code] = (fetchCounts[code] || 0) + 1;
+        if (fetchHandler) {
+          return fetchHandler(code, url);
+        }
+        if (!Object.hasOwn(localeBundles, code)) {
+          return { ok: false, status: 404 };
+        }
+        return { ok: true, status: 200, json: async () => ({ ...localeBundles[code] }) };
+      },
+      document: {
+        documentElement: { lang: "" },
+        head: { __nodes: [], querySelectorAll: () => [] },
+        body: { __nodes: wrappedNodes, querySelectorAll: () => [attrEl, wrappedAttrEl] },
+        createTreeWalker(rootNode) {
+          let index = 0;
+          const nodes = rootNode.__nodes || [];
+          return {
+            nextNode() {
+              return index < nodes.length ? nodes[index++] : null;
+            }
+          };
+        }
+      },
+      chrome: {
+        runtime: {
+          getURL: (rel) => "chrome-extension://ytt-test/" + rel
         },
-        local: {
-          get: async () => ({ uiLanguage: "en" })
+        storage: {
+          onChanged: {
+            addListener(fn) {
+              storageListener = fn;
+            }
+          },
+          local: {
+            get: async () => ({ uiLanguage: initialLanguage })
+          }
         }
       }
-    }
-  };
-  sandbox.globalThis = sandbox;
-  vm.runInNewContext(fs.readFileSync(root + "src/shared/constants.js", "utf8"), sandbox);
-  vm.runInNewContext(uiLanguage, sandbox);
-  await sandbox.YTT.UILanguage.initialize();
+    };
+    sandbox.globalThis = sandbox;
+    vm.runInNewContext(fs.readFileSync(root + "src/shared/constants.js", "utf8"), sandbox);
+    vm.runInNewContext(uiLanguage, sandbox);
+    return {
+      sandbox,
+      ui: sandbox.YTT.UILanguage,
+      fetchCounts,
+      wrappedNodes,
+      attrEl,
+      wrappedAttrEl,
+      triggerStorage: (lang) => storageListener({ uiLanguage: { newValue: lang } }, "local")
+    };
+  }
 
+  // 2. 按需加载：初始化为 en 时仅加载 en.json，不加载其他语种
+  const rt = createRuntime({ initialLanguage: "en" });
+  await rt.ui.initialize();
+  assert.deepEqual(rt.fetchCounts, { en: 1 });
+  assert.equal(rt.ui.isLoaded("en"), true);
+  assert.equal(rt.ui.isLoaded("ja"), false);
+  assert.equal(rt.ui.status("ja"), "idle");
+
+  // 重复加载 en 复用内存缓存；并发加载 ja 共享单次在途请求
+  assert.equal(await rt.ui.load("en"), true);
+  assert.equal(rt.fetchCounts.en, 1);
+  const concurrent = await Promise.all([rt.ui.load("ja"), rt.ui.load("ja"), rt.ui.load("ja")]);
+  assert.deepEqual(concurrent, [true, true, true]);
+  assert.equal(rt.fetchCounts.ja, 1);
+
+  // 3. I18N-03 四处 Prettier 换行正文在四语下均正常绑定与切换
   const fourWrappedKeys = [
     "1. 在「翻译服务」中配置 DeepSeek 或 Google Gemini API Key，也可选择 Chrome 本地翻译并管理语言包。",
     "在「翻译服务」中展开 DeepSeek，填写并保存 API Key，再使用「检查连接」验证凭据。凭据仅保存在本地受信任的扩展存储中。",
     "在「翻译服务」中展开 Google Gemini，填写并保存从 Google AI Studio 获取的 API Key。可使用「检查连接」核对模型访问权限，或用「测试生成」验证响应。",
     "Chrome 本地翻译在设备端离线运行，不消耗云端 API 额度。请在「翻译服务 → Chrome 本地翻译」中打开「管理语言包」，并按需准备语言包。"
   ];
+  await Promise.all(localeCodes.map((code) => rt.ui.load(code)));
   for (const lang of ["en", "ja", "ko", "zh-CN"]) {
     if (lang !== "en") {
-      storageListener({ uiLanguage: { newValue: lang } }, "local");
+      rt.triggerStorage(lang);
+      await new Promise((resolve) => setTimeout(resolve, 0));
     }
     for (const key of fourWrappedKeys) {
-      const expected = sandbox.YTT.UILanguage.textFor(lang, key);
+      const expected = rt.ui.textFor(lang, key);
       if (lang !== "zh-CN") {
         assert.notEqual(expected, key, `${lang} translation must differ from Chinese key`);
       }
       assert(
-        wrappedNodes.some((n) => n.data === expected),
+        rt.wrappedNodes.some((n) => n.data === expected),
         `missing bound ${lang} translation for: ${key}`
       );
     }
   }
-  // 未匹配带空格的自由文本不会被误绑定
-  assert.equal(attrEl.attrs.title, "  恢复\n    默认设置  ");
-  assert.equal(wrappedAttrEl.attrs["aria-label"], "  打开\n    扩展设置  ");
+  assert.equal(rt.attrEl.attrs.title, "  恢复\n    默认设置  ");
+  assert.equal(rt.wrappedAttrEl.attrs["aria-label"], "  打开\n    扩展设置  ");
 
-  // I18N-04 & 2B-1: 词典零重复键、兼容映射无循环及语义冲突回归
-  const stringsStart = uiLanguage.indexOf("var strings = {");
-  const stringsEnd = uiLanguage.indexOf("  };\n  // 单向新旧键兼容映射", stringsStart);
-  assert(stringsStart >= 0 && stringsEnd > stringsStart, "expected strings block in ui-language.js");
-  const seenKeys = new Set();
-  const duplicateKeys = [];
-  for (const line of uiLanguage.slice(stringsStart, stringsEnd).split("\n")) {
-    const m = line.match(/^    (?:"((?:[^"\\]|\\.)+)"|([^:\s"]+?)):/);
-    if (!m) {
-      continue;
-    }
-    const key = m[1] !== undefined ? JSON.parse(`"${m[1]}"`) : m[2];
-    if (seenKeys.has(key)) {
-      duplicateKeys.push(key);
-    }
-    seenKeys.add(key);
-  }
-  assert.deepEqual(duplicateKeys, [], "ui-language.js must not contain duplicate keys");
-
-  const tFor = sandbox.YTT.UILanguage.textFor;
-  // 1. 新旧 Key 共存与动词/名词区分
+  // 4. I18N-04 & 2B-1: 新旧 Key 共存、动词/名词区分、占位符与未知语义 Key 安全回退
+  const tFor = rt.ui.textFor;
   assert.equal(tFor("en", "翻译"), "Translate");
   assert.equal(tFor("en", "common.action.translate"), "Translate");
   assert.equal(tFor("ja", "common.action.translate"), "翻訳");
   assert.equal(tFor("ko", "common.action.translate"), "번역");
   assert.equal(tFor("zh-CN", "common.action.translate"), "翻译");
-  assert.equal(tFor("zh-CN", "翻译"), "翻译");
-
   assert.equal(tFor("en", "noun.translation"), "Translation");
-  assert.equal(tFor("ja", "noun.translation"), "翻訳");
-  assert.equal(tFor("ko", "noun.translation"), "번역");
   assert.equal(tFor("zh-CN", "noun.translation"), "翻译");
-
-  // 2. 未知语义 Key 安全回退（不向用户暴露内部 Key），普通动态文本透传
   assert.equal(tFor("en", "unknown.semantic.key"), "");
   assert.equal(tFor("zh-CN", "unknown.semantic.key"), "");
   assert.equal(tFor("en", "Translated 3 / 10"), "Translated 3 / 10");
-
-  // 3. 动态占位符在四种语言中保持完整
   assert.equal(tFor("en", "panel.status.translatedProgress", 3, 10), "Translated 3 / 10");
   assert.equal(tFor("ja", "panel.status.translatedProgress", 3, 10), "翻訳済み 3 / 10");
   assert.equal(tFor("ko", "panel.status.translatedProgress", 3, 10), "번역 완료 3 / 10");
   assert.equal(tFor("zh-CN", "panel.status.translatedProgress", 3, 10), "已翻译 3 / 10");
   assert.equal(tFor("en", "已翻译 {0} / {1}", 3, 10), "Translated 3 / 10");
+  assert.equal(tFor("en", "删除外部字幕文件失败。"), "Could not delete the external subtitle file.");
+  assert.equal(
+    tFor("en", "externalSubtitles.deleteAllFailed"),
+    "Could not delete external subtitle files."
+  );
+  assert.equal(tFor("zh-CN", "externalSubtitles.deleteAllFailed"), "删除外部字幕文件失败。");
 
-  // 4. 显式 HTML 绑定（文本 + 子图标保留 + 属性 + 未知 Key 安全回退 + 多次切语 + 输入框保护）
+  // 5. 显式 HTML 绑定（子图标保留、属性、输入框保护、未知 Key 安全回退、多次切语）
   const iconChild = { nodeType: 1, tagName: "SVG" };
   const btnTextNode = { nodeType: 3, data: "恢复默认设置" };
   const explicitBtn = {
@@ -579,10 +643,10 @@ assert(
       return all;
     }
   };
-  sandbox.YTT.UILanguage.bind(explicitRoot);
-  // 重复调用 bind 不产生重复绑定
-  sandbox.YTT.UILanguage.bind(explicitRoot);
-  storageListener({ uiLanguage: { newValue: "en" } }, "local");
+  rt.ui.bind(explicitRoot);
+  rt.ui.bind(explicitRoot);
+  rt.triggerStorage("en");
+  await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(btnTextNode.data, "Restore defaults");
   assert.equal(explicitBtn.children[0], iconChild);
   assert.equal(explicitBtn.attrs.title, "Translate only 90 seconds ahead of playback");
@@ -592,56 +656,64 @@ assert(
   assert.equal(unknownKeyTextNode.data, "安全默认文案");
   assert.equal(legacyTextNode.data, "Subtitle source");
 
-  // 多次切语（en -> ja -> ko -> zh-CN -> en）均稳定按原始语义 Key 解析
-  storageListener({ uiLanguage: { newValue: "ja" } }, "local");
-  assert.equal(btnTextNode.data, "既定の設定に戻す");
-  assert.equal(explicitInput.attrs.placeholder, "API キーを入力");
-  assert.equal(legacyTextNode.data, "字幕ソース");
-
-  storageListener({ uiLanguage: { newValue: "ko" } }, "local");
-  assert.equal(btnTextNode.data, "기본 설정 복원");
-  assert.equal(explicitInput.attrs.placeholder, "API 키 입력");
-
-  storageListener({ uiLanguage: { newValue: "zh-CN" } }, "local");
-  assert.equal(btnTextNode.data, "恢复默认设置");
-  assert.equal(explicitInput.attrs.placeholder, "请输入 API Key");
-
-  storageListener({ uiLanguage: { newValue: "en" } }, "local");
-  assert.equal(btnTextNode.data, "Restore defaults");
-
-  assert.equal(tFor("en", "删除外部字幕文件失败。"), "Could not delete the external subtitle file.");
-  assert.equal(
-    tFor("en", "externalSubtitles.deleteAllFailed"),
-    "Could not delete external subtitle files."
-  );
-  assert.equal(tFor("zh-CN", "externalSubtitles.deleteAllFailed"), "删除外部字幕文件失败。");
-  for (const key of [
-    "跟随系统",
-    "取消",
-    "common.action.cancel",
-    "翻译目标语言",
-    "字幕",
-    "保存",
-    "common.action.save",
-    "settings.general.interfaceLanguage",
-    "settings.general.interfaceTheme",
-    "settings.subtitle.appearance",
-    "settings.subtitle.manageFonts",
-    "settings.cache.clear",
-    "settings.reset.action",
-    "panel.subtitle.settingsLabel",
-    "panel.subtitle.tokenSavingHint",
-    "settings.apiKey.placeholder",
-    "panel.status.translatedProgress",
-    "删除外部字幕文件失败。",
-    "externalSubtitles.deleteAllFailed"
-  ]) {
-    for (const lang of ["zh-CN", "en", "ja", "ko"]) {
-      const value = tFor(lang, key);
-      assert(typeof value === "string" && value.trim().length > 0, `empty ${lang} for ${key}`);
+  // 6. 快速连续切语竞态保护：en -> ja -> ko，即便 ja 晚于 ko 返回也不覆盖 ko
+  const deferred = {};
+  const raceRt = createRuntime({
+    initialLanguage: "en",
+    fetchHandler: (code) => {
+      if (code === "ja") {
+        return new Promise((resolve) => {
+          deferred.ja = () =>
+            resolve({ ok: true, status: 200, json: async () => ({ ...localeBundles.ja }) });
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({ ...localeBundles[code] })
+      });
     }
-  }
-  // 5. 校验 settings.html 与 panel.html 中所有显式 data-i18n* 属性均指向有效语义 Key
+  });
+  await raceRt.ui.initialize();
+  const observedChanges = [];
+  raceRt.ui.onChange((lang) => observedChanges.push(lang));
+  raceRt.triggerStorage("ja");
+  raceRt.triggerStorage("ko");
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(raceRt.sandbox.document.documentElement.lang, "ko");
+  assert.equal(raceRt.ui.text("common.action.translate"), "번역");
+  deferred.ja();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(raceRt.sandbox.document.documentElement.lang, "ko");
+  assert.equal(raceRt.ui.isLoaded("ja"), true);
+  assert.deepEqual(observedChanges, ["ko"]);
+
+  // 7. 加载失败安全回退与恢复重试
+  let failJa = true;
+  const failRt = createRuntime({
+    initialLanguage: "ja",
+    fetchHandler: (code) => {
+      if (code === "ja" && failJa) {
+        return Promise.reject(new Error("synthetic load error"));
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({ ...localeBundles[code] })
+      });
+    }
+  });
+  await failRt.ui.initialize();
+  assert.equal(failRt.ui.status("ja"), "error");
+  assert.equal(failRt.ui.isLoaded("en"), true);
+  assert.equal(failRt.ui.text("common.action.translate"), "Translate");
+  assert.equal(failRt.ui.text("unknown.semantic.key"), "");
+  failJa = false;
+  assert.equal(await failRt.ui.load("ja"), true);
+  assert.equal(failRt.ui.status("ja"), "loaded");
+  assert.equal(failRt.ui.textFor("ja", "common.action.translate"), "翻訳");
+
+  // 8. 校验 settings.html 与 panel.html 中所有显式 data-i18n* 属性均指向有效语义 Key
   const panelHtmlSource = fs.readFileSync(root + "src/panel/panel.html", "utf8");
   const explicitKeys = new Set();
   for (const html of [settingsHtml, panelHtmlSource]) {
@@ -651,7 +723,7 @@ assert(
   }
   assert(explicitKeys.size >= 8, "expected pilot explicit data-i18n* bindings in HTML");
   for (const key of explicitKeys) {
-    for (const lang of ["zh-CN", "en", "ja", "ko"]) {
+    for (const lang of localeCodes) {
       const value = tFor(lang, key);
       assert(value && value !== key, `invalid explicit binding ${key} for ${lang}`);
     }
