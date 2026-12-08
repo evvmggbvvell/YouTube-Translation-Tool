@@ -935,10 +935,11 @@
       "外部字幕ファイルをすべて削除しました。",
       "외부 자막 파일을 모두 삭제했습니다."
     ],
-    "删除外部字幕文件失败。": [
+    "externalSubtitles.deleteAllFailed": [
       "Could not delete external subtitle files.",
       "外部字幕ファイルを削除できませんでした。",
-      "외부 자막 파일을 삭제하지 못했습니다."
+      "외부 자막 파일을 삭제하지 못했습니다.",
+      "删除外部字幕文件失败。"
     ],
     "操作超时，无法确认外部字幕清理结果。": [
       "The request timed out. The external subtitle cleanup result is unconfirmed.",
@@ -956,7 +957,6 @@
       "캐시 사용량을 가져올 수 없음"
     ],
     "已使用 {0} MB": ["{0} MB used", "{0} MB 使用中", "{0} MB 사용 중"],
-    翻译目标语言: ["Target language", "翻訳先の言語", "번역 대상 언어"],
     "此模型暂未接入，请选择 DeepSeek 进行翻译。": [
       "This model is not available yet. Select DeepSeek to translate.",
       "このモデルはまだ利用できません。翻訳するには DeepSeek を選択してください。",
@@ -1042,8 +1042,7 @@
     网络请求失败: ["Network request failed", "ネットワークエラー", "네트워크 요청 실패"],
     请求超时: ["Request timed out", "リクエストがタイムアウトしました", "요청 시간이 초과되었습니다"],
     通用: ["General", "一般", "일반"],
-    翻译: ["Translation", "翻訳", "번역"],
-    字幕: ["Subtitles", "字幕", "자막"],
+    "noun.translation": ["Translation", "翻訳", "번역", "翻译"],
     页面翻译: ["Page translation", "ページ翻訳", "페이지 번역"],
     评论与交流: ["Comments & chat", "コメントと交流", "댓글 및 소통"],
     直播与回放: ["Live & replay", "ライブとリプレイ", "실시간 및 다시보기"],
@@ -1117,7 +1116,6 @@
       "YouTube 탭이 감지되지 않았습니다"
     ],
     "共 {0} 条日志": ["{0} log entries", "{0} 件のログ", "로그 {0}개"],
-    跟随系统: ["Follow system", "システムに従う", "시스템 설정 따름"],
     语言与外观: ["Language & appearance", "言語と外観", "언어 및 모양"],
     悬浮按钮: ["Floating button", "フローティングボタン", "플로팅 버튼"],
     宽屏布局: ["Wide layout", "ワイドレイアウト", "넓은 화면 레이아웃"],
@@ -1226,8 +1224,6 @@
       "今回の翻訳指示を入力...",
       "이번 번역 지침 입력..."
     ],
-    取消: ["Cancel", "キャンセル", "취소"],
-    保存: ["Save", "保存", "저장"],
     接收目标语言: ["Target language", "受信対象言語", "수신 대상 언어"],
     默认开启聊天翻译: [
       "Enable chat translation by default",

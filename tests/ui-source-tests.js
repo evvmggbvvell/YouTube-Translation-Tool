@@ -457,6 +457,56 @@ assert(
   // 未匹配带空格的自由文本不会被误绑定
   assert.equal(attrEl.attrs.title, "  恢复\n    默认设置  ");
   assert.equal(wrappedAttrEl.attrs["aria-label"], "  打开\n    扩展设置  ");
+
+  // I18N-04: 词典零重复键与语义冲突回归（动词 Translate vs 名词 Translation、单复数删除失败等）
+  const stringsStart = uiLanguage.indexOf("var strings = {");
+  const stringsEnd = uiLanguage.indexOf("};\n  var bindings", stringsStart);
+  const seenKeys = new Set();
+  const duplicateKeys = [];
+  for (const line of uiLanguage.slice(stringsStart, stringsEnd).split("\n")) {
+    const m = line.match(/^    (?:"((?:[^"\\]|\\.)+)"|([^:\s"]+?)):/);
+    if (!m) {
+      continue;
+    }
+    const key = m[1] !== undefined ? JSON.parse(`"${m[1]}"`) : m[2];
+    if (seenKeys.has(key)) {
+      duplicateKeys.push(key);
+    }
+    seenKeys.add(key);
+  }
+  assert.deepEqual(duplicateKeys, [], "ui-language.js must not contain duplicate keys");
+
+  const tFor = sandbox.YTT.UILanguage.textFor;
+  assert.equal(tFor("en", "翻译"), "Translate");
+  assert.equal(tFor("ja", "翻译"), "翻訳");
+  assert.equal(tFor("ko", "翻译"), "번역");
+  assert.equal(tFor("zh-CN", "翻译"), "翻译");
+
+  assert.equal(tFor("en", "noun.translation"), "Translation");
+  assert.equal(tFor("ja", "noun.translation"), "翻訳");
+  assert.equal(tFor("ko", "noun.translation"), "번역");
+  assert.equal(tFor("zh-CN", "noun.translation"), "翻译");
+
+  assert.equal(tFor("en", "删除外部字幕文件失败。"), "Could not delete the external subtitle file.");
+  assert.equal(
+    tFor("en", "externalSubtitles.deleteAllFailed"),
+    "Could not delete external subtitle files."
+  );
+  assert.equal(tFor("zh-CN", "externalSubtitles.deleteAllFailed"), "删除外部字幕文件失败。");
+  for (const key of [
+    "跟随系统",
+    "取消",
+    "翻译目标语言",
+    "字幕",
+    "保存",
+    "删除外部字幕文件失败。",
+    "externalSubtitles.deleteAllFailed"
+  ]) {
+    for (const lang of ["zh-CN", "en", "ja", "ko"]) {
+      const value = tFor(lang, key);
+      assert(typeof value === "string" && value.trim().length > 0, `empty ${lang} for ${key}`);
+    }
+  }
   console.log("UI source tests passed");
 })().catch((error) => {
   console.error(error);

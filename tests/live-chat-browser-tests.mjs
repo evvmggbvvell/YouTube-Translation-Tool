@@ -474,7 +474,7 @@ export async function testLiveChat({
     const switchUiLanguage = (uiLanguage) =>
       readWorker(`chrome.storage.local.set({uiLanguage:${JSON.stringify(uiLanguage)}})`);
     await switchUiLanguage("en");
-    await checkAction(translate, "en translate", "Translation");
+    await checkAction(translate, "en translate", "Translate");
     await read(`${node("#send-button")}.hidden = false; true`);
     await switchUiLanguage("ko");
     await checkAction(translate, "ko send visible", "번역", sendButton);
@@ -483,7 +483,7 @@ export async function testLiveChat({
     await read(`${node("#input-area")}.style.width = "376px"; true`);
     await read(`${node("#send-button")}.hidden = true; true`);
     await switchUiLanguage("en");
-    await checkAction(translate, "en translate again", "Translation");
+    await checkAction(translate, "en translate again", "Translate");
     const world = await readContent();
     await world(`globalThis.fixtureCopies = [];
       globalThis.failFixtureCopy = false;
@@ -530,7 +530,7 @@ export async function testLiveChat({
       emptyByLocale[locale] = await layout();
     }
     await switchUiLanguage("en");
-    await checkAction(translate, "en empty", "Translation");
+    await checkAction(translate, "en empty", "Translate");
     const noTranslation = await layout();
     assert.equal(noTranslation.preview.height, 0);
     await click(translate);

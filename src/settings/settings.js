@@ -654,7 +654,7 @@
     "deleteExternalFeedback",
     YTT.Messages.EXTERNAL_SUBTITLE_DELETE_ALL,
     "已删除所有外部字幕文件。",
-    "删除外部字幕文件失败。",
+    "externalSubtitles.deleteAllFailed",
     {
       title: "删除全部外部字幕？",
       description: "将永久删除全部外部字幕文件、视频关联、时间轴校准及对应译文。",
