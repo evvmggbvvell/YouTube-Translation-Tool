@@ -565,5 +565,6 @@
   "pageTranslation.titles.skippedCount": "Skipped: {0}",
   "pageTranslation.titles.translatedCount": "Titles translated: {0}",
   "pageTranslation.titles.unchangedCount": "No translation needed: {0}",
-  "pageTranslation.titles.unresolvedCount": "To retry: {0}"
+  "pageTranslation.titles.unresolvedCount": "To retry: {0}",
+  "comment.action.retryTranslation": "Translation failed · Retry"
 }

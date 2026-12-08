@@ -565,5 +565,6 @@
   "pageTranslation.titles.skippedCount": "건너뜀 {0}개",
   "pageTranslation.titles.translatedCount": "제목 {0}개 번역 완료",
   "pageTranslation.titles.unchangedCount": "번역 불필요 {0}개",
-  "pageTranslation.titles.unresolvedCount": "재시도 대기 {0}개"
+  "pageTranslation.titles.unresolvedCount": "재시도 대기 {0}개",
+  "comment.action.retryTranslation": "번역 실패 · 다시 시도"
 }

@@ -93,6 +93,7 @@ async function launchChrome() {
           arg === "--composer-prompt-settings-only" ||
           arg === "--comment-composer-prompt-only" ||
           arg === "--shorts-comments-only" ||
+          arg === "--channel-home-posts-only" ||
           arg === "--live-global-language-only" ||
           arg === "--cache-management-settings-only" ||
           arg === "--settings-2a-only" ||
@@ -1162,6 +1163,7 @@ async function testShortsComments(page, worker) {
   }
 
   const preferences = {
+    uiLanguage: "zh-CN",
     commentDisplayMode: "replace",
     commentTargetLanguage: "zh-CN",
     commentBatchSize: 20,
@@ -1265,6 +1267,25 @@ async function testShortsComments(page, worker) {
     await read(`${view("main")}.querySelector("button").click(); true`);
     assert.equal(await read(`${original}.innerText`), "Short main");
     assert.equal(await read(`${view("main")}.querySelector("button").textContent`), "显示译文");
+    await read(`window.shortsOriginalToggle = ${view("main")}.querySelector("button"); true`);
+    for (const [locale, label] of [
+      ["en", "Show translation"],
+      ["ja", "翻訳を表示"],
+      ["ko", "번역 보기"],
+      ["zh-CN", "显示译文"]
+    ]) {
+      await workerRead(`chrome.storage.local.set({ uiLanguage: "${locale}" })`);
+      await until(() => read(`shortsOriginalToggle.textContent === ${JSON.stringify(label)}`));
+      assert.equal(
+        await read(`${view("main")}.querySelector("button") === shortsOriginalToggle`),
+        true
+      );
+      assert.equal(await read(`${original}.innerText`), "Short main");
+      assert.equal(
+        await read(`${comment("main")}.querySelector("ytd-expander").hasAttribute("collapsed")`),
+        false
+      );
+    }
     await read(`${view("main")}.querySelector("button").click(); true`);
     assert.equal(await read(`getComputedStyle(${original}).visibility`), "hidden");
     await click();
@@ -1276,6 +1297,12 @@ async function testShortsComments(page, worker) {
     await read('document.querySelector("#fixture-replies").hidden = false; true');
     await expectFeedback("已翻译 1/20 · 1 条失败 · 继续滚动可翻译更多");
     assert.equal(await read(`${view("reply")}.dataset.phase`), "error");
+    await read(`window.shortsRetry = ${view("reply")}.querySelector("button"); true`);
+    await workerRead('chrome.storage.local.set({ uiLanguage: "en" })');
+    await until(() => read('shortsRetry.textContent === "Translation failed · Retry"'));
+    assert.equal(await read(`${view("reply")}.querySelector("button") === shortsRetry`), true);
+    await workerRead('chrome.storage.local.set({ uiLanguage: "zh-CN" })');
+    await until(() => read('shortsRetry.textContent === "翻译失败 · 重试"'));
     await read(`${view("reply")}.querySelector("button").click(); true`);
     await until(() => read(`${text("reply")} === "翻訳 Short reply"`));
     assert.equal(await read(`${view("reply")}.previousElementSibling.id`), "content-text");
@@ -1434,6 +1461,14 @@ async function testShortsComments(page, worker) {
     );
     await click();
     await until(() => workerRead('typeof releaseLanguageComment === "function"'));
+    await read(`window.pendingCommentText = ${view("language-held")}.firstChild; true`);
+    await workerRead('chrome.storage.local.set({ uiLanguage: "en" })');
+    await until(() => read('pendingCommentText.data === "Translating"'));
+    assert.equal(await read(`${view("language-held")}.firstChild === pendingCommentText`), true);
+    assert.equal(await read(text("main")), "翻訳 Short main");
+    assert.equal(await requestCount(), 51);
+    await workerRead('chrome.storage.local.set({ uiLanguage: "zh-CN" })');
+    await until(() => read('pendingCommentText.data === "翻译中"'));
     await workerRead('chrome.storage.local.set({ targetLanguage: "fr" })');
     await until(() => read(`!${view("main")} && !${view("language-held")}`));
     await workerRead("releaseLanguageComment(); true");

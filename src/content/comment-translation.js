@@ -455,6 +455,37 @@
     };
   }
 
+  function syncLabel(state) {
+    const { phase, code } = state.job;
+    const label = phase === "pending" ? state.view.firstChild : state.view.querySelector("button");
+    if (!label) {
+      return;
+    }
+    const locale = YTT.UILanguage;
+    const text =
+      phase === "pending"
+        ? locale?.text("common.status.translating") || "Translating"
+        : phase === "error"
+          ? locale?.text("comment.action.retryTranslation") || "Translation failed · Retry"
+          : state.showOriginal
+            ? locale?.text("common.action.showTranslation") || "Show translation"
+            : locale?.text("common.action.showOriginal") || "Show original";
+    if (label.textContent !== text) {
+      label.textContent = text;
+    }
+    if (phase === "error") {
+      label.title = YTT.Utils.localTranslationError(code);
+    }
+  }
+
+  function refreshUILanguage() {
+    for (const state of states.values()) {
+      if (state.view.isConnected) {
+        syncLabel(state);
+      }
+    }
+  }
+
   function render(state) {
     const { body, view, job } = state;
     const { phase } = job;
@@ -470,12 +501,10 @@
     view.replaceChildren();
 
     if (phase === "pending") {
-      view.textContent = "正在翻译";
+      view.append(document.createTextNode(""));
     } else if (phase === "error") {
       const retry = document.createElement("button");
       retry.type = "button";
-      retry.textContent = "翻译失败 · 重试";
-      retry.title = YTT.Utils.localTranslationError(job.code);
       retry.addEventListener("click", (event) => {
         event.stopPropagation();
         syncRoute();
@@ -502,7 +531,6 @@
       if (replace) {
         const originalToggle = document.createElement("button");
         originalToggle.type = "button";
-        originalToggle.textContent = state.showOriginal ? "显示译文" : "查看原文";
         originalToggle.addEventListener("click", (event) => {
           event.stopPropagation();
           syncRoute();
@@ -516,6 +544,7 @@
         view.append(originalToggle);
       }
     }
+    syncLabel(state);
     if (state.expander) {
       syncPreview(state);
     }
@@ -946,6 +975,7 @@
 
   YTT.CommentTranslation = {
     translateLoaded,
+    refreshUILanguage,
     hasViewportCandidates: () => {
       syncRoute();
       if (route?.shorts) {

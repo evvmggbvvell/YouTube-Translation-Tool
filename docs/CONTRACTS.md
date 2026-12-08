@@ -232,6 +232,7 @@
 
 ### 评论阅读与社区帖子处理器
 
+- 内容入口在现有设置及语言包通过 revision 检查后调用评论和帖子模块的 `refreshUILanguage()`。该调用只更新已挂载的扩展自有文案，保持当前展开、原译文及在途任务。评论重试的具体 Chrome 本地错误从当前任务错误码按有效界面语言生成。
 - Worker 校验评论的视频或帖子身份及社区帖子的路由键后，分别调用后台的 [comment-translation.js](../src/background/comment-translation.js) 和 [community-post-translation.js](../src/background/community-post-translation.js)。两者负责各自的输入、缓存键和结果。Worker 提供设置读取、共享校验、`requestComment` 和在途请求合并，底层存储由 `YTT.TranslationCache` 管理。
 - 评论使用全局 `targetLanguage` 与通用模型。运行时 `GET_COMMENT_SETTINGS` 的 `commentTargetLanguage` 字段是规范化后的全局语言，历史同名存储键保留并退出复位白名单。评论缓存身份沿用模型、目标语言、视频或帖子、评论 ID 和去掉首尾空白的原文，并遵循评论缓存开关。帖子使用通用目标语言和模型，缓存键包含版本及未经裁剪的占位符正文；搜索结果页（`/results`）与频道首页（`/@...`、`/@.../featured`、`/channel/...`、`/c/...`、`/user/...`，排除 `?lb` 及其他频道标签页）同步经 `YTT.Utils.communityPostRoute` 授权 `LOOKUP_COMMUNITY_POSTS` / `TRANSLATE_COMMUNITY_POST`（含 `#home-content-text` 横向帖子卡片与可选 `truncated` 布尔字段），完整正文复用 `"post"` 键跨页互通，截断预览使用独立 `"post-snippet"` 键防止污染完整正文缓存。查找只返回缓存命中或 `null`，不请求模型。命中与新译文都必须保持 `⟦YSTn⟧` 的原有个数、值和顺序，乱序结果不得写入缓存。
 - 搜索结果的社区帖子在 `CommunityPostTranslation` 的 `syncView()` 统一使用原位覆盖，并保留查看原文和恢复译文。频道首页帖子卡片同样强制原位覆盖译文，不受 `postDisplayMode` 影响，且不挂载 `.ytt-post-translation` 容器或切换按钮（零额外占位、完整继承原生卡片尺寸与截断规则，保留 `edits` 原文快照与跨页共享缓存）。缓存恢复、设置刷新与重新挂载共用该规则。频道社区列表及帖子详情继续采用保存的帖子显示设置，评论与回复沿用自己的显示模式。

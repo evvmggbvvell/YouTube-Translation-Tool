@@ -565,5 +565,6 @@
   "pageTranslation.titles.skippedCount": "スキップ {0} 件",
   "pageTranslation.titles.translatedCount": "タイトルを {0} 件翻訳しました",
   "pageTranslation.titles.unchangedCount": "翻訳不要 {0} 件",
-  "pageTranslation.titles.unresolvedCount": "再試行待ち {0} 件"
+  "pageTranslation.titles.unresolvedCount": "再試行待ち {0} 件",
+  "comment.action.retryTranslation": "翻訳失敗 · 再試行"
 }

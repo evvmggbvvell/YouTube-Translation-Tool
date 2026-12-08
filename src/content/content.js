@@ -315,12 +315,20 @@
     }
     var previous = settings;
     settings = Object.assign({}, settings, response.settings);
-    await YTT.UILanguage?.load?.(settings.uiLanguage);
+    var languageLoaded = await YTT.UILanguage?.load?.(settings.uiLanguage);
+    if (revision !== settingsRevision || pageSuspended) {
+      return false;
+    }
+    if (languageLoaded === false && settings.uiLanguage !== "en") {
+      await YTT.UILanguage.load("en");
+    }
     if (revision !== settingsRevision || pageSuspended) {
       return false;
     }
     YTT.UILanguage?.setLocale?.(settings.uiLanguage);
     playerControls?.setUILanguage(settings.uiLanguage);
+    YTT.CommentTranslation?.refreshUILanguage?.();
+    YTT.CommunityPostTranslation?.refreshUILanguage?.();
     var identityChanged =
       previous.modelId !== settings.modelId ||
       previous.targetLanguage !== settings.targetLanguage ||

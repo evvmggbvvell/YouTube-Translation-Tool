@@ -565,5 +565,6 @@
   "pageTranslation.titles.skippedCount": "{0} 个已跳过",
   "pageTranslation.titles.translatedCount": "已翻译 {0} 个标题",
   "pageTranslation.titles.unchangedCount": "{0} 个无需翻译",
-  "pageTranslation.titles.unresolvedCount": "{0} 个待重试"
+  "pageTranslation.titles.unresolvedCount": "{0} 个待重试",
+  "comment.action.retryTranslation": "翻译失败 · 重试"
 }

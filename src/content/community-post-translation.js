@@ -492,15 +492,28 @@
       syncTextStyle(view);
       syncPreview(view, state);
     }
-    const label = fallback
-      ? fallback.hasAttribute("data-ytt-post-expanded")
-        ? "收起"
-        : "展开"
+    syncToggleLabel(view);
+  }
+
+  function syncToggleLabel(view) {
+    const locale = YTT.UILanguage;
+    const label = view.fallbackClip
+      ? view.fallbackClip.hasAttribute("data-ytt-post-expanded")
+        ? locale?.text("common.action.collapse") || "Show less"
+        : locale?.text("common.action.expand") || "Show more"
       : view.showOriginal
-        ? "显示译文"
-        : "查看原文";
+        ? locale?.text("common.action.showTranslation") || "Show translation"
+        : locale?.text("common.action.showOriginal") || "Show original";
     if (view.toggle.textContent !== label) {
       view.toggle.textContent = label;
+    }
+  }
+
+  function refreshUILanguage() {
+    for (const view of views.values()) {
+      if (view.toggle.isConnected) {
+        syncToggleLabel(view);
+      }
     }
   }
 
@@ -828,7 +841,7 @@
     }
   });
 
-  YTT.CommunityPostTranslation = Object.freeze({ translateLoaded });
+  YTT.CommunityPostTranslation = Object.freeze({ translateLoaded, refreshUILanguage });
   syncRoute();
   refreshSettings();
 })();

@@ -721,7 +721,9 @@ export async function testChannelHomeCommunityPosts({
   await until(() => readSettings('!document.querySelector("#postBatchSize").disabled'));
   await setting("postBatchSize", "20");
   await setting("postDisplayMode", "below");
-  await readWorker(`globalThis.channelHomePostFetches = [];
+  await readWorker(`(async () => {
+    await chrome.storage.local.set({ uiLanguage: "zh-CN", modelId: YTT.Constants.DEEPSEEK_MODEL_ID });
+    globalThis.channelHomePostFetches = [];
     globalThis.fetch = async (url, options) => {
       const body = JSON.parse(options.body);
       const payload = JSON.parse(body.messages[1].content);
@@ -732,7 +734,8 @@ export async function testChannelHomeCommunityPosts({
           message: { content: JSON.stringify({ translation: "译帖 " + payload.post }) }
         }]
       });
-    }; true`);
+    };
+  })()`);
   await until(() =>
     readWorker('getPostSettings().then((s) => s.count === 20 && s.displayMode === "below")')
   );
@@ -918,6 +921,32 @@ export async function testChannelHomeCommunityPosts({
       'document.querySelector(\'[data-fixture="detail-shared"] #content-text\').textContent === "Channel home shared post #music 🎵"'
     )
   );
+  assert.equal(await readWorker("channelHomePostFetches.length"), 5);
+
+  await read(
+    `window.detailPostToggle = document.querySelector('[data-fixture="detail-shared"] .ytt-post-translation > button'); true`
+  );
+  for (const [locale, label] of [
+    ["en", "Show translation"],
+    ["ja", "翻訳を表示"],
+    ["ko", "번역 보기"],
+    ["zh-CN", "显示译文"]
+  ]) {
+    await readWorker(`chrome.storage.local.set({ uiLanguage: "${locale}" })`);
+    await until(() => read(`detailPostToggle.textContent === ${JSON.stringify(label)}`));
+    assert.equal(
+      await read(
+        `document.querySelector('[data-fixture="detail-shared"] .ytt-post-translation > button') === detailPostToggle`
+      ),
+      true
+    );
+    assert.equal(
+      await read(
+        `document.querySelector('[data-fixture="detail-shared"] #content-text').textContent`
+      ),
+      "Channel home shared post #music 🎵"
+    );
+  }
   assert.equal(await readWorker("channelHomePostFetches.length"), 5);
 
   // SPA 跳转至频道 /videos 标签页：不授权、不挂载帖子译文且保持静音
