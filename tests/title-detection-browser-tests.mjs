@@ -97,6 +97,7 @@ async function launchChrome() {
           arg === "--settings-2c-only" ||
           arg === "--settings-2d-only" ||
           arg === "--settings-2f-only" ||
+          arg === "--shared-subtitle-settings-only" ||
           arg === "--settings-select-only"
       )
         ? [
@@ -3406,6 +3407,99 @@ async function main() {
       playerPanelWorld,
       restartWorker
     });
+    return;
+  }
+  if (process.argv.includes("--shared-subtitle-settings-only")) {
+    await evaluate(worker, 'chrome.storage.local.set({ uiLanguage: "zh-CN" })');
+    await command("Page.navigate", { url: youtube + watch }, page);
+    await until(() => read('!!document.getElementById("primary")'));
+    await checkPlayerMenuFrames(page, origin, (expression) => evaluate(worker, expression));
+    await read(`if (document.getElementById("ytt-settings-panel-host")?.inert) {
+      document.getElementById("ytt-player-button").click();
+    } true`);
+    await until(() => read(playerPanelVisible));
+    const readPanel = await playerPanelWorld(page, origin);
+    await readPanel('document.getElementById("openPositionPage").click(); true');
+    const mountTarget = await command("Target.createTarget", { url: "about:blank" });
+    const mountPage = await attach(mountTarget.targetId);
+    const readSettings = (expression) => evaluate(mountPage, expression);
+    try {
+      await command("Page.navigate", { url: origin + "/src/settings/settings.html" }, mountPage);
+      await until(() => readSettings('document.getElementById("captionSize")?.disabled === false'));
+      await readSettings(`document.querySelector('[data-nav="subtitles"]').click(); true`);
+      const update = (id, value) => `(() => {
+        const input = document.getElementById("${id}");
+        input.value = "${value}";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+        return true;
+      })()`;
+      await readSettings(update("positionX", 62));
+      await until(() => readPanel('document.getElementById("positionX").value === "62"'));
+      await readPanel(update("positionY", 77));
+      await until(() => readSettings('document.getElementById("positionY").value === "77"'));
+      await readSettings('document.getElementById("resetPosition").click(); true');
+      await until(() => readPanel('document.getElementById("positionX").value === "50" && document.getElementById("positionY").value === "93"'));
+      const mountResult = await readSettings(`(() => {
+        const root = document.getElementById("subtitleMount");
+        const mount = () => YTT.initializeSubtitlePanel({ root, settingsPage: true });
+        const captions = document.getElementById("captionSize");
+        const snapshot = {
+          groups: [...root.querySelectorAll(".section-group")].map(group => group.querySelector("h2").textContent),
+          playerControls: root.querySelectorAll("#openSourcePage, #exportOriginal, #keyHint").length
+        };
+        const original = mount();
+        snapshot.same = original === mount();
+        original.destroy();
+        const get = chrome.storage.local.get.bind(chrome.storage.local);
+        chrome.storage.local.get = () => new Promise(resolve => window.releaseOldSubtitleRead = resolve);
+        const stale = mount();
+        stale.destroy();
+        chrome.storage.local.get = get;
+        window.remountedSubtitlePanel = mount();
+        snapshot.newInstance = window.remountedSubtitlePanel !== stale && captions.disabled;
+        return snapshot;
+      })()`);
+      assert.deepEqual(mountResult, {
+        groups: ["基本设置", "字幕位置", "字幕外观"],
+        playerControls: 0,
+        same: true,
+        newInstance: true
+      });
+      await until(() => readSettings('document.getElementById("captionSize")?.disabled === false'));
+      const result = await readSettings(`(async () => {
+        document.querySelector('[data-nav="subtitles"]').click();
+        const root = document.getElementById("subtitleMount");
+        const size = root.querySelector("#captionSize");
+        const tokenLabel = root.querySelector("label:has(#tokenSaving)").innerText.trim();
+        const before = size.value;
+        window.releaseOldSubtitleRead({ subtitleAppearance: { enabled: true, size: 38 } });
+        await Promise.resolve();
+        const ignoredOldRead = size.value === before;
+        const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+        const writes = [];
+        chrome.runtime.sendMessage = (message) => {
+          if (message.type === YTT.Messages.UPDATE_SUBTITLE_APPEARANCE) {
+            writes.push(message.patch);
+          }
+          return send(message);
+        };
+        document.getElementById("positionX").value = "51";
+        document.getElementById("positionX").dispatchEvent(new Event("input", { bubbles: true }));
+        window.remountedSubtitlePanel.destroy();
+        size.dispatchEvent(new Event("input", { bubbles: true }));
+        chrome.runtime.sendMessage = send;
+        return { tokenLabel, ignoredOldRead, writes };
+      })()`);
+      assert.deepEqual(result, { tokenLabel: "智能分段省流", ignoredOldRead: true, writes: [{ positionX: 51 }] });
+      await command("Page.navigate", { url: origin + "/src/settings/legacy-settings.html" }, mountPage);
+      await until(() =>
+        readSettings('!!document.querySelector("#subtitlePreview #previewCaptions") && document.getElementById("captionSize")?.disabled === false')
+      );
+      console.log("Shared subtitle groups, remount, pending write and stale-read isolation verified");
+    } finally {
+      await command("Target.closeTarget", { targetId: mountTarget.targetId });
+    }
     return;
   }
   if (process.argv.includes("--subtitle-fonts-only")) {

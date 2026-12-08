@@ -918,3 +918,13 @@ html.player-panel-document:has(.panel[data-view="source"]) {
   flex: 1;
   min-width: 0;
 }
+
+.ytt-shared-core,
+.position-settings > .position-settings,
+#appearanceSettings > .ytt-appearance-options {
+  display: contents;
+}
+
+.ytt-settings-label {
+  display: none;
+}

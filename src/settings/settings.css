@@ -1270,3 +1270,16 @@ html:has(.settings-page) {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.subtitle-mount .ytt-shared-core {
+  display: block;
+}
+
+.settings-page .ytt-shared-core .menu-icon,
+.subtitle-mount .ytt-compact-label {
+  display: none;
+}
+
+.subtitle-mount .ytt-settings-label {
+  display: inline;
+}

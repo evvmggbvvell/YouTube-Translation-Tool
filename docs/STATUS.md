@@ -1,5 +1,9 @@
 # 当前状态
 
+2026-12-08 · 新版设置第四阶段 4A：按模板声明挂载基本设置、位置和外观。共享控制器限制根节点范围，支持销毁、重挂载和待写位置提交。
+
+- 快速门禁及静音 Chrome `--shared-subtitle-settings-only` 通过。覆盖新旧入口、跨入口位置更新与重置、迟到读取隔离、销毁时提交及普通和全屏菜单。较广的 `--player-subtitle-only` 通过原生 CC 回退、状态行、SRT 和菜单操作，随后在既有坐标迁移断言处停止，实站待验证。
+
 2026-12-08 · 新版设置页注释说明文字精简：按用户要求移除 [settings.html](../src/settings/settings.html)、[settings.css](../src/settings/settings.css) 与 [settings.js](../src/settings/settings.js) 中的普通辅助说明文字及 `.info-btn` / `#infoPopover` 气泡机制；保留侧边栏「关于」苹果风格圆形衬线 `i` 图标、固定英文 `Language` 副标签、模型不可用/凭据状态与反馈、`#geminiPrivacyHint`、云端/不可用直播接收警告、`#titleTranslateStatus`、`#composerCustomPromptLocalHint`、缓存用量与 `#cacheTypes`、外部字幕统计与清理反馈、`#resetSettingsDialog`、帮助页正文及关于页核心信息。
 
 - `bash scripts/verify-fast.sh`（含 [ui-source-tests.js](../tests/ui-source-tests.js) 静态边界断言）全部通过。未运行 Chrome 自动化套件、真实 YouTube 或真实模型请求。

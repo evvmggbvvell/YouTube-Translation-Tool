@@ -1164,7 +1164,7 @@
     已关闭: ["Disabled", "無効", "사용 안 함"]
   };
   var bindings = [];
-  var listeners = [];
+  var listeners = new Set();
   var language = YTT.Constants.DEFAULT_UI_LANGUAGE;
 
   function text(source, ...values) {
@@ -1233,7 +1233,10 @@
       }
     },
     onChange: function (listener) {
-      listeners.push(listener);
+      listeners.add(listener);
+      return function () {
+        listeners.delete(listener);
+      };
     }
   });
 })();

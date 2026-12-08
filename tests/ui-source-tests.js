@@ -95,6 +95,14 @@ assert(!settingsHtml.includes('data-nav="developer-tools"'));
 });
 assert(settingsHtml.includes('href="../panel/panel.css"'));
 assert(settings.includes('fetch("../panel/panel.html")'));
+for (const group of ["core", "position", "appearance"]) {
+  assert(panelHtml.includes(`data-ytt-shared-group="${group}"`));
+}
+assert(settings.includes("data-ytt-shared-group"));
+assert(!settings.includes("label:has(#tokenSaving)"));
+assert(!settings.includes('querySelectorAll("[data-player-only]'));
+assert(panel.includes("chrome.storage.onChanged.removeListener(storageChanged)"));
+
 assert(
   settings.includes(
     "initializeSubtitlePanel({\n      root: subtitleMount,\n      settingsPage: true,\n      showSettingsError: showError,\n      confirmCustomFontRemoval\n    })"
@@ -230,29 +238,20 @@ assert(
     !settingsHtml.includes("previewCaptions") &&
     !settingsHtml.includes('name="scene"')
 );
+assert(legacyHtml.includes('id="subtitlePreviewTemplate"') && legacyHtml.includes('name="scene"'));
+assert(panel.includes("listen(elements.retrySession,") && panel.includes("RETRY_CURRENT_SESSION"));
 assert(
-  legacyHtml.includes('id="subtitlePreviewTemplate"') && legacyHtml.includes('name="scene"')
+  panel.includes("listen(elements.exportOriginal,") && panel.includes("EXPORT_ORIGINAL_SUBTITLES")
 );
 assert(
-  panel.includes("elements.retrySession.addEventListener") &&
-    panel.includes("RETRY_CURRENT_SESSION")
-);
-assert(
-  panel.includes("elements.exportOriginal.addEventListener") &&
-    panel.includes("EXPORT_ORIGINAL_SUBTITLES")
-);
-assert(
-  panel.includes("elements.exportTranslated.addEventListener") &&
+  panel.includes("listen(elements.exportTranslated,") &&
     panel.includes("EXPORT_TRANSLATED_SUBTITLES")
 );
 assert(/value\.currentCoverageEndMs > 0 &&\s+value\.captionsAvailable/.test(panel));
 assert(/\[data-theme="dark"\]/.test(panelCss) && /overflow-y:\s*auto/.test(panelCss));
 assert(panelHtml.includes('id="stylePanelView" class="panel-view" hidden'));
 assert(panelHtml.includes('id="positionPanelView" class="panel-view" hidden'));
-assert(
-  settings.includes("[data-player-only]") &&
-    legacyJs.includes('source.querySelectorAll("[data-player-only]")')
-);
+assert(legacyJs.includes('source.querySelectorAll("[data-player-only]")'));
 assert(panelCss.includes(".player-panel-document") && panelCss.includes(".player-panel .menu-row"));
 assert.equal(JSON.parse(manifest).action.default_popup, undefined);
 assert.deepStrictEqual(JSON.parse(manifest).options_ui, {

@@ -109,6 +109,8 @@
   }
 
   function mount(group, legend, onRefresh, confirmCustomFontRemoval) {
+    const lifecycle = new AbortController();
+    const { signal } = lifecycle;
     const region = element("div", null, "ytt-font-manager");
     region.id = "ytt-font-manager";
     region.hidden = true;
@@ -157,6 +159,9 @@
     let notice = "";
 
     function feedback(key) {
+      if (signal.aborted) {
+        return;
+      }
       notice = key;
       message.textContent = key ? t(key) : "";
     }
@@ -224,6 +229,9 @@
     }
 
     async function remove(id) {
+      if (signal.aborted) {
+        return;
+      }
       try {
         const result = await chrome.runtime.sendMessage({
           type: YTT.Messages.DELETE_SUBTITLE_FONT,
@@ -252,7 +260,7 @@
         await install(await selected.arrayBuffer(), null, selected.name, signal);
       });
     });
-    window.addEventListener("pagehide", () => active?.controller.abort());
+    window.addEventListener("pagehide", () => active?.controller.abort(), { signal });
 
     let progress;
     function updateProgress() {
@@ -365,6 +373,9 @@
     }
 
     function render() {
+      if (signal.aborted) {
+        return;
+      }
       toggle.textContent = t("管理字体");
       title.textContent = t("自定义字体");
       choose.textContent = t("＋ 导入");
@@ -377,6 +388,12 @@
     }
 
     return {
+      destroy() {
+        lifecycle.abort();
+        active?.controller.abort();
+        toggle.remove();
+        region.remove();
+      },
       update(current) {
         entries = current;
         if (editing && !entries.some((entry) => entry.id === editing.id)) {

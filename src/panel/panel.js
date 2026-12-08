@@ -1,13 +1,27 @@
 "use strict";
 
+var subtitlePanelInstances = new WeakMap();
+
 YTT.initializeSubtitlePanel = function ({
   root = document,
   settingsPage = false,
   showSettingsError,
   confirmCustomFontRemoval
 } = {}) {
+  var queryRoot = root;
+  var current = subtitlePanelInstances.get(queryRoot);
+  if (current) {
+    return current;
+  }
+  var lifecycle = new AbortController();
+  var signal = lifecycle.signal;
+  function listen(target, type, listener, options) {
+    target?.addEventListener(type, listener, { ...options, signal });
+  }
+  function onLanguageChange(listener) {
+    signal.addEventListener("abort", YTT.UILanguage.onChange(listener), { once: true });
+  }
   var elements = {};
-  var queryRoot = root || document;
   [
     "enabled",
     "tokenSaving",
@@ -73,20 +87,18 @@ YTT.initializeSubtitlePanel = function ({
     "cancelRemoveExternal",
     "confirmRemoveExternal"
   ].forEach(function (id) {
-    elements[id] = queryRoot.querySelector("#" + id) || document.getElementById(id);
+    elements[id] = queryRoot.querySelector("#" + id);
   });
   var panelRoot = queryRoot.classList?.contains("panel")
     ? queryRoot
-    : queryRoot.querySelector(".panel") || document.querySelector(".panel");
+    : queryRoot.querySelector(".panel");
   var writes = YTT.SettingsWrites,
     resetRevision = 0,
     prefs = YTT.SubtitleAppearance,
     appearance = prefs.defaults,
     appearanceRevision = 0,
     appearancePending = false;
-  var previewCaptions = settingsPage
-    ? queryRoot.querySelector("#previewCaptions") || document.getElementById("previewCaptions")
-    : null;
+  var previewCaptions = settingsPage ? queryRoot.querySelector("#previewCaptions") : null;
   var fontGroup = queryRoot.querySelector(".ytt-font-choice");
   var fontSegments = fontGroup?.querySelector(".ytt-font-segments");
   var installedFonts = [];
@@ -179,7 +191,7 @@ YTT.initializeSubtitlePanel = function ({
     } catch (error) {
       entries = [];
     }
-    if (revision === fontRevision) {
+    if (!signal.aborted && revision === fontRevision) {
       installedFonts = entries;
       renderFonts();
       fontManager?.update(entries);
@@ -187,29 +199,28 @@ YTT.initializeSubtitlePanel = function ({
     }
   }
 
-  fontSegments?.addEventListener("change", function (event) {
+  listen(fontSegments, "change", function (event) {
     if (event.target.name === "font" && event.target.checked) {
       changeAppearance({ font: event.target.value });
     }
   });
   if (fontSegments) {
-    YTT.UILanguage.onChange(function () {
+    onLanguageChange(function () {
       renderFonts();
       fontManager?.languageChanged();
     });
-    window.addEventListener("focus", refreshFonts);
-    elements.openStylePage?.addEventListener("click", refreshFonts);
+    listen(window, "focus", refreshFonts);
+    listen(elements.openStylePage, "click", refreshFonts);
   }
 
   var positionSliders = ["positionX", "positionY"].map(function (key) {
     return {
       key: key,
-      input: queryRoot.querySelector("#" + key) || document.getElementById(key),
-      number: queryRoot.querySelector("#" + key + "Value") || document.getElementById(key + "Value")
+      input: queryRoot.querySelector("#" + key),
+      number: queryRoot.querySelector("#" + key + "Value")
     };
   });
-  var resetPosition =
-      queryRoot.querySelector("#resetPosition") || document.getElementById("resetPosition"),
+  var resetPosition = queryRoot.querySelector("#resetPosition"),
     positionPatch = null,
     positionTimer = null;
   var coreDefaults = YTT.Constants.normalizeCoreSubtitleSettings();
@@ -260,6 +271,9 @@ YTT.initializeSubtitlePanel = function ({
   };
 
   function showActionNotice(message, error, action) {
+    if (signal.aborted) {
+      return;
+    }
     clearTimeout(noticeTimer);
     actionNotice = {
       message: message,
@@ -280,6 +294,9 @@ YTT.initializeSubtitlePanel = function ({
   }
 
   function reportSettingsError(message) {
+    if (signal.aborted) {
+      return;
+    }
     if (settingsPage) {
       showSettingsError(message);
     } else {
@@ -289,11 +306,12 @@ YTT.initializeSubtitlePanel = function ({
 
   async function sendToPage(message) {
     var host = await tab;
-    if (!host || !host.ok) {
+    if (signal.aborted || !host || !host.ok) {
       return null;
     }
     try {
-      return await chrome.tabs.sendMessage(host.tabId, message);
+      var result = await chrome.tabs.sendMessage(host.tabId, message);
+      return signal.aborted ? null : result;
     } catch (error) {
       return null;
     }
@@ -317,6 +335,9 @@ YTT.initializeSubtitlePanel = function ({
     });
   }
   function paintPreview() {
+    if (signal.aborted) {
+      return;
+    }
     var preview = elements.subtitlePreview;
     if (!preview || !previewCaptions) {
       return;
@@ -359,7 +380,7 @@ YTT.initializeSubtitlePanel = function ({
     if (radio.name === "color") {
       radio.nextElementSibling.style.setProperty("--swatch", prefs.colors[radio.value]);
     }
-    radio.addEventListener("change", function () {
+    listen(radio, "change", function () {
       if (radio.checked) {
         changeAppearance({
           [radio.name]: radio.name === "weight" ? Number(radio.value) : radio.value
@@ -407,7 +428,7 @@ YTT.initializeSubtitlePanel = function ({
     }
   }
   async function changeAppearance(patch, generation = resetRevision) {
-    if (generation !== resetRevision) {
+    if (signal.aborted || generation !== resetRevision) {
       return;
     }
     var revision = ++appearanceRevision;
@@ -424,11 +445,11 @@ YTT.initializeSubtitlePanel = function ({
         reportSettingsError("字幕外观保存失败，请重试");
       }
     } catch (error) {
-      if (revision === appearanceRevision) {
+      if (!signal.aborted && revision === appearanceRevision) {
         reportSettingsError("字幕外观保存失败，请重试");
       }
     } finally {
-      if (revision === appearanceRevision) {
+      if (!signal.aborted && revision === appearanceRevision) {
         appearancePending = false;
         refreshAppearance();
       }
@@ -438,7 +459,12 @@ YTT.initializeSubtitlePanel = function ({
     var revision = appearanceRevision;
     try {
       var stored = await chrome.storage.local.get(prefs.key);
-      if (!appearancePending && !positionPatch && revision === appearanceRevision) {
+      if (
+        !signal.aborted &&
+        !appearancePending &&
+        !positionPatch &&
+        revision === appearanceRevision
+      ) {
         appearance = prefs.normalize(stored[prefs.key]);
         renderAppearance();
       }
@@ -453,7 +479,7 @@ YTT.initializeSubtitlePanel = function ({
       .catch(function () {
         return null;
       });
-    if (request === keyRequest && runtime && runtime.ok) {
+    if (!signal.aborted && request === keyRequest && runtime && runtime.ok) {
       runtimeModelId = runtime.settings.modelId || YTT.Constants.CHROME_LOCAL_MODEL_ID;
       runtimeTargetLanguage = runtime.settings.targetLanguage || YTT.Constants.TARGET_LANGUAGE;
       elements.keyHint.hidden =
@@ -822,7 +848,7 @@ YTT.initializeSubtitlePanel = function ({
     }
   }
   function downloadSrt(result) {
-    if (!result || !result.ok || typeof result.srt !== "string") {
+    if (signal.aborted || !result || !result.ok || typeof result.srt !== "string") {
       return false;
     }
     var blob = new Blob(["\uFEFF" + result.srt], { type: "application/x-subrip;charset=utf-8" }),
@@ -849,6 +875,9 @@ YTT.initializeSubtitlePanel = function ({
       type: YTT.Messages.EXPORT_TRANSLATED_SUBTITLES,
       mode: mode || ""
     });
+    if (signal.aborted) {
+      return;
+    }
     if (result && result.code === YTT.Messages.PARTIAL_TRANSLATION) {
       if (actionNotice?.action === "translated-export") {
         clearActionNotice();
@@ -873,7 +902,7 @@ YTT.initializeSubtitlePanel = function ({
   }
 
   if (!settingsPage && elements.openSettings) {
-    elements.openSettings.addEventListener("click", function () {
+    listen(elements.openSettings, "click", function () {
       chrome.runtime
         .sendMessage({ type: YTT.Messages.OPEN_EXTENSION_SETTINGS })
         .then(function (response) {
@@ -886,13 +915,13 @@ YTT.initializeSubtitlePanel = function ({
         });
     });
   }
-  elements.customAppearance.addEventListener("change", function () {
+  listen(elements.customAppearance, "change", function () {
     changeAppearance({ enabled: elements.customAppearance.checked });
   });
-  elements.captionShadow.addEventListener("change", function () {
+  listen(elements.captionShadow, "change", function () {
     changeAppearance({ shadow: elements.captionShadow.checked });
   });
-  elements.captionSize.addEventListener("input", function () {
+  listen(elements.captionSize, "input", function () {
     changeAppearance({ size: Number(elements.captionSize.value) });
   });
   function flushPosition() {
@@ -914,13 +943,13 @@ YTT.initializeSubtitlePanel = function ({
     }
   }
   positionSliders.forEach(function (slider) {
-    slider.input.addEventListener("input", function () {
+    listen(slider.input, "input", function () {
       var next = Math.round(Number(slider.input.value) * 10) / 10 || 0;
       slider.number.value = formatPosition(next);
       queuePosition(slider.key, next);
     });
-    slider.input.addEventListener("change", flushPosition);
-    slider.number.addEventListener("input", function () {
+    listen(slider.input, "change", flushPosition);
+    listen(slider.number, "input", function () {
       var raw = slider.number.value.trim();
       if (raw === "" || slider.number.validity?.badInput) {
         return;
@@ -947,10 +976,10 @@ YTT.initializeSubtitlePanel = function ({
         slider.input.value = String(appearance[slider.key]);
       }
     }
-    slider.number.addEventListener("change", commitNumberInput);
-    slider.number.addEventListener("blur", commitNumberInput);
+    listen(slider.number, "change", commitNumberInput);
+    listen(slider.number, "blur", commitNumberInput);
   });
-  resetPosition.addEventListener("click", function () {
+  listen(resetPosition, "click", function () {
     positionPatch = null;
     clearTimeout(positionTimer);
     positionTimer = null;
@@ -959,12 +988,12 @@ YTT.initializeSubtitlePanel = function ({
       positionY: prefs.defaults.positionY
     });
   });
-  elements.resetAppearance.addEventListener("click", function () {
+  listen(elements.resetAppearance, "click", function () {
     var { enabled, positionVersion, positionX, positionY, scene, ...styles } = prefs.defaults;
     changeAppearance(elements.subtitlePreview ? { ...styles, scene: scene } : styles);
   });
   Object.keys(coreDefaults).forEach(function (key) {
-    elements[key].addEventListener("change", async function () {
+    listen(elements[key], "change", async function () {
       if (!settingsPage && key === "enabled" && elements[key].checked) {
         void prepareLocalSubtitleLanguagePack();
       }
@@ -972,7 +1001,9 @@ YTT.initializeSubtitlePanel = function ({
         var result = await writes.save(resetRevision, { [key]: elements[key].checked });
         if (result.stale) {
           var stored = await chrome.storage.local.get(key);
-          elements[key].checked = YTT.Constants.normalizeCoreSubtitleSettings(stored)[key];
+          if (!signal.aborted) {
+            elements[key].checked = YTT.Constants.normalizeCoreSubtitleSettings(stored)[key];
+          }
         }
         if (result.ok && !settingsPage) {
           await refreshStatus();
@@ -983,13 +1014,17 @@ YTT.initializeSubtitlePanel = function ({
     });
   });
   if (!settingsPage) {
-    elements.retrySession.addEventListener("click", async function () {
+    listen(elements.retrySession, "click", async function () {
       void prepareLocalSubtitleLanguagePack();
       var result = await sendToPage({ type: YTT.Messages.RETRY_CURRENT_SESSION });
-      showActionNotice(result?.ok ? "已开始重新翻译" : "无法重新翻译当前视频", !result?.ok, "retry");
+      showActionNotice(
+        result?.ok ? "已开始重新翻译" : "无法重新翻译当前视频",
+        !result?.ok,
+        "retry"
+      );
       await refreshStatus();
     });
-    elements.exportOriginal.addEventListener("click", async function () {
+    listen(elements.exportOriginal, "click", async function () {
       var downloaded = downloadSrt(
         await sendToPage({ type: YTT.Messages.EXPORT_ORIGINAL_SUBTITLES })
       );
@@ -999,30 +1034,30 @@ YTT.initializeSubtitlePanel = function ({
         "original-export"
       );
     });
-    elements.exportTranslated.addEventListener("click", function () {
+    listen(elements.exportTranslated, "click", function () {
       requestTranslated("");
     });
-    elements.exportPartial.addEventListener("click", function () {
+    listen(elements.exportPartial, "click", function () {
       elements.partialDialog.hidden = true;
       requestTranslated("partial");
     });
-    elements.exportFull.addEventListener("click", function () {
+    listen(elements.exportFull, "click", function () {
       elements.partialDialog.hidden = true;
       requestTranslated("full");
     });
-    elements.cancelExport.addEventListener("click", function () {
+    listen(elements.cancelExport, "click", function () {
       elements.partialDialog.hidden = true;
       elements.exportTranslated.focus();
     });
   }
-  YTT.UILanguage.onChange(function () {
+  onLanguageChange(function () {
     paintStatusLine();
     renderSummaries();
     if (partialProgress && elements.dialogProgress) {
       elements.dialogProgress.textContent = t("已翻译 {0} / {1}", ...partialProgress);
     }
   });
-  window.addEventListener("keydown", function (event) {
+  listen(window, "keydown", function (event) {
     if (event.key === "Escape" && elements.partialDialog && !elements.partialDialog.hidden) {
       elements.cancelExport.click();
       return;
@@ -1130,6 +1165,9 @@ YTT.initializeSubtitlePanel = function ({
       });
     }
     function postHeight() {
+      if (signal.aborted) {
+        return;
+      }
       if (!panelVisible || !layoutSession || layoutReadySession !== layoutSession) {
         return;
       }
@@ -1189,6 +1227,9 @@ YTT.initializeSubtitlePanel = function ({
       return t("字幕格式无效，仅支持 SRT 和 VTT。");
     }
     function renderExternalSubtitleView() {
+      if (signal.aborted) {
+        return;
+      }
       if (!elements.externalSubtitlePanelView) {
         return;
       }
@@ -1261,6 +1302,9 @@ YTT.initializeSubtitlePanel = function ({
       return t("未选择");
     }
     function renderSourceTracks() {
+      if (signal.aborted) {
+        return;
+      }
       var isExternalActive = Boolean(latestStatus && latestStatus.sourceType === "external"),
         hasSavedExternal = Boolean(latestStatus && latestStatus.hasSavedExternal);
       if (elements.sourceSummary) {
@@ -1439,64 +1483,64 @@ YTT.initializeSubtitlePanel = function ({
       renderSourceTracks();
     }
 
-    elements.openStylePage.addEventListener("click", function () {
+    listen(elements.openStylePage, "click", function () {
       setActiveView("style", elements.styleBack);
     });
-    elements.openPositionPage.addEventListener("click", function () {
+    listen(elements.openPositionPage, "click", function () {
       setActiveView("position", elements.positionBack);
     });
-    elements.styleBack.addEventListener("click", function () {
+    listen(elements.styleBack, "click", function () {
       setActiveView("main", elements.openStylePage);
     });
-    elements.positionBack.addEventListener("click", function () {
+    listen(elements.positionBack, "click", function () {
       setActiveView("main", elements.openPositionPage);
     });
     if (elements.openSourcePage) {
-      elements.openSourcePage.addEventListener("click", function () {
+      listen(elements.openSourcePage, "click", function () {
         setActiveView("source", elements.sourceBack);
         refreshSourceTracks(sourceState.status !== "ready");
       });
     }
     if (elements.sourceBack) {
-      elements.sourceBack.addEventListener("click", function () {
+      listen(elements.sourceBack, "click", function () {
         sourceState.errorNotice = "";
         setActiveView("main", elements.openSourcePage);
       });
     }
     if (elements.retrySourceTracks) {
-      elements.retrySourceTracks.addEventListener("click", function () {
+      listen(elements.retrySourceTracks, "click", function () {
         refreshSourceTracks(true);
       });
     }
     if (elements.openExternalSubtitlePage) {
-      elements.openExternalSubtitlePage.addEventListener("click", function () {
+      listen(elements.openExternalSubtitlePage, "click", function () {
         clearExternalPendingNotice();
         renderExternalSubtitleView();
         setActiveView("external", elements.externalSubtitleBack);
       });
     }
     if (elements.externalSubtitleBack) {
-      elements.externalSubtitleBack.addEventListener("click", function () {
+      listen(elements.externalSubtitleBack, "click", function () {
         clearExternalPendingNotice();
         setActiveView("source", elements.openExternalSubtitlePage);
       });
     }
     if (elements.chooseExternalSubtitle && elements.externalFileInput) {
-      elements.chooseExternalSubtitle.addEventListener("click", function () {
+      listen(elements.chooseExternalSubtitle, "click", function () {
         clearExternalPendingNotice();
         elements.externalFileInput.value = "";
         elements.externalFileInput.click();
       });
     }
     if (elements.replaceExternalSubtitle && elements.externalFileInput) {
-      elements.replaceExternalSubtitle.addEventListener("click", function () {
+      listen(elements.replaceExternalSubtitle, "click", function () {
         clearExternalPendingNotice();
         elements.externalFileInput.value = "";
         elements.externalFileInput.click();
       });
     }
     if (elements.externalFileInput) {
-      elements.externalFileInput.addEventListener("change", async function () {
+      listen(elements.externalFileInput, "change", async function () {
         var file = elements.externalFileInput.files && elements.externalFileInput.files[0];
         if (!file) {
           return;
@@ -1551,7 +1595,7 @@ YTT.initializeSubtitlePanel = function ({
       });
     }
     if (elements.useExternalSubtitle) {
-      elements.useExternalSubtitle.addEventListener("click", async function () {
+      listen(elements.useExternalSubtitle, "click", async function () {
         var videoId = (latestStatus && latestStatus.videoId) || "";
         if (!videoId) {
           return;
@@ -1584,7 +1628,7 @@ YTT.initializeSubtitlePanel = function ({
       await refreshStatus();
     }
     if (elements.resetExternalOffset) {
-      elements.resetExternalOffset.addEventListener("click", function () {
+      listen(elements.resetExternalOffset, "click", function () {
         applyExternalOffsetDelta(0);
       });
     }
@@ -1592,7 +1636,7 @@ YTT.initializeSubtitlePanel = function ({
       elements.externalSubtitlePanelView
         .querySelectorAll("[data-offset-delta]")
         .forEach(function (button) {
-          button.addEventListener("click", function () {
+          listen(button, "click", function () {
             var delta = parseInt(button.getAttribute("data-offset-delta"), 10) || 0,
               current = (latestStatus && latestStatus.externalOffsetMs) || 0;
             applyExternalOffsetDelta(current + delta);
@@ -1600,19 +1644,19 @@ YTT.initializeSubtitlePanel = function ({
         });
     }
     if (elements.removeExternalSubtitle && elements.externalConfirmBox) {
-      elements.removeExternalSubtitle.addEventListener("click", function () {
+      listen(elements.removeExternalSubtitle, "click", function () {
         elements.externalConfirmBox.hidden = false;
         postHeight();
       });
     }
     if (elements.cancelRemoveExternal && elements.externalConfirmBox) {
-      elements.cancelRemoveExternal.addEventListener("click", function () {
+      listen(elements.cancelRemoveExternal, "click", function () {
         elements.externalConfirmBox.hidden = true;
         postHeight();
       });
     }
     if (elements.confirmRemoveExternal) {
-      elements.confirmRemoveExternal.addEventListener("click", async function () {
+      listen(elements.confirmRemoveExternal, "click", async function () {
         var videoId = (latestStatus && latestStatus.videoId) || "";
         if (!videoId) {
           return;
@@ -1629,7 +1673,7 @@ YTT.initializeSubtitlePanel = function ({
         renderSourceTracks();
       });
     }
-    window.addEventListener("message", function (event) {
+    listen(window, "message", function (event) {
       if (
         event.origin !== hostOrigin ||
         event.source !== window.parent ||
@@ -1692,7 +1736,8 @@ YTT.initializeSubtitlePanel = function ({
         }
       }
     });
-    elements.youtubeTrackList.addEventListener(
+    listen(
+      elements.youtubeTrackList,
       "wheel",
       function (event) {
         revealSelectedSourceTrack = false;
@@ -1707,24 +1752,28 @@ YTT.initializeSubtitlePanel = function ({
       },
       { passive: false }
     );
-    elements.youtubeTrackList.addEventListener("pointerdown", function () {
+    listen(elements.youtubeTrackList, "pointerdown", function () {
       revealSelectedSourceTrack = false;
     });
-    window.addEventListener("resize", function () {
+    listen(window, "resize", function () {
       if (panelRoot.dataset.view === "source") {
         postHeight();
       }
     });
-    new ResizeObserver(postHeight).observe(panelRoot);
+    var observer = new ResizeObserver(postHeight);
+    observer.observe(panelRoot);
     post("READY");
-    YTT.UILanguage.onChange(function () {
+    onLanguageChange(function () {
       renderSourceTracks();
     });
     return {
+      destroy: function () {
+        observer.disconnect();
+        cancelAnimationFrame(sourceRevealFrame);
+        ++externalImportSeq;
+      },
       getSourceLanguage: function () {
-        return (
-          sourceState.selectedTrack?.languageCode || sourceState.tracks[0]?.languageCode || ""
-        );
+        return sourceState.selectedTrack?.languageCode || sourceState.tracks[0]?.languageCode || "";
       },
       onRuntimeStatus: function (status) {
         latestStatus = status || null;
@@ -1742,10 +1791,18 @@ YTT.initializeSubtitlePanel = function ({
       }
     };
   }
+  var previewObserver;
   if (settingsPage && elements.subtitlePreview) {
-    new ResizeObserver(paintPreview).observe(elements.subtitlePreview);
+    previewObserver = new ResizeObserver(paintPreview);
+    previewObserver.observe(elements.subtitlePreview);
   }
-  window.addEventListener("pagehide", flushPosition);
+  listen(window, "pagehide", function (event) {
+    if (event.persisted) {
+      flushPosition();
+    } else {
+      destroy();
+    }
+  });
   chrome.storage.onChanged.addListener(storageChanged);
   var controls = (panelRoot || queryRoot).querySelectorAll("input");
   controls.forEach(function (input) {
@@ -1754,6 +1811,9 @@ YTT.initializeSubtitlePanel = function ({
   chrome.storage.local
     .get(Object.assign({ [prefs.key]: prefs.defaults }, coreDefaults, writes.revisionDefaults))
     .then(function (stored) {
+      if (signal.aborted) {
+        return;
+      }
       var merged = Object.assign({}, stored, initialChanges);
       initialChanges = null;
       resetRevision = merged[writes.revisionKey];
@@ -1769,7 +1829,25 @@ YTT.initializeSubtitlePanel = function ({
       initialChanges = null;
       reportSettingsError("设置读取失败");
     });
-  return { flushPosition: flushPosition, paintPreview: paintPreview };
+  function destroy() {
+    if (signal.aborted) {
+      return;
+    }
+    flushPosition();
+    lifecycle.abort();
+    subtitlePanelInstances.delete(queryRoot);
+    chrome.storage.onChanged.removeListener(storageChanged);
+    panelVisible = false;
+    clearInterval(polling);
+    clearTimeout(noticeTimer);
+    previewObserver?.disconnect();
+    previewLoader?.select(null);
+    fontManager?.destroy();
+    playerPanelController?.destroy();
+  }
+  var handle = { flushPosition: flushPosition, paintPreview: paintPreview, destroy: destroy };
+  subtitlePanelInstances.set(queryRoot, handle);
+  return handle;
 };
 
 if (!document.body.classList.contains("settings-page")) {

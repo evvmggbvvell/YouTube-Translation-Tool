@@ -77,7 +77,9 @@
 - [字幕页面桥](../src/injected/page-bridge.js) 在 MAIN world 单次安装只读捕获。fetch 原样返回原始 Promise，通过独立分支读取响应副本；XHR 旁听 `loadend`，记录当时的状态和响应类型。复制失败及过期页面访问的迟到响应只影响 YTT 候选。[字幕读取器](../src/content/youtube-caption-reader.js) 在 ISOLATED world 核对来源、命名空间、请求 ID、当前视频及选中轨道。桥接数据属于 YouTube 页面输入，校验后才能使用。DeepSeek 凭据和后台特权消息留在扩展侧。
 - 字幕桥以实际 `getOption("captions", "track")` 的 `translationLanguage` 等轨道信息区分生效轨和自动翻译的基础轨。自动翻译期间轨列表保留人工和 ASR 原轨，选中项为空。显式选轨重新应用原轨，确认基础身份一致且自动翻译消失后才返回成功；相同且已生效的原轨重复选择直接返回。自动恢复复用 `SET_CAPTION_TRACK`，写入前再次确认对应基础轨仍在自动翻译。含 `tlang` 的原生请求不采集响应，当前处于自动翻译时也不使用文字稿回退。
 - 同一 MAIN 页面桥通过 `ytt-miniplayer-title-request` / `ytt-miniplayer-title-response` 在连接中的 `ytd-miniplayer-info-bar` 上同步提供只读播放器快照。MAIN 校验顶层 YouTube origin、目标节点和 UUID，从 `#movie_player.getVideoData()` 读取 11 位视频 ID 及不超过 500 字符的原标题。隔离世界核对事件目标、请求 ID、字段与长度，再按当前路由、标题及队列进行交叉校验。桥接值属于页面输入，不涉及后台权限、凭据或字幕会话。
-- [播放器宿主](../src/content/player-panel-host.js) 与 [设置 iframe](../src/panel/panel.js) 通过 `YST_SETTINGS_PANEL` 通信，并双向核对窗口及 origin。独立设置页复用 `panel.html` 的控件与 `initializeSubtitlePanel`，变更控件 ID 或面板状态需验证两处。
+- [播放器宿主](../src/content/player-panel-host.js) 与 [设置 iframe](../src/panel/panel.js) 通过 `YST_SETTINGS_PANEL` 通信，并双向核对窗口及 origin。独立设置复用 `panel.html` 的控件与 `initializeSubtitlePanel`，变更控件 ID 或面板状态需验证播放器及独立设置。
+- 新版设置可导入 `data-ytt-shared-group` 标记的基本设置、位置和外观控件。重置按钮归所在分组的 `reset` 插槽。播放器的导航、状态、来源与外部字幕、导出和对话框由播放器文档持有。
+- `initializeSubtitlePanel({ root, settingsPage, showSettingsError, confirmCustomFontRemoval })` 在指定根节点内绑定控件。同一根节点复用活动实例。实际卸载时 `destroy()` 提交待写的位置补丁，释放实例订阅、计时器、观察器与预览字体。迟到读写结果只能更新原活动实例。普通分类切换及播放器关闭保留实例，往返缓存离页时提交待写位置并保留订阅。
 
 ### 播放器设置面板宿主（2.1）
 

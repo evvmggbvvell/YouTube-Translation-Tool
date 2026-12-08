@@ -1586,45 +1586,30 @@
       throw new Error("Panel markup unavailable");
     }
     const source = new DOMParser().parseFromString(await response.text(), "text/html");
-    source.querySelectorAll("[data-player-only], .status-row, .actions, .key-hint").forEach((el) => {
-      el.remove();
-    });
-    const tokenLabel = source.querySelector('label:has(#tokenSaving) .menu-label');
-    if (tokenLabel) {
-      tokenLabel.textContent = "智能分段省流";
-    }
-    const menuList = source.querySelector(".menu-list");
-    const position = source.getElementById("positionSettings");
-    const positionHeadingContainer = source.getElementById("positionSettingsHeading");
-    const positionHeading = source.getElementById("positionHeading");
-    const resetPositionBtn = source.getElementById("resetPosition");
-    if (position && positionHeading) {
-      position.setAttribute("aria-labelledby", "positionHeading");
-    }
-    if (positionHeadingContainer) {
-      positionHeadingContainer.remove();
-    }
-    if (resetPositionBtn) {
-      resetPositionBtn.classList.add("btn-secondary", "btn-compact");
-    }
-    const appearanceSection = source.querySelector(".appearance-settings");
-    const appearanceHeading = source.querySelector(".appearance-heading");
-    const resetAppearanceBtn = source.getElementById("resetAppearance");
-    if (resetAppearanceBtn) {
-      resetAppearanceBtn.classList.add("btn-secondary", "btn-compact");
-      resetAppearanceBtn.textContent = "重置外观";
-    }
-    if (appearanceHeading) {
-      appearanceHeading.remove();
-    }
-    const appearanceDetails = source.getElementById("appearanceSettings");
-    if (appearanceDetails) {
-      appearanceDetails.classList.add("is-child-group");
-    }
-    const basicGroup = createSubtitleGroup("基本设置", menuList);
-    const positionGroup = createSubtitleGroup(positionHeading || "字幕位置", position, resetPositionBtn);
-    const appearanceGroup = createSubtitleGroup("字幕外观", appearanceSection, resetAppearanceBtn);
-    subtitleMount.append(basicGroup, positionGroup, appearanceGroup);
+    const sharedGroup = (name) => source.querySelector(`[data-ytt-shared-group="${name}"]`);
+    const copySlot = (group, slot) =>
+      document.importNode(group.querySelector(`[data-ytt-shared-slot="${slot}"]`), true);
+    const copyReset = (group) => {
+      const button = copySlot(group, "reset");
+      button.classList.add("btn-secondary", "btn-compact");
+      return button;
+    };
+    const core = document.importNode(sharedGroup("core"), true);
+    core.classList.add("menu-list");
+    const position = sharedGroup("position");
+    const appearance = sharedGroup("appearance");
+    const appearanceContent = document.createElement("div");
+    appearanceContent.className = "appearance-settings";
+    const appearanceOptions = copySlot(appearance, "appearance-options");
+    appearanceOptions.id = "appearanceSettings";
+    appearanceOptions.classList.add("is-child-group");
+    appearanceOptions.hidden = true;
+    appearanceContent.append(copySlot(appearance, "toggle"), appearanceOptions);
+    subtitleMount.append(
+      createSubtitleGroup("基本设置", core),
+      createSubtitleGroup("字幕位置", copySlot(position, "content"), copyReset(position)),
+      createSubtitleGroup("字幕外观", appearanceContent, copyReset(appearance))
+    );
     subtitlePanelHandle = YTT.initializeSubtitlePanel({
       root: subtitleMount,
       settingsPage: true,
