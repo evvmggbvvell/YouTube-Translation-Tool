@@ -21,13 +21,13 @@
       }
       sample.lang = document.documentElement.lang;
       sample.textContent = locale.text("这是字幕外观预览。");
-      const appearance = loader.appearance(current.enabled ? current : prefs.defaults);
+      const appearance = loader.appearance(current);
       Object.assign(sample.style, prefs.style(appearance, sample.lang.split("-")[0]));
     }
 
     function render() {
       region.hidden = !toggle.checked;
-      loader.select(toggle.checked && current.enabled ? availableFont : null);
+      loader.select(toggle.checked ? availableFont : null);
       paint();
     }
 

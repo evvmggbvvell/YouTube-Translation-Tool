@@ -420,7 +420,7 @@ export async function testResetSettings({
   await until(() => legacy.read('document.getElementById("targetLanguage").value === "zh-CN"'));
   await until(() =>
     panel(
-      'document.getElementById("enabled").checked && !document.getElementById("customAppearance").checked'
+      'document.getElementById("enabled").checked && !document.getElementById("appearanceSettings").hidden && document.getElementById("customAppearance") === null'
     )
   );
   assert.equal(await work("YTT.SettingsWrites.readRevision()"), 1);

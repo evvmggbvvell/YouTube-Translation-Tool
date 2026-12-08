@@ -1626,8 +1626,6 @@
     appearanceContent.className = "appearance-settings";
     const appearanceOptions = copySlot(appearance, "appearance-options");
     appearanceOptions.id = "appearanceSettings";
-    appearanceOptions.classList.add("is-child-group");
-    appearanceOptions.hidden = true;
     const fontManagerMarkup = document
       .getElementById("yttFontManagerTemplate")
       .content.cloneNode(true);
@@ -1640,7 +1638,7 @@
       .after(fontManagerMarkup);
     const preview = document.getElementById("yttLivePreviewTemplate").content.cloneNode(true);
     const appearancePreview = YTT.SubtitleAppearancePreview.mount(preview);
-    appearanceContent.append(preview, copySlot(appearance, "toggle"), appearanceOptions);
+    appearanceContent.append(preview, appearanceOptions);
     subtitleMount.append(
       createSubtitleGroup("基本设置", core),
       createSubtitleGroup("字幕位置", copySlot(position, "content"), copyReset(position)),

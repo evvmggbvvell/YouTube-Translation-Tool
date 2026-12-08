@@ -178,8 +178,7 @@ button:disabled {
 #appearanceSettings {
   display: grid;
   gap: 9px;
-  padding: 7px 0 2px;
-  border-top: 1px solid var(--edge);
+  padding: 0 0 2px;
 }
 .position-settings {
   display: grid;

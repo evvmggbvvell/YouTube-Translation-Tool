@@ -70,7 +70,6 @@ export async function testSubtitleFonts({
     'new Set([...document.querySelectorAll(".ytt-font-segments label")].map(label => label.offsetTop)).size';
   const { session, read } = await openSettings();
   await dimensions(session, 1180);
-  await read('document.getElementById("customAppearance").click(); true');
   await until(() => read('!document.getElementById("appearanceSettings").hidden'));
   assert.equal(await read(labelCount), 3);
   assert.equal(await read(checked), "noto");
@@ -407,7 +406,7 @@ export async function testPhase4FontManagement({
   };
   try {
     await until(() =>
-      read(`document.getElementById("customAppearance")?.checked && ${checked} === "noto"`)
+      read(`${checked} === "noto"`)
     );
     await read(`globalThis.fontFetches = 0;
       globalThis.allowDownload = false;

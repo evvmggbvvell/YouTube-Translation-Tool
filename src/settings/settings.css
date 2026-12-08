@@ -425,8 +425,7 @@ html:has(.settings-page) {
   border-top: 0;
 }
 
-.setting-row.is-child-row,
-.subtitle-mount #appearanceSettings.is-child-group {
+.setting-row.is-child-row {
   padding-block: 8px 13px;
   padding-inline-start: 22px;
 }
@@ -1017,21 +1016,11 @@ html:has(.settings-page) {
   box-decoration-break: clone;
 }
 
-.subtitle-mount .appearance-settings > .switch-row {
-  min-height: 46px;
-  padding: 13px 0;
-  font-size: 14px;
-  font-weight: 400;
-}
-
-.subtitle-mount #appearanceSettings.is-child-group {
+.subtitle-mount #appearanceSettings {
   display: grid;
   gap: 16px;
+  padding-block: 8px 13px;
   border-top: 0;
-}
-
-.subtitle-mount #appearanceSettings.is-child-group[hidden] {
-  display: none;
 }
 
 .subtitle-mount .choice-row legend,

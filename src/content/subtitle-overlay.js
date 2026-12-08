@@ -162,72 +162,17 @@
     var value = this.appearance,
       custom = YTT.SubtitleAppearance,
       source = this.sourceLanguage.toLowerCase().split(/[-_]/)[0];
-    var baseSize = value.enabled ? value.size : custom.defaults.size;
-    var native = this.nativeStyle || {
-      fontFamily: "Arial, sans-serif",
-      fontSize: baseSize + "px",
-      fontWeight: "400",
-      color: "#fff",
-      textShadow: "none",
-      backgroundColor: "rgba(0,0,0,.75)",
-      padding: ".08em .24em",
-      borderRadius: "0"
-    };
-    Object.assign(this.originalElement.style, value.enabled ? custom.style(value, source) : native);
+    Object.assign(this.originalElement.style, custom.style(value, source));
     Object.assign(
       this.translationElement.style,
-      value.enabled ? custom.style(value, this.targetLanguage.split("-")[0]) : native
+      custom.style(value, this.targetLanguage.split("-")[0])
     );
-    this.element.style.fontSize = baseSize + "px";
-    this.element.style.lineHeight = value.enabled ? "1.5" : native.lineHeight || "1.45";
-    this.element.style.backgroundColor = value.enabled
-      ? "transparent"
-      : native.windowBackground || "transparent";
+    this.element.style.fontSize = value.size + "px";
+    this.element.style.lineHeight = "1.5";
+    this.element.style.backgroundColor = "transparent";
     this.handleLayout();
   };
-  SubtitleOverlay.prototype.sampleNativeAppearance = function (now) {
-    if (
-      (this.miniplayer && !document.fullscreenElement) ||
-      this.appearance.enabled ||
-      now < this.nextSampleAt ||
-      !this.player.querySelector
-    ) {
-      return;
-    }
-    var segment = this.player.querySelector(nativeSegmentSelector);
-    this.nextSampleAt = now + 250;
-    if (!segment || this.getLayoutMode() !== "watch" || typeof getComputedStyle !== "function") {
-      return;
-    }
-    var computed = getComputedStyle(segment);
-    var sourceSize = parseFloat(computed.fontSize);
-    if (!(sourceSize > 0)) {
-      return;
-    }
-    var native = {
-      fontFamily: computed.fontFamily,
-      fontSize: YTT.SubtitleAppearance.defaults.size + "px",
-      fontWeight: computed.fontWeight,
-      color: computed.color,
-      backgroundColor: computed.backgroundColor
-    };
-    // 原生计算样式已经随画面变动，先还原为相对字号的样式再统一缩放。
-    ["textShadow", "padding", "borderRadius", "lineHeight"].forEach(function (key) {
-      native[key] = computed[key].replace(/(-?(?:\d*\.)?\d+)px\b/g, function (_, pixels) {
-        return Number((Number(pixels) / sourceSize).toFixed(4)) + "em";
-      });
-    });
-    var captionWindow = segment.closest(".caption-window");
-    if (captionWindow) {
-      native.windowBackground = getComputedStyle(captionWindow).backgroundColor;
-    }
-    if (Object.keys(native).every((key) => native[key] === this.nativeStyle?.[key])) {
-      return;
-    }
-    this.nativeStyle = native;
-    this.expandedWidth = null;
-    this.applyAppearance();
-  };
+  SubtitleOverlay.prototype.sampleNativeAppearance = function () {};
   SubtitleOverlay.prototype.resetIndex = function () {
     this.renderNative();
   };

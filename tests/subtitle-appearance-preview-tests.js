@@ -103,12 +103,12 @@ test("preview uses the shared style, refreshes immediately and remains read-only
   f.language("ja");
   assert.equal(f.sample.lang, "ja");
   assert.equal(f.sample.textContent, "Localized preview");
-  f.update({ ...appearance, enabled: false });
-  assert.equal(f.sample.style.fontSize, "26px");
+  f.update({ ...appearance, enabled: false, size: 16 });
+  assert.equal(f.sample.style.fontSize, "16px");
   f.toggle(false);
   f.update({ ...appearance, size: 20 });
   assert.equal(f.region.hidden, true);
-  assert.equal(f.sample.style.fontSize, "26px");
+  assert.equal(f.sample.style.fontSize, "16px");
   f.preview.destroy();
   assert.equal(f.subscriptions.size, 0);
 });

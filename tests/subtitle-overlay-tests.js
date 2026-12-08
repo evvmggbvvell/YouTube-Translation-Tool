@@ -238,7 +238,7 @@ overlay.tick();
 assert.strictEqual(player.classList.contains("ytt-native-captions-hidden"), false);
 assert.strictEqual(overlay.element.style.display, "none");
 assert.strictEqual(overlay.translationElement.style.fontSize, "26px");
-assert.strictEqual(overlay.translationElement.style.color, "yellow");
+assert.strictEqual(overlay.translationElement.style.color, "#fff");
 translated = "译文";
 overlay.tick();
 assert.strictEqual(player.classList.contains("ytt-native-captions-hidden"), true);
@@ -290,7 +290,11 @@ var appearance = YTT.SubtitleAppearance;
 assert.strictEqual(appearance.defaults.positionVersion, 2);
 assert.strictEqual(appearance.defaults.positionX, 50);
 assert.strictEqual(appearance.defaults.positionY, 93);
-assert.strictEqual(appearance.normalize().enabled, false);
+assert.strictEqual(appearance.normalize().enabled, true);
+assert.deepStrictEqual(
+  appearance.normalize({ enabled: false, font: "serif", size: 34, color: "yellow" }),
+  { ...appearance.defaults, font: "serif", size: 34, color: "yellow" }
+);
 assert.strictEqual(appearance.normalize().positionVersion, 2);
 assert.strictEqual(appearance.normalize({ enabled: true }).positionX, 50);
 assert.strictEqual(appearance.normalize({ enabled: true }).positionY, 93);
@@ -423,9 +427,9 @@ var defaultTranslate = overlay.element.style.translate.split(" ").map(parseFloat
 assert.strictEqual(defaultTranslate[0], 384.375);
 assert.ok(Math.abs(defaultTranslate[1] - 401.0625) < 1e-6);
 assert.strictEqual(overlay.translationElement.style.fontSize, "26px");
-assert.strictEqual(overlay.translationElement.style.color, "yellow");
-assert.strictEqual(overlay.translationElement.style.textShadow, "none");
-const inheritedMetrics = [
+assert.strictEqual(overlay.translationElement.style.color, "#fff");
+assert.strictEqual(overlay.translationElement.style.textShadow, "0 .06em .18em rgba(0,0,0,.82)");
+const customMetrics = [
   overlay.translationElement.style.padding,
   overlay.element.style.lineHeight
 ];
@@ -433,7 +437,7 @@ nativeScale = 2;
 overlay.sampleNativeAppearance(1e6);
 assert.deepEqual(
   [overlay.translationElement.style.padding, overlay.element.style.lineHeight],
-  inheritedMetrics
+  customMetrics
 );
 assert.strictEqual(overlay.translationElement.style.fontSize, "26px");
 nativeScale = 1;

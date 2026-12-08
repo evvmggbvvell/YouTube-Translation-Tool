@@ -41,7 +41,6 @@ YTT.initializeSubtitlePanel = function ({
     "exportPartial",
     "exportFull",
     "cancelExport",
-    "customAppearance",
     "appearanceSettings",
     "captionShadow",
     "captionSize",
@@ -173,7 +172,7 @@ YTT.initializeSubtitlePanel = function ({
     fontSegments?.querySelectorAll("input").forEach(function (radio) {
       radio.checked = radio.value === displayed;
     });
-    previewLoader?.select(appearance.enabled ? displayed : null);
+    previewLoader?.select(displayed);
     appearancePreview?.update(appearance, displayed);
   }
 
@@ -399,7 +398,15 @@ YTT.initializeSubtitlePanel = function ({
     if (settingsPage) {
       return;
     }
-    elements.styleSummary.textContent = t(appearance.enabled ? "自定义" : "默认");
+    var isDefaultAppearance =
+      appearance.font === prefs.defaults.font &&
+      appearance.size === prefs.defaults.size &&
+      appearance.weight === prefs.defaults.weight &&
+      appearance.outline === prefs.defaults.outline &&
+      appearance.box === prefs.defaults.box &&
+      appearance.color === prefs.defaults.color &&
+      appearance.shadow === prefs.defaults.shadow;
+    elements.styleSummary.textContent = t(isDefaultAppearance ? "默认" : "自定义");
     var isDefaultPosition =
       appearance.positionX === prefs.defaults.positionX &&
       appearance.positionY === prefs.defaults.positionY;
@@ -408,8 +415,6 @@ YTT.initializeSubtitlePanel = function ({
       : formatPosition(appearance.positionX) + "%, " + formatPosition(appearance.positionY) + "%";
   }
   function renderAppearance() {
-    elements.customAppearance.checked = appearance.enabled;
-    elements.appearanceSettings.hidden = !appearance.enabled;
     elements.captionShadow.checked = appearance.shadow;
     elements.captionSize.value = appearance.size;
     elements.sizeValue.value = appearance.size + "px";
@@ -919,9 +924,6 @@ YTT.initializeSubtitlePanel = function ({
         });
     });
   }
-  listen(elements.customAppearance, "change", function () {
-    changeAppearance({ enabled: elements.customAppearance.checked });
-  });
   listen(elements.captionShadow, "change", function () {
     changeAppearance({ shadow: elements.captionShadow.checked });
   });

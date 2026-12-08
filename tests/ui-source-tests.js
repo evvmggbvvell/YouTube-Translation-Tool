@@ -213,14 +213,14 @@ assert(!/id="(?:apiKey|toggleApiKey|saveApiKey|toggleDebug)"|<img/.test(panelHtm
   "retrySession",
   "exportTranslated",
   "exportOriginal",
-  "customAppearance",
   "appearanceSettings"
 ].forEach(function (id) {
   assert(panelHtml.includes('id="' + id + '"'), id);
 });
-assert(panelHtml.indexOf('class="actions"') < panelHtml.indexOf('id="customAppearance"'));
+assert(!panelHtml.includes('id="customAppearance"'));
+assert(panelHtml.indexOf('class="actions"') < panelHtml.indexOf('id="appearanceSettings"'));
 assert(panelHtml.indexOf('id="exportOriginal"') < panelHtml.indexOf('id="positionHeading"'));
-assert(panelHtml.indexOf('id="positionHeading"') < panelHtml.indexOf('id="customAppearance"'));
+assert(panelHtml.indexOf('id="positionHeading"') < panelHtml.indexOf('id="appearanceSettings"'));
 assert(!/id="feedback"|class="feedback"/.test(panelHtml));
 assert(!/<header|<footer|id="closePanel"|id="languageSummary"/.test(panelHtml));
 assert(!/id="positionPrecision"|现在可以自由拖动字幕|精确调整字幕位置/.test(panelHtml));

@@ -3,7 +3,7 @@
   globalThis.YTT = globalThis.YTT || {};
 
   var defaults = Object.freeze({
-    enabled: false,
+    enabled: true,
     font: "noto",
     size: 26,
     weight: 500,
@@ -93,7 +93,7 @@
       result.positionX = migrateLegacyPosition("positionX", value.positionX);
       result.positionY = migrateLegacyPosition("positionY", value.positionY);
     }
-    result.enabled = value.enabled === true;
+    result.enabled = true;
     result.shadow = value.shadow !== false;
     return result;
   }
