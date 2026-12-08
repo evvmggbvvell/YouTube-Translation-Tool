@@ -1331,18 +1331,24 @@
     });
   }
 
+  function normalizeStaticLabel(value) {
+    return String(value || "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
   // Keep the original Chinese labels as the fallback for both documents.
   function bind(root) {
     var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (var node = walker.nextNode(); node; node = walker.nextNode()) {
-      var label = node.data.trim();
+      var label = normalizeStaticLabel(node.data);
       if (Object.hasOwn(strings, label)) {
         bindings.push({ node: node, source: label });
       }
     }
     root.querySelectorAll("[aria-label], [title], [placeholder]").forEach(function (element) {
       ["aria-label", "title", "placeholder"].forEach(function (attribute) {
-        var label = element.getAttribute(attribute);
+        var label = normalizeStaticLabel(element.getAttribute(attribute));
         if (Object.hasOwn(strings, label)) {
           bindings.push({ node: element, attribute: attribute, source: label });
         }

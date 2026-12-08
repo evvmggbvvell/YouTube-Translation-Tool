@@ -369,4 +369,96 @@ assert(
     uiLanguage.includes("浅色模式") &&
     uiLanguage.includes("深色模式")
 );
-console.log("UI source tests passed");
+
+// I18N-03: 静态 HTML 换行缩进空白规范化绑定回归（覆盖 settings.html 四处 Prettier 换行正文）
+(async function verifyHtmlWhitespaceBinding() {
+  const vm = require("node:vm");
+  const wrappedNodes = [...settingsHtml.matchAll(/<p[^>]*>([\s\S]*?)<\/p\s*>/g)]
+    .map((match) => match[1])
+    .filter((raw) => raw.includes("\n") && !raw.includes("<"))
+    .map((raw) => ({ data: raw }));
+  assert(wrappedNodes.length >= 4, "expected Prettier-wrapped <p> nodes in settings.html");
+
+  const attrEl = {
+    attrs: { title: "  恢复\n    默认设置  " },
+    getAttribute(name) {
+      return this.attrs[name] ?? null;
+    },
+    setAttribute(name, value) {
+      this.attrs[name] = value;
+    }
+  };
+  const wrappedAttrEl = {
+    attrs: { "aria-label": "  打开\n    扩展设置  " },
+    getAttribute(name) {
+      return this.attrs[name] ?? null;
+    },
+    setAttribute(name, value) {
+      this.attrs[name] = value;
+    }
+  };
+  let storageListener = null;
+  const sandbox = {
+    globalThis: null,
+    NodeFilter: { SHOW_TEXT: 4 },
+    document: {
+      documentElement: { lang: "" },
+      head: { __nodes: [], querySelectorAll: () => [] },
+      body: { __nodes: wrappedNodes, querySelectorAll: () => [attrEl, wrappedAttrEl] },
+      createTreeWalker(rootNode) {
+        let index = 0;
+        const nodes = rootNode.__nodes || [];
+        return {
+          nextNode() {
+            return index < nodes.length ? nodes[index++] : null;
+          }
+        };
+      }
+    },
+    chrome: {
+      storage: {
+        onChanged: {
+          addListener(fn) {
+            storageListener = fn;
+          }
+        },
+        local: {
+          get: async () => ({ uiLanguage: "en" })
+        }
+      }
+    }
+  };
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(fs.readFileSync(root + "src/shared/constants.js", "utf8"), sandbox);
+  vm.runInNewContext(uiLanguage, sandbox);
+  await sandbox.YTT.UILanguage.initialize();
+
+  const fourWrappedKeys = [
+    "1. 在「翻译服务」中配置 DeepSeek 或 Google Gemini API Key，也可选择 Chrome 本地翻译并管理语言包。",
+    "在「翻译服务」中展开 DeepSeek，填写并保存 API Key，再使用「检查连接」验证凭据。凭据仅保存在本地受信任的扩展存储中。",
+    "在「翻译服务」中展开 Google Gemini，填写并保存从 Google AI Studio 获取的 API Key。可使用「检查连接」核对模型访问权限，或用「测试生成」验证响应。",
+    "Chrome 本地翻译在设备端离线运行，不消耗云端 API 额度。请在「翻译服务 → Chrome 本地翻译」中打开「管理语言包」，并按需准备语言包。"
+  ];
+  for (const lang of ["en", "ja", "ko", "zh-CN"]) {
+    if (lang !== "en") {
+      storageListener({ uiLanguage: { newValue: lang } }, "local");
+    }
+    for (const key of fourWrappedKeys) {
+      const expected = sandbox.YTT.UILanguage.textFor(lang, key);
+      if (lang !== "zh-CN") {
+        assert.notEqual(expected, key, `${lang} translation must differ from Chinese key`);
+      }
+      assert(
+        wrappedNodes.some((n) => n.data === expected),
+        `missing bound ${lang} translation for: ${key}`
+      );
+    }
+  }
+  // 未匹配带空格的自由文本不会被误绑定
+  assert.equal(attrEl.attrs.title, "  恢复\n    默认设置  ");
+  assert.equal(wrappedAttrEl.attrs["aria-label"], "  打开\n    扩展设置  ");
+  console.log("UI source tests passed");
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
