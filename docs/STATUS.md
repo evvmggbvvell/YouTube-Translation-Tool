@@ -1,5 +1,12 @@
 # 当前状态
 
+2026-12-09 · 完整国际化第三阶段 3C 完成。
+
+- `I18N-08` 完成，`I18N-12` 的页面内容控件部分完成。评论及回复、社区帖、单条标题及共用搜索和播放列表控件、原生面板按钮、播放器 iframe 标题、Watch 和 Shorts 简介、频道名称及简介控件按生效语种原地刷新。保留原译文、展开和在途身份，具体本地错误按响应码重绘。新增 `comment.action.retryTranslation` 和 `nativePanel.action.translateVideoContents`，每语共 569 个 Key、合计 2,276 条译文。
+- 静音 Chrome 的 `--shorts-comments-only`、`--channel-home-posts-only`、`--page-content-panels-i18n-only`、`--search-results-only`、`--playlist-description-only`、`--description-only`、`--shorts-description-only`、`--channel-text-i18n-only` 通过。组合覆盖在途切语、迟到的语言包、字幕控制 iframe 节点、原译文和原生展开状态、错误码、缓存与 SPA。使用合成页面和 Mock 响应，核验公共启动的 `--mute-audio` 与测试视频静音。真实 YouTube、真实模型、全浏览器回归、完整多语布局及 YouTube 原生非 ASCII 时间戳识别未验收。
+- 3D 续接评论与直播发送前翻译（`I18N-09`）、直播与回放接收（`I18N-10`）及其已挂载消息按钮刷新（`I18N-12` 剩余部分）。元信息、全局布局及其他格式与原生多语适配仍按各自后续范围处理。[3C 归档计划](plans/archive/i18n-phase-3c-page-content.md)
+- `node scripts/check-i18n.js` 零错误、零警告，`node scripts/check-i18n.test.js` 两项通过，`bash scripts/verify-fast.sh` 通过，含 33 个独立 Node 入口。用本机 Prettier 3.9.10 对比 `794072a`，本次范围无新增格式差异，既有差异仍在。
+
 2026-12-09 · 完整国际化第三阶段 3C 第二组已验证。单条标题和搜索、播放列表共用控件支持原地切语。原生章节面板的自有按钮与播放器 iframe 辅助标题同步刷新。新增 1 个无障碍语义 Key，每语共 569 个 Key。`title-detector-tests.js`、`title-translation-tests.js`、`native-panel-translation-tests.js` 与 `player-panel-host-tests.js` 通过。静音 Chrome `--page-content-panels-i18n-only` 通过，覆盖模拟 Watch 标题在途切语、原译文保持、原生章节文本及 iframe 和按钮身份。
 
 2026-12-09 · 完整国际化第三阶段 3C 第一组已验证。评论、回复及帖子阅读控件支持四语原地刷新，新增 1 个评论重试操作词条，每语共 568 个 Key。现有原译文、折叠、在途翻译和请求数量按原路径保留。静音 Chrome `--shorts-comments-only` 与 `--channel-home-posts-only` 通过，并使用模拟模型。

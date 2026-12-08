@@ -1,9 +1,9 @@
 # 计划：完整国际化第三阶段 3C · 页面内容翻译
 
-- **状态**　进行中，三组设计已确认。
+- **状态**　已完成三组实现、定向验证和最终门禁。
 - **创建日期**　2026-12-09。
 - **开工基线**　`main` 位于 `794072a`，开工时工作区干净。基线检查确认四语各 567 个语义 Key，零错误、零警告。
-- **目标**　完成 `I18N-08` 和 `I18N-12` 的页面内容控件部分。按评论与帖子、标题与面板、简介与搜索预览分组验证和提交。发送前翻译和直播接收留待 3D。[原始审计](../audits/YTT_I18N_AUDIT.md) · [3B 归档](archive/i18n-phase-3b-floating-translation.md)
+- **目标**　完成 `I18N-08` 和 `I18N-12` 的页面内容控件部分。按评论与帖子、标题与面板、简介与搜索预览分组验证和提交。发送前翻译和直播接收留待 3D。[原始审计](../../audits/YTT_I18N_AUDIT.md) · [3B 归档](i18n-phase-3b-floating-translation.md)
 
 ## 1. 模块职责与状态所有权
 
@@ -27,11 +27,11 @@
 ## 3. 分组执行与验收
 
 - [x] **第一组 · 评论与社区帖子。** 在现有评论和帖子夹具检查四语、失败重试、原译文、折叠、回复、动态挂载及在途切语，保留批次和错误码。通过公共静音 Chrome `--shorts-comments-only`、`--channel-home-posts-only`。提交 `a115b67`。
-- [x] **第二组 · 标题、原生面板与播放器宿主。** 复用标题和宿主 Node 夹具验证单条、共用切换及同一 iframe 的辅助标题。补测原生面板自有按钮及现有章节定位，通过公共静音 Chrome `--page-content-panels-i18n-only`，使用合成 Watch 夹具和模拟标题回包。对应提交可按 `native-panel-translation.js` 路径查看。
-- [ ] **第三组 · 简介与搜索预览。** 复用频道简介 Node 夹具验证 2A 的状态隔离和错误原地更新。复用 `--search-results-only`、`--playlist-description-only`、Watch/Shorts 简介现有夹具的必要片段验证共用控件、已展开和折叠状态、迟到回包及当前译文。提交待填。
-- [ ] **收尾。** 每组先跑直接相关测试并纳入相应的资源、调用方、测试和必要文档。在公共入口合并可共用的静音 Chrome 场景，按实际覆盖记录，通过 `--mute-audio` 和测试视频的 `muted` 校验静音。最终执行 `node scripts/check-i18n.js`、`node scripts/check-i18n.test.js` 和一次 `bash scripts/verify-fast.sh`，对比本机已缓存的 Prettier 3.9.10 与基线。检查 README、同步地图、合同和状态，归档 3C 计划。三组独立本地提交，进入 3D 前停止。
+- [x] **第二组 · 标题、原生面板与播放器宿主。** 标题、宿主及原生面板 Node 专项通过。公共静音 Chrome `--page-content-panels-i18n-only` 通过，使用合成 Watch 夹具和 Mock 标题回包验证同一 iframe、原生章节和在途切语。提交 `74e1dc0`。
+- [x] **第三组 · 简介与搜索预览。** 频道简介及视频简介 Node 专项通过。静音 Chrome `--search-results-only`、`--playlist-description-only`、`--description-only`、`--shorts-description-only`、`--channel-text-i18n-only` 通过，覆盖共用控件、状态保持、具体错误原地刷新和迟到结果。第三组与本归档同提交，可使用 `git log -1 -- docs/plans/archive/i18n-phase-3c-page-content.md` 核对。
+- [x] **收尾。** 各组纳入相关资源、调用方、测试和必要文档。公共 Chrome 入口核验 `--mute-audio` 与测试视频静音。`node scripts/check-i18n.js` 零错误、零警告，`node scripts/check-i18n.test.js` 两项通过。一次 `bash scripts/verify-fast.sh` 通过，含 33 个独立 Node 入口。本机 Prettier 3.9.10 对比基线无新增格式差异，既有差异仍在。README 现有入口及验证说明仍适用。同步地图、合同和状态并归档 3C 计划。
 
 ## 4. 交接备注
 
-- 当前已核对基线、既有审计、共用控件归属、语言入口和可复用测试。待确认后从评论和帖子着手。
+- 后续从发送前翻译（`I18N-09`）、直播与回放接收（`I18N-10`）及其消息控件原地切语（`I18N-12` 剩余部分）开始。[状态页](../../STATUS.md)
 - 浏览器验收采用合成页面和 Mock 响应，测试记录区分 Chrome、Node 与未验证场景。实站、付费服务、全量浏览器回归和最终多语布局不在验收范围。

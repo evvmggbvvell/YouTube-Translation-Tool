@@ -6,7 +6,8 @@
   const requestSize = 12;
   const cacheLimit = 500;
   const ignoredMutationRoot =
-    "#movie_player, ytd-comments, ytd-masthead, .ytt-comment-translation, .ytt-post-translation, .ytt-native-translation-toggle";
+    "#movie_player, ytd-comments, ytd-masthead, .ytt-comment-translation, .ytt-post-translation, .ytt-native-translation-toggle, " +
+    ".ytt-description-actions, .ytt-channel-description-button, .ytt-channel-description-status, .ytt-channel-name-button, .ytt-channel-name-status";
   const translated = new Map();
   const cache = new Map();
   const confirmedUnchanged = new Set();

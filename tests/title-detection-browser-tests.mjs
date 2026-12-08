@@ -107,6 +107,12 @@ async function launchChrome() {
           arg === "--shared-cache-capacity-only" ||
           arg === "--floating-button-i18n-only" ||
           arg === "--page-content-panels-i18n-only" ||
+          arg === "--description-only" ||
+          arg === "--shorts-description-only" ||
+          arg === "--channel-description-only" ||
+          arg === "--channel-name-only" ||
+          arg === "--channel-text-i18n-only" ||
+          arg === "--search-results-only" ||
           arg === "--cache-management-phase5-only" ||
           arg === "--settings-select-only"
       )
@@ -733,6 +739,23 @@ async function checkPlayerMenuFrames(session, origin, readWorker) {
 const youtube = "https://www.youtube.com";
 const currentId = "fixture0001";
 const watch = "/watch?v=" + currentId;
+
+async function verifySharedToggleLanguage({ read, workerRead, selector, content, key }) {
+  const before = await read(`(${content})`);
+  await read(
+    `window.localeSharedToggle = document.querySelector(${JSON.stringify(selector)}); true`
+  );
+  for (const lang of ["en", "ja", "ko", "zh-CN"]) {
+    const bundle = JSON.parse(await readFile(join(root, "src/locales", lang + ".json"), "utf8"));
+    await workerRead(`chrome.storage.local.set({ uiLanguage: "${lang}" })`);
+    await until(() => read(`localeSharedToggle.textContent === ${JSON.stringify(bundle[key])}`));
+    assert.equal(
+      await read(`document.querySelector(${JSON.stringify(selector)}) === localeSharedToggle`),
+      true
+    );
+    assert.deepEqual(await read(`(${content})`), before);
+  }
+}
 
 async function testPageContentPanelsLanguage({ page, worker, read }) {
   await evaluate(
@@ -4489,6 +4512,15 @@ async function main() {
     await until(() => read(`${toggle("#PLshelfDescription")}?.textContent === "查看原文"`));
     await until(() => workerRead("Boolean(releasePlaylist)"));
     await read(`${toggle("#PLshelfDescription")}.click()`);
+    const inFlightCallCount = await workerRead("playlistCalls.length");
+    await verifySharedToggleLanguage({
+      read,
+      workerRead,
+      selector: "#PLshelfDescription .ytt-video-title-playlist-name-toggle",
+      content: 'document.querySelector("#PLshelfDescription #subtitle").textContent',
+      key: "common.action.viewTranslation"
+    });
+    assert.equal(await workerRead("playlistCalls.length"), inFlightCallCount);
     await workerRead('holdPlaylistText = ""; releasePlaylist(); releasePlaylist = null');
     await until(() => workerRead("sharedTranslationRequests.pending().active === 0"));
     assert.equal(await read(`${toggle("#PLshelfDescription")}.textContent`), "查看译文");
@@ -4970,6 +5002,20 @@ async function main() {
     assert.equal(channelToggleCheck.afterHideText, "查看译文");
     assert.ok(channelToggleCheck.restoredName.startsWith("译文："));
     assert.ok(channelToggleCheck.restoredDesc.startsWith("译文："));
+
+    const beforeSearchLocale = await evaluate(worker, "searchFetches.length");
+    await verifySharedToggleLanguage({
+      read,
+      workerRead: (source) => evaluate(worker, source),
+      selector: "#topic-channel-card .ytt-search-card-toggle",
+      content: `[
+        document.querySelector("#topic-channel-card h3").textContent,
+        document.querySelector("#topic-channel-card .ytContentMetadataViewModelMetadataTextMaxLines2").textContent,
+        document.querySelector("#normal-video-card .ytContentMetadataViewModelMetadataTextLastPart").textContent
+      ]`,
+      key: "common.action.showOriginal"
+    });
+    assert.equal(await evaluate(worker, "searchFetches.length"), beforeSearchLocale);
 
     // 验证搜索普通视频卡片统一按钮位置、数量、文案与同步原译切换（不触发新请求，不影响 Shorts/播放列表）
     const fetchesBeforeToggle = await evaluate(worker, "searchFetches.length");
@@ -6500,7 +6546,20 @@ async function main() {
       await read('document.querySelector("#desc-panel .ytt-shorts-description-toggle")?.textContent'),
       "显示译文"
     );
-    await read('document.querySelector("#desc-panel .ytt-shorts-description-toggle").click(); true');
+    await verifySharedToggleLanguage({
+      read,
+      workerRead: (source) => evaluate(worker, source),
+      selector: "#desc-panel .ytt-shorts-description-toggle",
+      content: `[
+        document.querySelector("#bottom-title").textContent,
+        document.querySelector("#formatted-snippet-text").textContent,
+        document.querySelector("#desc-panel").getAttribute("visibility")
+      ]`,
+      key: "common.action.showTranslation"
+    });
+    await read(
+      'document.querySelector("#desc-panel .ytt-shorts-description-toggle").click(); true'
+    );
     assert.equal(
       await read('document.querySelector("#bottom-title")?.textContent.includes("译文 하츄들도 눈 감고 맞혀보세요")'),
       true
@@ -6862,8 +6921,15 @@ async function main() {
       command,
       page,
       until,
-      youtube
+      youtube,
+      readIsolated: () => extensionWorld(page)
     });
+  if (process.argv.includes("--channel-text-i18n-only")) {
+    await command("Target.activateTarget", { targetId });
+    await channelNames();
+    await channelDescriptions();
+    return;
+  }
   if (process.argv.includes("--channel-description-only")) {
     await command("Target.activateTarget", { targetId });
     await channelDescriptions();

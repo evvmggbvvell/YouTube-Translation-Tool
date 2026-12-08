@@ -56,26 +56,43 @@
   let shortsGeneration = 0;
   let priorShortsPanel = null;
   let uiLanguage = "zh-CN";
+  let uiLanguageRevision = 0;
 
-  function uiText(label) {
-    return YTT.UILanguage?.textFor?.(uiLanguage, label) || label;
+  function uiText(key, fallback) {
+    return YTT.UILanguage?.textFor?.(uiLanguage, key) || fallback;
+  }
+
+  function setControlLabel(button, text) {
+    if (button.textContent !== text) {
+      button.textContent = text;
+    }
   }
 
   function refreshUiLanguage() {
+    const revision = ++uiLanguageRevision;
     void send({ type: codes.GET_RUNTIME_SETTINGS }).then(async (response) => {
-      if (!suspended && response?.ok && response.settings?.uiLanguage) {
-        const nextLanguage = response.settings.uiLanguage;
-        await YTT.UILanguage?.load?.(nextLanguage);
-        if (suspended) {
-          return;
-        }
-        uiLanguage = nextLanguage;
-        if (controls?.expander) {
-          renderControls(controls.expander);
-        }
-        if (shortsControls?.panel) {
-          renderShortsControls(shortsControls.panel);
-        }
+      const nextLanguage = response?.settings?.uiLanguage;
+      if (suspended || revision !== uiLanguageRevision || !response?.ok || !nextLanguage) {
+        return;
+      }
+      const loaded = await YTT.UILanguage?.load?.(nextLanguage);
+      if (suspended || revision !== uiLanguageRevision) {
+        return;
+      }
+      if (loaded === false && nextLanguage !== "en") {
+        await YTT.UILanguage.load("en");
+      }
+      if (suspended || revision !== uiLanguageRevision) {
+        return;
+      }
+      uiLanguage = nextLanguage;
+      if (controls?.actions.isConnected) {
+        syncWatchControlLabels();
+        syncWatchControlsLayout(controls);
+      }
+      if (shortsControls?.toggle.isConnected && shortsView) {
+        syncShortsControlLabel();
+        syncShortsToggleLayout(shortsControls.anchor, shortsControls.toggle);
       }
     });
   }
@@ -1478,11 +1495,10 @@
     }
   }
 
-  function makeButton(label, className, click) {
+  function makeButton(className, click) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = className;
-    button.textContent = label;
     button.hidden = true;
     button.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -1690,6 +1706,18 @@
     return watchPresentation?.expander === expander ? watchPresentation.current : null;
   }
 
+  function syncWatchControlLabels() {
+    const activeView = activeWatchView(controls.expander);
+    const showTranslation = !activeView || shouldShowWatchTranslation(activeView.videoId);
+    setControlLabel(controls.collapse, uiText("common.action.collapse", "Show less"));
+    setControlLabel(
+      controls.toggle,
+      showTranslation
+        ? uiText("description.action.showOriginal", "Show original")
+        : uiText("description.action.showTranslation", "Show translation")
+    );
+  }
+
   function renderControls(expander) {
     const mount =
       expander?.parentElement?.id === "description-inner" ? expander.parentElement : expander;
@@ -1701,13 +1729,13 @@
       if (expander && mount) {
         const actions = document.createElement("div");
         actions.className = "ytt-description-actions";
-        const collapse = makeButton(uiText("common.action.collapse"), "ytt-description-collapse", () => {
+        const collapse = makeButton("ytt-description-collapse", () => {
           const currentExpander = locate(route());
           if (currentExpander === expander && expanded(expander)) {
             nativeCollapse(expander)?.click();
           }
         });
-        const toggle = makeButton(uiText("description.action.showOriginal"), "ytt-description-toggle", () => {
+        const toggle = makeButton("ytt-description-toggle", () => {
           const activeView = activeWatchView(expander);
           if (activeView) {
             toggleWatchDisplay(activeView.videoId);
@@ -1724,7 +1752,6 @@
       return;
     }
     const activeView = activeWatchView(expander);
-    const showTranslation = activeView ? shouldShowWatchTranslation(activeView.videoId) : true;
     const isExpanded = expanded(expander);
     if (controls.collapse.hidden === isExpanded) {
       controls.collapse.hidden = !isExpanded;
@@ -1732,14 +1759,7 @@
     if (controls.toggle.hidden === Boolean(activeView)) {
       controls.toggle.hidden = !activeView;
     }
-    const collapseLabel = uiText("common.action.collapse");
-    if (controls.collapse.textContent !== collapseLabel) {
-      controls.collapse.textContent = collapseLabel;
-    }
-    const label = uiText(showTranslation ? "description.action.showOriginal" : "description.action.showTranslation");
-    if (controls.toggle.textContent !== label) {
-      controls.toggle.textContent = label;
-    }
+    syncWatchControlLabels();
     syncWatchControlsLayout(controls);
   }
 
@@ -3048,6 +3068,16 @@
     toggle.style.setProperty("--ytt-shorts-toggle-inset-start", `${inset}px`);
   }
 
+  function syncShortsControlLabel() {
+    const { showTranslation } = shortsView;
+    setControlLabel(
+      shortsControls.toggle,
+      showTranslation
+        ? uiText("common.action.showOriginal", "Show original")
+        : uiText("common.action.showTranslation", "Show translation")
+    );
+  }
+
   function renderShortsControls(panel) {
     const hasTranslation = Boolean(
       shortsView && (shortsView.title.translation || shortsView.body.translation)
@@ -3066,7 +3096,6 @@
     if (!shortsControls || shortsControls.panel !== panel) {
       shortsControls?.toggle.remove();
       const toggle = makeButton(
-        uiText("common.action.showOriginal"),
         "ytt-video-title-original-toggle ytt-shorts-description-toggle",
         () => {
           if (shortsView && (shortsView.title.translation || shortsView.body.translation)) {
@@ -3087,10 +3116,7 @@
       anchor.after(shortsControls.toggle);
       shortsControls.anchor = anchor;
     }
-    const label = shortsView.showTranslation ? uiText("common.action.showOriginal") : uiText("common.action.showTranslation");
-    if (shortsControls.toggle.textContent !== label) {
-      shortsControls.toggle.textContent = label;
-    }
+    syncShortsControlLabel();
     shortsControls.toggle.hidden = false;
     syncShortsToggleLayout(anchor, shortsControls.toggle);
   }
@@ -3758,6 +3784,7 @@
   });
   window.addEventListener("pagehide", () => {
     suspended = true;
+    uiLanguageRevision++;
     clearTimeout(timer);
     timer = undefined;
     settings = null;
@@ -3766,8 +3793,11 @@
     reset("pagehide");
     watchExpander(null);
   });
-  window.addEventListener("pageshow", () => {
+  window.addEventListener("pageshow", (event) => {
     suspended = false;
+    if (event.persisted) {
+      refreshUiLanguage();
+    }
     watchExpander(null);
     enter();
   });

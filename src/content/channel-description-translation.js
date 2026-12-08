@@ -369,17 +369,31 @@
   const resize = new ResizeObserver(alignCurrent);
 
   function render(current) {
-    const text = (label) => UILanguage.textFor(settings?.uiLanguage || "zh-CN", label);
+    const locale = settings?.uiLanguage || "zh-CN";
+    const text = (key, fallback) => UILanguage.textFor(locale, key) || fallback;
     const label = current.requestId
-      ? "common.status.translatingEllipsis"
+      ? text("common.status.translatingEllipsis", "Translating…")
       : current.showingTranslation
-        ? "common.action.showOriginal"
+        ? text("common.action.showOriginal", "Show original")
         : current.translations
-          ? "common.action.viewTranslation"
-          : "channel.translateDescription";
-    current.button.textContent = text(label);
-    current.button.setAttribute("aria-disabled", String(Boolean(current.requestId)));
-    current.status.textContent = current.error ? text(current.error) : "";
+          ? text("common.action.viewTranslation", "Show translation")
+          : text("channel.translateDescription", "Translate description");
+    const disabled = String(Boolean(current.requestId));
+    const status = !current.errorCode
+      ? ""
+      : Utils.localTranslationError(current.errorCode, locale) ||
+        (current.errorCode === Messages.EMPTY_API_KEY
+          ? text("channel.setUpApiKeyFirst", "Set up an API key first")
+          : text("common.error.translationFailedRetry", "Translation failed. Try again."));
+    if (current.button.textContent !== label) {
+      current.button.textContent = label;
+    }
+    if (current.button.getAttribute("aria-disabled") !== disabled) {
+      current.button.setAttribute("aria-disabled", disabled);
+    }
+    if (current.status.textContent !== status) {
+      current.status.textContent = status;
+    }
     alignCurrent();
   }
 
@@ -402,7 +416,7 @@
       return;
     }
     const requestId = crypto.randomUUID();
-    current.error = "";
+    current.errorCode = "";
     current.requestId = requestId;
     render(current);
     const response = await send({
@@ -437,9 +451,7 @@
       current.translations = response.translations;
       apply(current);
     } else {
-      current.error =
-        YTT.Utils.localTranslationError(response?.code, settings?.uiLanguage) ||
-        (response?.code === Messages.EMPTY_API_KEY ? "channel.setUpApiKeyFirst" : "common.error.translationFailedRetry");
+      current.errorCode = response?.code || Messages.MESSAGE_PORT_CLOSED;
     }
     render(current);
   }
@@ -572,6 +584,9 @@
     for (const record of records) {
       const element =
         record.target instanceof Element ? record.target : record.target.parentElement;
+      if (element?.closest(".ytt-channel-description-button, .ytt-channel-description-status")) {
+        continue;
+      }
       if (
         element?.closest(popupSelector) ||
         element?.matches(browseSelector) ||
@@ -590,12 +605,18 @@
 
   function refreshSettings() {
     const pending = send({ type: Messages.GET_RUNTIME_SETTINGS }).then(async (result) => {
-      if (settingsRead !== pending || !result?.ok) {
+      if (suspended || settingsRead !== pending || !result?.ok) {
         return;
       }
       const next = result.settings;
-      await UILanguage?.load?.(next.uiLanguage);
-      if (settingsRead !== pending) {
+      const loaded = await UILanguage?.load?.(next.uiLanguage);
+      if (suspended || settingsRead !== pending) {
+        return;
+      }
+      if (loaded === false && next.uiLanguage !== "en") {
+        await UILanguage.load("en");
+      }
+      if (suspended || settingsRead !== pending) {
         return;
       }
       if (
@@ -606,7 +627,7 @@
         cancel(view);
         restore(view);
         view.translations = null;
-        view.error = "";
+        view.errorCode = "";
       }
       settings = next;
       if (view) {

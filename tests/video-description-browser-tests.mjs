@@ -190,6 +190,41 @@ export async function testVideoDescription({
   await click(toggle);
   await until(() => read(`${full}.textContent.startsWith("译 ") && ${toggle}.textContent === "查看简介原文"`));
   assert.equal(await read(`${collapse}.textContent`), "收起");
+  await until(() => read(`${full}.textContent.includes("译 Part 7:")`));
+  const localeWorld = await readIsolated();
+  await localeWorld(`(() => {
+    globalThis.descriptionLocaleFetch = globalThis.fetch;
+    globalThis.fetch = (url, options) => String(url).endsWith("/src/locales/ja.json")
+      ? new Promise(resolve => {
+          globalThis.releaseDescriptionLocale = () => resolve(descriptionLocaleFetch(url, options));
+        })
+      : descriptionLocaleFetch(url, options);
+    return true;
+  })()`);
+  const beforeDescriptionLocale = await calls("description");
+  const beforeDescriptionText = await read(`${full}.textContent`);
+  await read(`window.descLocaleToggle = ${toggle}; window.descLocaleCollapse = ${collapse}; true`);
+  await readWorker('chrome.storage.local.set({ uiLanguage: "ja" })');
+  await until(() => localeWorld('typeof releaseDescriptionLocale === "function"'));
+  await readWorker('chrome.storage.local.set({ uiLanguage: "en" })');
+  await until(() => read('descLocaleToggle.textContent === "Show original"'));
+  await localeWorld("releaseDescriptionLocale(); globalThis.fetch = descriptionLocaleFetch; true");
+  await until(() => localeWorld('YTT.UILanguage.isLoaded("ja")'));
+  assert.equal(await read("descLocaleToggle.textContent"), "Show original");
+  await readWorker('chrome.storage.local.set({ uiLanguage: "ko" })');
+  await until(() => read('descLocaleToggle.textContent === "원문 보기"'));
+  await readWorker('chrome.storage.local.set({ uiLanguage: "ja" })');
+  await until(() => read('descLocaleToggle.textContent === "原文を表示"'));
+  await readWorker('chrome.storage.local.set({ uiLanguage: "zh-CN" })');
+  await until(() => read('descLocaleToggle.textContent === "查看简介原文"'));
+  assert.equal(
+    await read(
+      `${toggle} === descLocaleToggle && ${collapse} === descLocaleCollapse && !descLocaleCollapse.hidden`
+    ),
+    true
+  );
+  assert.equal(await read(`${full}.textContent`), beforeDescriptionText);
+  assert.equal(await calls("description"), beforeDescriptionLocale);
   const layoutMetrics = await read(`(() => {
     const desc = document.querySelector("#description");
     const inner = document.querySelector("#description-inner");

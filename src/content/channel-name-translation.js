@@ -502,18 +502,33 @@
   }
 
   function render(current) {
-    const { button, status, requestId, expanded, translation, source, error } = current;
-    const text = (label) => UILanguage.textFor(locale, label);
-    button.textContent = text(requestId ? "common.status.translatingEllipsis" : expanded ? "common.action.hideTranslation" : "channel.translateChannel");
+    const { button, status, requestId, expanded, translation, source, errorCode } = current;
+    const text = (key, fallback) => UILanguage.textFor(locale, key) || fallback;
+    const label = requestId
+      ? text("common.status.translatingEllipsis", "Translating…")
+      : expanded
+        ? text("common.action.hideTranslation", "Hide translation")
+        : text("channel.translateChannel", "Translate channel");
+    if (button.textContent !== label) {
+      button.textContent = label;
+    }
     button.disabled = Boolean(requestId);
-    button.setAttribute("aria-expanded", String(expanded));
-    status.textContent = expanded
+    if (button.getAttribute("aria-expanded") !== String(expanded)) {
+      button.setAttribute("aria-expanded", String(expanded));
+    }
+    const message = expanded
       ? translation === source
-        ? text("channel.theNameNeedsNoTranslation")
+        ? text("channel.theNameNeedsNoTranslation", "The name needs no translation")
         : translation
-      : error
-        ? text(error)
+      : errorCode
+        ? Utils.localTranslationError(errorCode, locale) ||
+          (errorCode === Messages.EMPTY_API_KEY
+            ? text("channel.setUpApiKeyFirst", "Set up an API key first")
+            : text("common.error.translationFailedRetry", "Translation failed. Try again."))
         : "";
+    if (status.textContent !== message) {
+      status.textContent = message;
+    }
     status.hidden = !status.textContent;
     position(current);
   }
@@ -532,7 +547,7 @@
       return;
     }
     const requestId = crypto.randomUUID();
-    current.error = "";
+    current.errorCode = "";
     current.requestId = requestId;
     render(current);
     const response = await send({
@@ -554,9 +569,7 @@
       current.translation = response.translation.trim();
       current.expanded = true;
     } else {
-      current.error =
-        YTT.Utils.localTranslationError(response?.code, locale) ||
-        (response?.code === Messages.EMPTY_API_KEY ? "channel.setUpApiKeyFirst" : "common.error.translationFailedRetry");
+      current.errorCode = response?.code || Messages.MESSAGE_PORT_CLOSED;
     }
     render(current);
   }
@@ -650,10 +663,16 @@
     requestedLocale = true;
     const revision = ++localeRevision;
     const result = await send({ type: Messages.GET_RUNTIME_SETTINGS });
-    if (revision === localeRevision && result?.ok) {
+    if (!suspended && revision === localeRevision && result?.ok) {
       const nextLocale = result.settings.uiLanguage;
-      await UILanguage?.load?.(nextLocale);
-      if (revision !== localeRevision) {
+      const loaded = await UILanguage?.load?.(nextLocale);
+      if (suspended || revision !== localeRevision) {
+        return;
+      }
+      if (loaded === false && nextLocale !== "en") {
+        await UILanguage.load("en");
+      }
+      if (suspended || revision !== localeRevision) {
         return;
       }
       locale = nextLocale;
@@ -701,6 +720,8 @@
   }
   window.addEventListener("pagehide", () => {
     suspended = true;
+    requestedLocale = false;
+    localeRevision++;
     stop();
   });
   window.addEventListener("pageshow", () => {
@@ -726,7 +747,7 @@
         cancel(view);
         view.translation = "";
         view.expanded = false;
-        view.error = "";
+        view.errorCode = "";
         render(view);
       }
       clearSearch();
@@ -735,8 +756,9 @@
       void refreshLocale();
     } else {
       requestedLocale = false;
+      localeRevision++;
     }
-    if (currentSearchRoute()) {
+    if (message.resetTranslation && currentSearchRoute()) {
       schedule();
     }
   });

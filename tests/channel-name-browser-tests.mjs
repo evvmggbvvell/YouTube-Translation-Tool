@@ -102,7 +102,8 @@ export async function testChannelName({
 
   await readWorker(`(async () => {
     await updateApiKey("");
-    await chrome.storage.local.set({cacheEnabled:true,cacheTitles:true,targetLanguage:"zh-CN",uiLanguage:"zh-CN"});
+    await chrome.storage.local.set({cacheEnabled:true,cacheTitles:true,targetLanguage:"zh-CN",uiLanguage:"zh-CN",
+      modelId: YTT.Constants.DEEPSEEK_MODEL_ID});
     globalThis.channelFixture = { originalFetch: fetch, calls: [], messages: 0, mode: "" };
     channelFixture.recordMessage = ({type}) => {
       if (type === "TRANSLATE_CHANNEL_NAME") channelFixture.messages++;
@@ -188,6 +189,19 @@ export async function testChannelName({
   await readWorker("updateApiKey(crypto.randomUUID())");
   await readWorker('channelFixture.mode = "fail"');
   await click();
+  await feedback("翻译失败，请重试");
+  const beforeChangingLanguage = (await calls()).length;
+  await read(
+    `window.channelLocaleStatus = ${status}; window.channelLocaleButton = ${button}; true`
+  );
+  await readWorker('chrome.storage.local.set({ uiLanguage: "en" })');
+  await feedback("Translation failed. Try again.");
+  assert.equal(
+    await read(`${status} === channelLocaleStatus && ${button} === channelLocaleButton`),
+    true
+  );
+  assert.equal((await calls()).length, beforeChangingLanguage);
+  await readWorker('chrome.storage.local.set({ uiLanguage: "zh-CN" })');
   await feedback("翻译失败，请重试");
   await readWorker('channelFixture.mode = ""');
   await click();

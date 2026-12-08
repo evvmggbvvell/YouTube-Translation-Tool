@@ -76,7 +76,15 @@ export const channelDescriptionFixture =
     document.querySelector("#fixture-close").onclick = closeAbout;
   </script>`;
 
-export async function testChannelDescription({ read, readWorker, command, page, until, youtube }) {
+export async function testChannelDescription({
+  read,
+  readWorker,
+  command,
+  page,
+  until,
+  youtube,
+  readIsolated
+}) {
   const text = (value) => until(() => read(`${label} === ${JSON.stringify(value)}`));
   const count = () => readWorker("descriptionFixture.calls.length");
   const messages = () => readWorker("descriptionFixture.messages");
@@ -150,7 +158,8 @@ export async function testChannelDescription({ read, readWorker, command, page, 
 
   await readWorker(`(async () => {
     await updateApiKey(${JSON.stringify(randomUUID())});
-    await chrome.storage.local.set({cacheEnabled:true,targetLanguage:"zh-CN",uiLanguage:"zh-CN"});
+    await chrome.storage.local.set({cacheEnabled:true,targetLanguage:"zh-CN",uiLanguage:"zh-CN",
+      modelId: YTT.Constants.DEEPSEEK_MODEL_ID});
     globalThis.descriptionFixture = {originalFetch:fetch,calls:[],messages:0,mode:""};
     descriptionFixture.listener = ({type}) => {
       if (type === "TRANSLATE_CHANNEL_DESCRIPTION") descriptionFixture.messages++;
@@ -371,6 +380,36 @@ export async function testChannelDescription({ read, readWorker, command, page, 
       )
     );
     assert.equal(await original(), true);
+    const world = await readIsolated();
+    await world(`(() => {
+      globalThis.descriptionFixtureSend = chrome.runtime.sendMessage.bind(chrome.runtime);
+      chrome.runtime.sendMessage = (message, ...args) =>
+        message.type === YTT.Messages.TRANSLATE_CHANNEL_DESCRIPTION
+          ? Promise.resolve({ ok: false, code: "LOCAL_LANGUAGE_PACK_REQUIRED" })
+          : descriptionFixtureSend(message, ...args);
+      return true;
+    })()`);
+    await click();
+    const state = 'document.querySelector(".ytt-channel-description-status")';
+    await until(() => read(`${state}.textContent.includes("Chrome")`));
+    await read(
+      `window.aboutLocaleStatus = ${state}; window.aboutLocaleButton = document.querySelector("${button}"); true`
+    );
+    const beforeChangingLanguage = await count();
+    await readWorker('chrome.storage.local.set({ uiLanguage: "en" })');
+    await text("Translate description");
+    await until(() => read('aboutLocaleStatus.textContent.includes("Manage language packs")'));
+    assert.equal(
+      await read(
+        `${state} === aboutLocaleStatus && document.querySelector("${button}") === aboutLocaleButton`
+      ),
+      true
+    );
+    assert.equal(await original(), true);
+    assert.equal(await count(), beforeChangingLanguage);
+    await readWorker('chrome.storage.local.set({ uiLanguage: "zh-CN" })');
+    await text("翻译说明");
+    await world("chrome.runtime.sendMessage = descriptionFixtureSend; true");
     await mode("");
     await click();
     await text("查看原文");
