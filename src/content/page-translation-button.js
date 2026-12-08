@@ -191,7 +191,12 @@
     if (suspended || revision !== settingsRevision || !response?.ok) {
       return;
     }
-    watchFeedbackLanguage = response.settings.uiLanguage || watchFeedbackLanguage;
+    const nextLanguage = response.settings.uiLanguage || watchFeedbackLanguage;
+    await YTT.UILanguage?.load?.(nextLanguage);
+    if (suspended || revision !== settingsRevision) {
+      return;
+    }
+    watchFeedbackLanguage = nextLanguage;
     const enabled = response.settings.autoDimPageTranslationButton === true;
     if (autoDim !== enabled) {
       autoDim = enabled;

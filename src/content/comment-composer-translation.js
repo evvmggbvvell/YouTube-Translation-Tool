@@ -1220,9 +1220,15 @@
   }
 
   function syncComposerEnabled() {
-    const check = send(codes.GET_COMMENT_COMPOSER_LANGUAGE).then((response) => {
+    const check = send(codes.GET_COMMENT_COMPOSER_LANGUAGE).then(async (response) => {
       if (enabledCheck !== check) {
         return;
+      }
+      if (response?.ok && response.uiLanguage) {
+        await YTT.UILanguage?.load?.(response.uiLanguage);
+        if (enabledCheck !== check) {
+          return;
+        }
       }
       enabledCheck = null;
       const next = response?.ok ? response.enabled !== false : true;

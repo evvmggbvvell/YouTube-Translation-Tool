@@ -315,6 +315,10 @@
     }
     var previous = settings;
     settings = Object.assign({}, settings, response.settings);
+    await YTT.UILanguage?.load?.(settings.uiLanguage);
+    if (revision !== settingsRevision || pageSuspended) {
+      return false;
+    }
     playerControls?.setUILanguage(settings.uiLanguage);
     var identityChanged =
       previous.modelId !== settings.modelId ||

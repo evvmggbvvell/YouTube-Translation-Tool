@@ -62,9 +62,14 @@
   }
 
   function refreshUiLanguage() {
-    void send({ type: codes.GET_RUNTIME_SETTINGS }).then((response) => {
+    void send({ type: codes.GET_RUNTIME_SETTINGS }).then(async (response) => {
       if (!suspended && response?.ok && response.settings?.uiLanguage) {
-        uiLanguage = response.settings.uiLanguage;
+        const nextLanguage = response.settings.uiLanguage;
+        await YTT.UILanguage?.load?.(nextLanguage);
+        if (suspended) {
+          return;
+        }
+        uiLanguage = nextLanguage;
         if (controls?.expander) {
           renderControls(controls.expander);
         }

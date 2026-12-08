@@ -5,9 +5,11 @@
   const store = YTT.SubtitleFontStore;
   const t = YTT.UILanguage.text;
 
-  function reservedNames() {
+  async function reservedNames() {
+    const locales = Object.keys(YTT.UILanguage.languages);
+    await Promise.all(locales.map((language) => YTT.UILanguage.load?.(language)));
     const names = ["Noto", "Noto Sans", "系统无衬线", "System sans-serif"];
-    for (const language of Object.keys(YTT.UILanguage.languages)) {
+    for (const language of locales) {
       for (const key of ["系统", "衬线", ...fonts.official.map((entry) => entry.label)]) {
         names.push(YTT.UILanguage.textFor(language, key));
       }
@@ -219,7 +221,7 @@
         size: bytes.byteLength,
         name: expected ? null : filename.replace(/\.[^.]+$/, "")
       };
-      const saved = await store.install(entry, new Blob([bytes]), reservedNames(), signal);
+      const saved = await store.install(entry, new Blob([bytes]), await reservedNames(), signal);
       if (saved.duplicate) {
         feedback("此字体已安装");
       }
@@ -339,7 +341,7 @@
           event.preventDefault();
           save.disabled = true;
           try {
-            await store.rename(entry.id, input.value, reservedNames());
+            await store.rename(entry.id, input.value, await reservedNames());
             editing = null;
             feedback("");
             await fonts.announce().catch(() => {});

@@ -589,11 +589,15 @@
   });
 
   function refreshSettings() {
-    const pending = send({ type: Messages.GET_RUNTIME_SETTINGS }).then((result) => {
+    const pending = send({ type: Messages.GET_RUNTIME_SETTINGS }).then(async (result) => {
       if (settingsRead !== pending || !result?.ok) {
         return;
       }
       const next = result.settings;
+      await UILanguage?.load?.(next.uiLanguage);
+      if (settingsRead !== pending) {
+        return;
+      }
       if (
         view &&
         settings &&

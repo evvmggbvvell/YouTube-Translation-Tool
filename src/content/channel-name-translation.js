@@ -648,7 +648,12 @@
     const revision = ++localeRevision;
     const result = await send({ type: Messages.GET_RUNTIME_SETTINGS });
     if (revision === localeRevision && result?.ok) {
-      locale = result.settings.uiLanguage;
+      const nextLocale = result.settings.uiLanguage;
+      await UILanguage?.load?.(nextLocale);
+      if (revision !== localeRevision) {
+        return;
+      }
+      locale = nextLocale;
       if (view) {
         render(view);
       }

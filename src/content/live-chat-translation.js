@@ -113,8 +113,9 @@
   const language = languagePreference(
     codes.GET_CHAT_COMPOSER_LANGUAGE,
     codes.SAVE_CHAT_COMPOSER_LANGUAGE,
-    (response) => {
+    async (response) => {
       if (response?.ok) {
+        await YTT.UILanguage?.load?.(response.uiLanguage);
         uiLanguage = response.uiLanguage;
         engine ??= response.engine;
       }

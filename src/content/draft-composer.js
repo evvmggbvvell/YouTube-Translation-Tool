@@ -189,7 +189,10 @@
         if (response?.ok) {
           resetRevision = response.resetRevision ?? 0;
         }
-        onRefresh?.(response);
+        await onRefresh?.(response);
+        if (revision !== languageRevision) {
+          return;
+        }
         applyLanguage(
           response?.ok && TARGET_LANGUAGES.includes(response.targetLanguage)
             ? response.targetLanguage

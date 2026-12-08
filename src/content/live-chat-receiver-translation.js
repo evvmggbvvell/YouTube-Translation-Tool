@@ -1173,6 +1173,10 @@
     if (!response?.ok || !isCurrentLiveContext()) {
       return;
     }
+    await YTT.UILanguage?.load?.(response.uiLanguage);
+    if (suspended || revision !== settingsRevision || !isCurrentLiveContext()) {
+      return;
+    }
     applySettings(response);
   }
 
