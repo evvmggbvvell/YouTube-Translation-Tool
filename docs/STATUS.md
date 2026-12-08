@@ -1,5 +1,7 @@
 # 当前状态
 
+2026-12-08 · 完整国际化第一阶段（国际化专项审计）完成：基于 `892028e` 完成现有 `UILanguage` 架构、24 项功能模块覆盖、词表统计（467 唯一键、7 重复键、4 处 HTML 换行失配、43 条未引用废弃键、36 处 HTML 静态未入库、95 处 JS 硬编码）、三套语言系统隔离、YouTube 原生语言兼容性、UI 布局风险及 12 语扩展/默认语言策略评估，交付[国际化专项审计报告](audits/YTT_I18N_AUDIT.md)（P0 0 项、P1 2 项、P2 12 项、P3 6 项）。本阶段未修改生产代码、未新增语言包、未运行全量测试套件或 Chrome 自动化，仅执行 `node scripts/check-docs.js` 与 `git diff --check`，等待用户确认设计决策后进入第二阶段。
+
 2026-12-08 · 新版设置通用页优化：移除「界面语言」下方英文副标签 `Language` 及 `.language-icon` 双行跨度，并在「界面语言」与「宽屏布局」之间新增「界面主题」（`uiTheme`：`system` / `light` / `dark`，默认 `system`，仅作用于独立扩展设置页 `settings.html` 与 `legacy-settings.html`），支持即时切换、持久化、跨设置页同步、系统深浅色响应及恢复默认设置，详见[归档计划](plans/archive/settings-ui-theme.md)。`bash scripts/verify-fast.sh` 全量通过；静音 Chrome `--settings-2b-only` 中 2B 通用设置段（无 `Language`、三态切换、系统主题变化、重载持久化、跨页存储同步与重置）通过（后续 2D 既有清理按钮断言因前一轮合并清理入口已移除而停止）。
 
 2026-12-08 · 新版设置第五阶段已收尾。[归档计划](plans/archive/settings-external-subtitle-cache-phase-5.md) 记录 5A–5D 的实现、独立提交和隔离验证。整体回归增加全部清理的双仓库回滚与两类旧代次写入隔离。第四阶段人工验收结果沿用，浏览器预览与字体管理原有未覆盖范围保留。

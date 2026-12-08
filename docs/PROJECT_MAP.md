@@ -2,7 +2,7 @@
 
 本扩展可从项目根目录直接加载。以 [manifest.json](../manifest.json) 为准，脚本在各执行环境内按声明顺序加载。
 
-设置界面重构前可查阅[第一阶段工程架构审计](audits/YTT_PHASE1_ARCHITECTURE_AUDIT.md)，其中记录了共享控件边界、历史验收证据和待验证项。
+设置界面重构前可查阅[第一阶段工程架构审计](audits/YTT_PHASE1_ARCHITECTURE_AUDIT.md)，其中记录了共享控件边界、历史验收证据和待验证项。国际化开发基线与多语扩展规划见[国际化专项审计](audits/YTT_I18N_AUDIT.md)。
 
 | 执行环境 | 入口 |
 | --- | --- |
