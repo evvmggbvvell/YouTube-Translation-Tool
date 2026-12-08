@@ -814,9 +814,11 @@ html:has(.settings-page) {
   color: var(--muted);
 }
 
-.custom-instruction-input:focus {
+.custom-instruction-input:focus,
+.custom-instruction-input:focus-visible {
   outline: none;
-  border-color: var(--focus);
+  box-shadow: none;
+  border-color: var(--edge);
 }
 
 .cache-usage-block {
