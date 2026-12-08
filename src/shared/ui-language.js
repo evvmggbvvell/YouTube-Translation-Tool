@@ -828,10 +828,10 @@
       "端末上で翻訳し、クラウド API の利用枠を消費しません。",
       "기기에서 번역하며 클라우드 API 한도를 사용하지 않습니다."
     ],
-    "DeepSeek 会将聊天正文发送至云端。实时聊天翻译可能产生较多 API 请求及费用。": [
-      "DeepSeek sends chat text to the cloud. Live translation can generate many API requests and charges.",
-      "DeepSeek はチャット本文をクラウドに送信します。ライブ翻訳では API リクエストや料金が増えることがあります。",
-      "DeepSeek는 채팅 본문을 클라우드로 보냅니다. 실시간 번역은 많은 API 요청과 비용을 발생시킬 수 있습니다."
+    "实时聊天翻译可能产生较多 API 请求及费用。": [
+      "Live translation can generate many API requests and charges.",
+      "ライブ翻訳では API リクエストや料金が増えることがあります。",
+      "실시간 번역은 많은 API 요청과 비용을 발생시킬 수 있습니다."
     ],
     "全局选择的引擎尚未接入，直播接收翻译不可用。": [
       "The global engine is unavailable for live chat.",

@@ -331,7 +331,7 @@
     const effective = constants.liveChatEffectiveModel(liveChatReceiveModel.value, model.value);
     const message =
       effective === constants.DEEPSEEK_MODEL_ID
-        ? "DeepSeek 会将聊天正文发送至云端。实时聊天翻译可能产生较多 API 请求及费用。"
+        ? "实时聊天翻译可能产生较多 API 请求及费用。"
         : constants.modelProvider(effective) === constants.PROVIDERS.GEMINI
           ? "Gemini 翻译会将必要文本发送至 Google 服务器处理，并按您的 API 账户产生费用。"
           : effective === constants.CHROME_LOCAL_MODEL_ID
