@@ -157,7 +157,8 @@
           if (
             changes.some(
               ({ type, target }) =>
-                type !== "characterData" || this.edits.get(target)?.translated !== target.data
+                !this.button?.contains(target) &&
+                (type !== "characterData" || this.edits.get(target)?.translated !== target.data)
             )
           ) {
             if (this.edits.size && panelDebugEnabled()) {
@@ -207,12 +208,10 @@
       const button = document.createElement("button");
       button.type = "button";
       button.className = "ytt-native-translation-toggle";
-      button.setAttribute("aria-label", "翻译在此视频中的内容");
       button.style.setProperty(
         "--ytt-native-translate-icon",
         `url("${chrome.runtime.getURL("icons/player-translate.svg")}")`
       );
-      button.textContent = "翻译";
       button.addEventListener("click", () => {
         if (!this.activeRoot() || button !== this.button) {
           const diagnostic = this.startDiagnostic();
@@ -224,8 +223,26 @@
         this.refresh();
       });
       bar.parentElement.classList.add("ytt-native-translation-bar");
-      bar.after(button);
       this.button = button;
+      this.refreshUILanguage();
+      bar.after(button);
+    }
+
+    refreshUILanguage() {
+      if (!this.button) {
+        return;
+      }
+      const locale = YTT.UILanguage;
+      const label = locale?.text("common.action.translate") || "Translate";
+      if (this.button.textContent !== label) {
+        this.button.textContent = label;
+      }
+      const accessibleLabel =
+        locale?.text("nativePanel.action.translateVideoContents") ||
+        "Translate content in this video";
+      if (this.button.getAttribute("aria-label") !== accessibleLabel) {
+        this.button.setAttribute("aria-label", accessibleLabel);
+      }
     }
 
     activeRoot() {

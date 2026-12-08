@@ -205,6 +205,19 @@ assert.equal(container.parentNode, player);
 assert.equal(container.style.position, "absolute");
 assert.equal(container.style.zIndex, "2300");
 assert.equal(frame.src, "chrome-extension://fixture/src/panel/panel.html");
+let uiLanguage = "zh-CN";
+context.YTT.UILanguage = {
+  text: (key) => require(`../src/locales/${uiLanguage}.json`)[key]
+};
+const beforeLanguageMessages = frame.messages.length;
+for (const code of ["zh-CN", "en", "ja", "ko"]) {
+  uiLanguage = code;
+  host.refreshUILanguage();
+  assert.equal(frame.title, context.YTT.UILanguage.text("panel.pageTitle"));
+  assert.deepEqual(frames, [frame]);
+  assert.equal(frame.parentNode, container);
+}
+assert.equal(frame.messages.length, beforeLanguageMessages);
 const openListeners = window.count() + document.count();
 host.setOpen(true);
 assert.equal(frames.length, 1);

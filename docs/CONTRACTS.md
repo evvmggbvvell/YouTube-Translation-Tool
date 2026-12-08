@@ -83,6 +83,8 @@
 
 ### 播放器设置面板宿主（2.1）
 
+- 设置语言资源通过现有修订检查后，内容入口调用宿主和原生面板的 `refreshUILanguage()`。宿主用 `panel.pageTitle` 更新当前 iframe 的 `title`；原生面板仅更新扩展创建的按钮及 `aria-label`。生命周期、面板布局消息和原生章节状态仍沿用现有路径。
+
 - `YTT.PlayerPanelHost.create({ canOpen, onVisibilityChange })` 创建宿主实例，`canOpen()` 返回当前页面是否允许打开。`content.js` 创建唯一生产宿主及字幕编排器实例，保留当前 URL 身份与设置；字幕会话和翻译任务归 `SubtitleSession`/Controller，不向宿主传递这些可变对象。可选的 `onVisibilityChange(open)` 在实际显隐改变并写入宿主样式后通知入口，`content.js` 据此调用按钮模块的 `refreshTooltip()`。宿主不调用字幕操作；iframe 仍通过原有 runtime/tab 消息读取状态和触发用户动作。
 - 公开方法为 `start()`（幂等注册宿主事件）、`setOpen(open, restoreFocus)`、`toggle()`、`refreshPlayer()`（重新观察播放器尺寸与状态标记）、`destroy()`（关闭、移除 iframe 并解除事件，可再次 `start()`）。宿主拥有 iframe、显隐、面板高度、布局帧、主题/尺寸观察器、系统主题监听及宿主窗口/文档监听器，并在面板实际可见期间为当前 `#movie_player` 维护专属类 `ytt-settings-panel-open`（关闭、切换播放器或销毁时立即移除），配合 [subtitle-presentation.css](../src/content/subtitle-presentation.css) 隐藏 `.ytp-fullscreen-quick-actions` / `yt-player-quick-action-buttons` 而不修改原生互动控件自身状态。关闭保留同一 iframe 供重开，释放外部关闭监听、主题监听、观察器和待布局帧；销毁还移除 iframe load 及常驻监听。
 - `content.js` 在原初始化位置调用 `start()`，导航到其他视频或离开播放页调用 `setOpen(false)`，收到原 `OPEN_SETTINGS_PANEL` 时调用 `setOpen(true)`，播放器更换时调用 `refreshPlayer()`。导航关闭不销毁 iframe，以保留原有控件和重开行为。宿主 `pagehide` 仍关闭面板；常驻监听随页面生命周期保留，不在 SPA 导航时重复注册。
@@ -256,6 +258,8 @@
 - 键为 `JSON.stringify(["channel-description", promptVersion, channelId, targetLanguage, actualModelId, sourceDigest])`，SHA-256 覆盖原文快照和分段。缓存遵循总开关、容量、淘汰和清理代次，独立于频道名称缓存。关闭弹窗重置当前展示，点击后读取仍有效的缓存。搜索结果页普通频道、主题频道（Topic）及同类频道卡片经 `preview: true` 复用同一处理器与引擎，使用独立 `"channel-description-preview"` 缓存前缀防止截断预览污染完整频道简介缓存（无稳定 Channel ID 时跳过持久化），`lookupOnly: true` 仅查缓存不调用模型；前端经 `ChannelDescriptionTranslation.translateSearchLoaded` 由悬浮按钮统一触发，并与频道名称共同接入 `YTT.SearchCardToggle` 在频道文字信息区最底部共享单个切换按钮（删除右侧独立按钮，迟到译文遵循当前卡片状态）。
 
 ### 视频、播放列表与章节标题处理器
+
+- 设置语言变更调用标题模块的 `refreshUILanguage()`，只更新已挂载的单条、搜索卡片及播放列表控件标签。共用按钮继续由标题模块管理，原译文意图和各模块的译文、缓存与请求保持原有归属。
 
 - 搜索结果页（`/results`）接入 `videoTitleRoute`（`pageType: "search"`，路由键规范化包含 `search_query` 与 `sp`），覆盖普通视频、直播及回放、顶部艺人/频道聚合区视频、播放列表/合集与 Shorts（横向推荐区、展开列表、网格及 Shorts 筛选结果，经 `Utils.youtubeShortsId` 提取 11 位 ID 并共用标题额度与 `["video", id]` 缓存）。广告容器（`ytd-search-pyv-renderer`、`ytd-ad-slot-renderer`、`ytd-in-feed-ad-layout-renderer`、`feed-ad-metadata-view-model`、`ad-badge-view-model` 等）与顶部频道卡由标题检测排除；自动生成 Mix 合集（`RD...`）在标题缓存键中使用 `["mix", playlistId]` 与普通播放列表 `["playlist", playlistId]` 隔离；Shorts 字面省略号截断时优先从可靠 `title` 属性恢复完整标题，无法确认完整标题时跳过以防污染缓存。
 - 首页（`/`）、我的页面（`/feed/you`）、订阅页面（`/feed/subscriptions`）、观看记录（`/feed/history`）及频道首页（频道根地址或 `/featured`）启用 `titleType: "shorts"` 卡片检测，兼容现代 `ytm-shorts-lockup-view-model-v2`/`ytm-shorts-lockup-view-model`、旧版 `ytd-reel-item-renderer`、`ytd-rich-grid-slim-media` 及携带可信同源 `/shorts/{11位ID}` 标题链接的常规视频卡片，完整复用现有标题批量额度、原位替换、原文切换与 `["video", id]` 缓存，不新增缓存类型或扩大后台路由授权，并保持「隐藏首页 Shorts」隐藏元素的排除语义（取消隐藏时通过观察 `data-ytt-hide-home-shorts` 恢复既有缓存）。首页（`/`）Shorts 标题以省略号结尾时，仍按 `element` → `a[href]` → `h3` 顺序优先采用更长的完整 `title` 属性；若 YouTube 服务端已同步截断 DOM 文本与 `title` 属性（或原标题本身以省略号结尾）且省略号前存在有效文本，则回退使用当前可见文本（因标题缓存键包含精确原文，不与 `/shorts/{id}` 完整标题缓存冲突；纯省略号仍跳过），其他页面继续维持严格完整标题护栏。

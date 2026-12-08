@@ -70,6 +70,16 @@
     function panelFrame() {
       return panelHost && panelHost.firstElementChild;
     }
+    function refreshUILanguage() {
+      var frame = panelFrame();
+      if (frame) {
+        var title =
+          YTT.UILanguage?.text("panel.pageTitle") || "YTT.PlayerPanel · YTT Subtitle Controls";
+        if (frame.title !== title) {
+          frame.title = title;
+        }
+      }
+    }
     function sendPanel(type, data) {
       var frame = panelFrame();
       if (frame && frame.contentWindow) {
@@ -349,7 +359,6 @@
       frame.id = "ytt-settings-panel-frame";
       frame.src = chrome.runtime.getURL("src/panel/panel.html");
       frame.name = "ytt-player-panel";
-      frame.title = "YTT 字幕控制面板（YTT.PlayerPanel）";
       Object.assign(frame.style, {
         display: "block",
         width: "100%",
@@ -360,6 +369,7 @@
       });
       frame.addEventListener("load", handleFrameLoad);
       panelHost.appendChild(frame);
+      refreshUILanguage();
       return panelHost;
     }
     function setPanelOpen(open, restoreFocus) {
@@ -596,6 +606,7 @@
       setOpen: setPanelOpen,
       toggle: togglePanel,
       refreshPlayer: observePanelPlayer,
+      refreshUILanguage: refreshUILanguage,
       destroy: destroy
     });
   }

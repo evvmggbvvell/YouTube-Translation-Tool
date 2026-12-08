@@ -329,6 +329,9 @@
     playerControls?.setUILanguage(settings.uiLanguage);
     YTT.CommentTranslation?.refreshUILanguage?.();
     YTT.CommunityPostTranslation?.refreshUILanguage?.();
+    YTT.VideoTitleTranslation?.refreshUILanguage?.();
+    nativePanel.refreshUILanguage?.();
+    panelHost.refreshUILanguage?.();
     var identityChanged =
       previous.modelId !== settings.modelId ||
       previous.targetLanguage !== settings.targetLanguage ||

@@ -1,5 +1,7 @@
 # 当前状态
 
+2026-12-09 · 完整国际化第三阶段 3C 第二组已验证。单条标题和搜索、播放列表共用控件支持原地切语。原生章节面板的自有按钮与播放器 iframe 辅助标题同步刷新。新增 1 个无障碍语义 Key，每语共 569 个 Key。`title-detector-tests.js`、`title-translation-tests.js`、`native-panel-translation-tests.js` 与 `player-panel-host-tests.js` 通过。静音 Chrome `--page-content-panels-i18n-only` 通过，覆盖模拟 Watch 标题在途切语、原译文保持、原生章节文本及 iframe 和按钮身份。
+
 2026-12-09 · 完整国际化第三阶段 3C 第一组已验证。评论、回复及帖子阅读控件支持四语原地刷新，新增 1 个评论重试操作词条，每语共 568 个 Key。现有原译文、折叠、在途翻译和请求数量按原路径保留。静音 Chrome `--shorts-comments-only` 与 `--channel-home-posts-only` 通过，并使用模拟模型。
 
 2026-12-09 · 完整国际化第三阶段 3B 完成。完成 `I18N-07` 和 `I18N-12` 的悬浮按钮部分。迁移 7 种路由标签与 45 条状态、进度或结果表达，另将汇总分隔符入库。四语各新增 51 个语义 Key，共 567 个 Key、2,268 条译文。按钮原地重绘标签和有效反馈，保留显示期限及在途点击。现有场景的本地翻译错误按需传递错误码。Node 覆盖路由标签、各类反馈、加载竞态与隔离。静音 Chrome `--floating-button-i18n-only` 通过，覆盖合成 Watch 与首页、四语标签与反馈、深浅主题、在途切语、SPA、重载和拖动位置。页面翻译使用 Mock，模型域名已屏蔽。未做真实 YouTube 验收、全浏览器回归或最终多语言布局验收。直播接收和搜索预览、播放列表各自的原译文控件刷新仍属 `I18N-12` 后续范围，其余审计项目及 3C 未在本阶段处理。[3B 归档计划](plans/archive/i18n-phase-3b-floating-translation.md)

@@ -26,8 +26,8 @@
 
 ## 3. 分组执行与验收
 
-- [x] **第一组 · 评论与社区帖子。** 在现有评论和帖子夹具检查四语、失败重试、原译文、折叠、回复、动态挂载及在途切语，保留批次和错误码。通过公共静音 Chrome `--shorts-comments-only`、`--channel-home-posts-only`。对应提交可按 `comment-translation.js` 路径查看。
-- [ ] **第二组 · 标题、原生面板与播放器宿主。** 复用标题和宿主 Node 夹具验证单条、共用切换及同一 iframe 的辅助标题。补测原生面板自有按钮及现有章节定位，优先从 `--player-subtitle-only` 相关夹具提取窄场景。提交待填。
+- [x] **第一组 · 评论与社区帖子。** 在现有评论和帖子夹具检查四语、失败重试、原译文、折叠、回复、动态挂载及在途切语，保留批次和错误码。通过公共静音 Chrome `--shorts-comments-only`、`--channel-home-posts-only`。提交 `a115b67`。
+- [x] **第二组 · 标题、原生面板与播放器宿主。** 复用标题和宿主 Node 夹具验证单条、共用切换及同一 iframe 的辅助标题。补测原生面板自有按钮及现有章节定位，通过公共静音 Chrome `--page-content-panels-i18n-only`，使用合成 Watch 夹具和模拟标题回包。对应提交可按 `native-panel-translation.js` 路径查看。
 - [ ] **第三组 · 简介与搜索预览。** 复用频道简介 Node 夹具验证 2A 的状态隔离和错误原地更新。复用 `--search-results-only`、`--playlist-description-only`、Watch/Shorts 简介现有夹具的必要片段验证共用控件、已展开和折叠状态、迟到回包及当前译文。提交待填。
 - [ ] **收尾。** 每组先跑直接相关测试并纳入相应的资源、调用方、测试和必要文档。在公共入口合并可共用的静音 Chrome 场景，按实际覆盖记录，通过 `--mute-audio` 和测试视频的 `muted` 校验静音。最终执行 `node scripts/check-i18n.js`、`node scripts/check-i18n.test.js` 和一次 `bash scripts/verify-fast.sh`，对比本机已缓存的 Prettier 3.9.10 与基线。检查 README、同步地图、合同和状态，归档 3C 计划。三组独立本地提交，进入 3D 前停止。
 

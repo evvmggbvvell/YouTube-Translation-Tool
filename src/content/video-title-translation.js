@@ -5,7 +5,8 @@
   const codes = YTT.Messages;
   const requestSize = 12;
   const cacheLimit = 500;
-  const ignoredMutationRoot = "#movie_player, ytd-comments, ytd-masthead";
+  const ignoredMutationRoot =
+    "#movie_player, ytd-comments, ytd-masthead, .ytt-comment-translation, .ytt-post-translation, .ytt-native-translation-toggle";
   const translated = new Map();
   const cache = new Map();
   const confirmedUnchanged = new Set();
@@ -129,6 +130,18 @@
     return record.pageType === "search" && record.titleType === "card";
   }
 
+  function syncToggleLabel(button, showOriginal, grouped = false) {
+    const locale = YTT.UILanguage;
+    const label = showOriginal
+      ? (grouped
+          ? locale?.text("common.action.viewTranslation")
+          : locale?.text("common.action.showTranslation")) || "Show translation"
+      : locale?.text("common.action.showOriginal") || "Show original";
+    if (button.textContent !== label) {
+      button.textContent = label;
+    }
+  }
+
   function createGroupToggle(placement) {
     let cards = new WeakMap();
     const activeCards = new Set();
@@ -156,10 +169,6 @@
       );
     }
 
-    function buttonLabel(showOriginal) {
-      return showOriginal ? "查看译文" : "查看原文";
-    }
-
     function syncButton(card, state) {
       if (!state || !state.parts.size || !card.isConnected) {
         state?.button.remove();
@@ -178,10 +187,7 @@
           state.button.remove();
           return;
         }
-        const label = buttonLabel(state.showOriginal);
-        if (state.button.textContent !== label) {
-          state.button.textContent = label;
-        }
+        syncToggleLabel(state.button, state.showOriginal, true);
         if (anchor.nextElementSibling !== state.button) {
           anchor.after(state.button);
         }
@@ -194,7 +200,7 @@
           extra.remove();
         }
       }
-      state.button.textContent = buttonLabel(state.showOriginal);
+      syncToggleLabel(state.button, state.showOriginal, true);
       if (state.button.parentElement !== container || container.lastElementChild !== state.button) {
         container.append(state.button);
       }
@@ -258,6 +264,14 @@
       refresh() {
         for (const card of activeCards) {
           syncButton(card, cards.get(card));
+        }
+      },
+      refreshUILanguage() {
+        for (const card of activeCards) {
+          const state = cards.get(card);
+          if (state?.button.isConnected) {
+            syncToggleLabel(state.button, state.showOriginal, true);
+          }
         }
       },
       register(card, name, { apply }) {
@@ -407,7 +421,7 @@
     if (cardToggle || record.miniplayer || record.noToggle) {
       return;
     }
-    toggle.textContent = entry.showOriginal ? "显示译文" : "查看原文";
+    syncToggleLabel(toggle, entry.showOriginal);
     // 按钮位于原生链接外，标题、缩略图与列表条目仍使用原来的链接。
     togglePoint(point).after(toggle);
   }
@@ -442,6 +456,16 @@
       }
     });
     return entry;
+  }
+
+  function refreshUILanguage() {
+    for (const { toggle, showOriginal } of translated.values()) {
+      if (toggle.isConnected) {
+        syncToggleLabel(toggle, showOriginal);
+      }
+    }
+    searchCardToggle.refreshUILanguage();
+    playlistToggle.refreshUILanguage();
   }
 
   function presentationIsCurrent(entry, page = detector.route()) {
@@ -1754,6 +1778,7 @@
   });
   YTT.VideoTitleTranslation = Object.freeze({
     translateLoaded,
+    refreshUILanguage,
     lastDiagnostics,
     exportDiagnostics
   });

@@ -106,6 +106,7 @@ async function launchChrome() {
           arg === "--external-subtitle-library-only" ||
           arg === "--shared-cache-capacity-only" ||
           arg === "--floating-button-i18n-only" ||
+          arg === "--page-content-panels-i18n-only" ||
           arg === "--cache-management-phase5-only" ||
           arg === "--settings-select-only"
       )
@@ -732,6 +733,101 @@ async function checkPlayerMenuFrames(session, origin, readWorker) {
 const youtube = "https://www.youtube.com";
 const currentId = "fixture0001";
 const watch = "/watch?v=" + currentId;
+
+async function testPageContentPanelsLanguage({ page, worker, read }) {
+  await evaluate(
+    worker,
+    `(async () => {
+    await updateApiKey(crypto.randomUUID());
+    await chrome.storage.local.set({ uiLanguage: "zh-CN", targetLanguage: "zh-CN",
+      modelId: YTT.Constants.DEEPSEEK_MODEL_ID, titleTranslateEnabled: true, titleTranslateMain: true });
+    globalThis.fetch = async (_url, options) => {
+      const items = JSON.parse(JSON.parse(options.body).messages[1].content).itemsToTranslate;
+      titleTestFetches.push(items.map(({ text }) => text));
+      await new Promise(resolve => { globalThis.finishPageTitle = resolve; });
+      return Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify({
+        translations: items.map(({ id, text }) => ({ id, translation: "标题译文 " + text }))
+      }) } }] });
+    };
+  })()`
+  );
+  await command("Page.navigate", { url: youtube + watch }, page);
+  await until(() => read('!!document.querySelector("ytd-watch-metadata #title h1")'));
+  await read(`document.querySelector("#primary").insertAdjacentHTML("afterbegin",
+    '<div id="movie_player" style="position:relative;width:700px;height:400px"><video muted></video><div class="ytp-chrome-bottom"></div></div>');
+    document.querySelector("ytd-watch-flexy").insertAdjacentHTML("beforeend", \`
+      <ytd-engagement-panel-section-list-renderer target-id="engagement-panel-macro-markers-description-chapters"
+        visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED">
+        <chip-bar-view-model><div class="ytChipBarViewModelChipBarScrollContainer" role="tablist">
+          <button role="tab" aria-selected="false">Timeline</button>
+          <button role="tab" aria-selected="true">Chapters</button>
+          <button role="tab" aria-selected="false">Transcript</button>
+        </div></chip-bar-view-model>
+        <ytd-macro-markers-list-renderer panel-content-visible><div id="contents">
+          <ytd-macro-markers-list-item-renderer>0:01 Native chapter</ytd-macro-markers-list-item-renderer>
+        </div></ytd-macro-markers-list-renderer>
+      </ytd-engagement-panel-section-list-renderer>\`);
+    document.dispatchEvent(new Event("yst-toggle-settings-panel")); true`);
+  const nativeButton = 'document.querySelector(".ytt-native-translation-toggle")';
+  const frame = 'document.getElementById("ytt-settings-panel-frame")';
+  const title = 'document.querySelector("ytd-watch-metadata h1 yt-formatted-string")';
+  const titleToggle =
+    'document.querySelector("ytd-watch-metadata .ytt-video-title-original-toggle")';
+  const chapter = 'document.querySelector("ytd-macro-markers-list-item-renderer")';
+  await until(() => read(`${nativeButton}?.textContent === "翻译" && !!${frame}`));
+  await read(
+    `window.languageNativeButton = ${nativeButton}; window.languageFrame = ${frame}; true`
+  );
+  const isolated = await extensionWorld(page);
+  await isolated(`globalThis.pageTitleRun = YTT.VideoTitleTranslation.translateLoaded(); true`);
+  await until(() => evaluate(worker, 'typeof finishPageTitle === "function"'));
+  const changeLanguage = async (lang) => {
+    const bundle = JSON.parse(await readFile(join(root, "src/locales", lang + ".json"), "utf8"));
+    await evaluate(worker, `chrome.storage.local.set({ uiLanguage: "${lang}" })`);
+    await until(() =>
+      read(`languageNativeButton.textContent === ${JSON.stringify(bundle["common.action.translate"])} &&
+      languageFrame.title === ${JSON.stringify(bundle["panel.pageTitle"])}`)
+    );
+    assert.equal(
+      await read(`languageNativeButton.getAttribute("aria-label")`),
+      bundle["nativePanel.action.translateVideoContents"]
+    );
+    assert.equal(
+      await read(`${nativeButton} === languageNativeButton && ${frame} === languageFrame`),
+      true
+    );
+    assert.equal(await read(`${chapter}.textContent`), "0:01 Native chapter");
+    assert.equal(await read('document.querySelector("#movie_player video").muted'), true);
+    return bundle;
+  };
+  await changeLanguage("en");
+  assert.equal(await read(`${title}.textContent`), "Main title");
+  assert.equal(await evaluate(worker, "titleTestFetches.length"), 1);
+  await evaluate(worker, "finishPageTitle(); true");
+  await until(() => read(`${titleToggle}?.textContent === "Show original"`));
+  await read(`window.languageTitleToggle = ${titleToggle}; true`);
+  for (const lang of ["ja", "ko", "zh-CN"]) {
+    const bundle = await changeLanguage(lang);
+    assert.equal(await read(`${titleToggle} === languageTitleToggle`), true);
+    assert.equal(
+      await read(`languageTitleToggle.textContent`),
+      bundle["common.action.showOriginal"]
+    );
+    assert.equal(await read(`${title}.textContent`), "标题译文 Main title");
+  }
+  await read("languageTitleToggle.click(); true");
+  const bundle = await changeLanguage("en");
+  assert.equal(await read(`${titleToggle} === languageTitleToggle`), true);
+  assert.equal(
+    await read("languageTitleToggle.textContent"),
+    bundle["common.action.showTranslation"]
+  );
+  assert.equal(await read(`${title}.textContent`), "Main title");
+  assert.equal(await evaluate(worker, "titleTestFetches.length"), 1);
+  console.log(
+    "Page titles, native chapter button and player iframe updated in place across four languages"
+  );
+}
 
 async function testFloatingButtonLanguage({ page, worker, read }) {
   const storage = (settings) =>
@@ -2173,6 +2269,10 @@ async function main() {
   await command("Fetch.enable", { patterns: [{ urlPattern: youtube + "/*" }] }, page);
   if (process.argv.includes("--floating-button-i18n-only")) {
     await testFloatingButtonLanguage({ page, worker, read });
+    return;
+  }
+  if (process.argv.includes("--page-content-panels-i18n-only")) {
+    await testPageContentPanelsLanguage({ page, worker, read });
     return;
   }
   if (process.argv.includes("--external-subtitle-library-only")) {

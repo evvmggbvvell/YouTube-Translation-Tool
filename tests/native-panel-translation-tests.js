@@ -86,6 +86,22 @@ async function run() {
     data: { translations: [{ id: "chapter-0", translatedText: "标题" }] }
   };
   const first = panel.translateChapters(view, [{}, {}]);
+  const attributes = new Map();
+  panel.button = {
+    getAttribute: (key) => attributes.get(key),
+    setAttribute: (key, value) => attributes.set(key, value)
+  };
+  const button = panel.button;
+  for (const locale of ["zh-CN", "en", "ja", "ko"]) {
+    const bundle = require(`../src/locales/${locale}.json`);
+    YTT.UILanguage = { text: (key) => bundle[key] };
+    panel.refreshUILanguage();
+    assert.equal(button.textContent, bundle["common.action.translate"]);
+    assert.equal(attributes.get("aria-label"), bundle["nativePanel.action.translateVideoContents"]);
+    assert.equal(panel.button, button);
+    assert.equal(panel.enabled, true);
+    assert.deepEqual(writes, []);
+  }
   await panel.translateChapters(view, [{}]);
   assert.equal(jobs.length, 1);
   assert.deepEqual(jobs[0].message.itemsToTranslate, [{ id: "chapter-0", text: source }]);
