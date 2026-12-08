@@ -760,3 +760,52 @@ test("combined reporting preserves known numbers; clearing both IDB stores repor
   assert.equal(storageData[legacyKey], undefined);
   assert.equal((await external.getBinding(videoId)).rawText, "Original");
 });
+
+test("all-cache cleanup rolls back both IDB stores together and advances both write generations", async () => {
+  const { context, storageData, idb } = createEnv();
+  const { TranslationCache: cache, ExternalSubtitleStore, SubtitleCache, Constants } = context.YTT;
+  const external = ExternalSubtitleStore.createStore();
+  const adapter = SubtitleCache.createAdapter({ externalStore: external, isTranslation: Boolean });
+  const videoId = "fixture0001";
+  const fileHash = "source-hash";
+  const ordinary = [{ key: "normal-old-model-target-ja", update: () => "普通译文" }];
+  const otherLanguage = [{ key: "normal-new-model-target-ko", update: () => "다른 번역" }];
+  await external.saveBinding({ videoId, fileHash, rawText: "Owned file", offsetMs: -120 });
+  const makeExternal = () => ({
+    videoId,
+    fileHash,
+    key: "external-old-model-target-ja",
+    update: () => "外部字幕",
+    epoch: external.externalGeneration(),
+    filesEpoch: external.externalFilesGeneration(),
+    bindingEpoch: external.bindingRevision(videoId),
+    revision: 0
+  });
+  await cache.write(ordinary);
+  await cache.write(otherLanguage);
+  await external.writeTranslations(makeExternal());
+  const first = await cache.combinedUsage();
+  const epoch = cache.generation();
+  const externalPending = makeExternal();
+
+  storageData[Constants.CACHE_INDEX_KEY] = [{ key: Constants.CACHE_PREFIX + "old" }];
+  storageData[Constants.CACHE_PREFIX + "old"] = "fixture";
+  idb.faults.putStore = "external_metadata";
+  const outcome = await adapter.clearTranslationCache(true);
+  assert.equal(outcome.ok, false);
+  assert.equal(outcome.ordinary, false);
+  assert.equal(outcome.external, false);
+  assert.equal(outcome.legacy, true);
+  assert.deepEqual(await cache.combinedUsage(), first);
+  assert.equal(storageData[Constants.CACHE_INDEX_KEY], undefined);
+  idb.faults.putStore = null;
+
+  assert.equal((await adapter.clearTranslationCache(true)).ok, true);
+  assert.equal(await cache.write(ordinary, undefined, epoch), false);
+  assert.equal(await external.writeTranslations(externalPending), false);
+  assert.equal(await cache.usage(), 0);
+  assert.equal(await cache.externalUsage(), 0);
+  assert.equal((await external.getBinding(videoId)).offsetMs, -120);
+  assert.equal(await cache.write(otherLanguage), true);
+  assert.equal(await external.writeTranslations(makeExternal()), true);
+});

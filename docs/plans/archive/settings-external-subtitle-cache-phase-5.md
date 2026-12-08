@@ -1,6 +1,6 @@
 # 计划：新版设置第五阶段 · 外部字幕资料库与翻译缓存统一
 
-- **状态**　设计已确认，按 5A、5B、5C、5D 顺序实施。
+- **状态**　5A–5D 已完成，计划已归档。
 - **创建日期**　2026-12-08。
 - **开工基线**　YTT 的 `main` 位于 `93b991a`，第四阶段 4C 已本地提交且 4D 计划已归档，提交后工作区干净。第四阶段按用户确认的人工验收收尾，保留自动化未通过记录。
 - **范围**　依次交付资料库、统一缓存容量、管理页面与整体收尾。保留播放器、时间轴、译文身份、设置偏好、用户资产和旧版入口的现有合同。
@@ -44,8 +44,30 @@
 
 - [x] **5A**　资料库、独立可信接口、目标删除、资产与回退。更新 README、地图、合同、状态。Node 覆盖授权、事务、绑定共享、代次与并发，公共静音 Chrome 专项 1 覆盖列表、长名称、空与失败、校验后视频导航、危险确认、范围和播放器回退。快速门禁通过。Chrome 首次因测试假定文件名顺序失败，修正后专项通过。提交 `cc753e7`。
 - [x] **5B**　共用事务与淘汰、历史兼容、设置收敛、计量和恢复。复用小容量合成记录，Node 验证跨类 LRU/FIFO、并发、异常、重启、限制变化、超大条目、写入代次、历史模型和语言及用户资产。公共静音 Chrome 专项 2 聚焦真实 IDB 事务、缩容及跨入口缓存。快速门禁和静音 Chrome 专项通过，提交 `1ab7c0c`。
-- [x] **5C**　新版统一统计、管理按钮与四语反馈。Node 核对授权、清理范围、统计错误和超时，公共静音 Chrome 专项 3 覆盖确认、统计、布局、轮询、复位和必要相邻能力。快速门禁和获额外授权的静音 Chrome 专项通过，实现随本步提交。
-- [ ] **5D**　复核缓存、资产、语言、危险操作及第四阶段相关入口，沿用前面专项和 Node 有针对性的回归。检查 README、地图、合同和状态，归档计划。有实际收尾变更时单独提交。
+- [x] **5C**　新版统一统计、管理按钮与四语反馈。Node 核对授权、清理范围、统计错误和超时，公共静音 Chrome 专项 3 覆盖确认、统计、布局、轮询、复位和必要相邻能力。快速门禁和获额外授权的静音 Chrome 专项通过，提交 `f522912`。
+- [x] **5D**　复核缓存、资产、语言、危险操作及第四阶段相关入口，沿用前面专项和 Node 有针对性的回归。检查 README、地图、合同和状态，归档计划。新增回归覆盖两类 IDB 原子回滚、早期缓存部分成功、两类迟到写入隔离和恢复正常写入；随本归档提交。
 - 各步按仓库执行快速门禁和文档影响核对。默认三次 Chrome 预算已用，5A 的复跑占一次。用户另授权一次 5C 专项，全部使用公共入口的 `--mute-audio` 和视频 `muted` 防护，验证相关刷新和 SPA 及新视频节点。删除、清理、缩容及复位均在隔离配置用合成夹具。真实服务、下载、全量 Chrome、压力测试和第四阶段补测不在预算内。
-- **当前确认事项**　确认 5A 以内容哈希归组与删除全部当前绑定、5B 的增量索引和首次维护收敛及旧 local 兼容边界、5C 的统计和三种译文清理入口。确认后按 5A → 5B → 5C → 5D 顺序，无需逐项重复确认。
-- **续接入口**　先读 `external-subtitle-store.js` 的绑定和事务以及 Worker 的 settings 路由，再实现 5A。5B 先核对 `translation-cache.js` 及两个写入入口，5C 复用 `settings.js` 的统计和危险确认流程。
+- **确认记录**　用户确认文件归组及删除范围、v3 增补索引、历史超限首次维护收敛和旧 local 兼容方案。5A 的测试夹具复跑占用一次 Chrome 预算，用户额外授权一次 5C 静音专项。
+- **交接入口**　资料库见 `external-subtitle-library.js` 与 `external-subtitle-store.js`。容量见 `translation-cache.js`。统计与清理见 `subtitle-cache.js` 和 `settings.js`，授权接线见 `service-worker.js`。
+
+## 6. 验证记录与兼容边界
+
+| 命令 | 结果 |
+| --- | --- |
+| `bash scripts/verify-fast.sh` | 5A、5B、5C 和 5D 通过，包含架构、文档、33 个独立 Node 测试入口及 Git 空白检查。 |
+| `node tests/external-subtitle-foundation-tests.js` | 8 组通过，包含 v1 数据保留、外部字幕翻译、资料库目标隔离、小容量跨类 LRU/FIFO、并发、重启、统计失败、双仓库回滚和迟到响应。 |
+| 公共 Chrome 入口 `--external-subtitle-library-only` | 首次在测试夹具假定文件名顺序的断言处失败。修正后通过，覆盖实际文件和绑定、链接地址、取消、单文件删除、其他校准保留、播放回退及空列表和读取错误。 |
+| 公共 Chrome 入口 `--shared-cache-capacity-only` | 通过真实 IndexedDB 下的跨类 LRU、事务部分失败回滚、占用一致、浏览器重启和小容量收敛。跨类 FIFO 由 Node 夹具覆盖。 |
+| 公共 Chrome 入口 `--cache-management-phase5-only` | 获额外授权后通过，覆盖统一统计、部分和总统计失败、缓存分类、危险确认与 Escape、三类清理、旧 local 部分失败和超时、可见页轮询、四语主题布局及复位资产保留。 |
+| 离线 `bash scripts/verify-fast.sh --format` | 前四步通过，`npx` 解析 Prettier 时遇到 `ENOTCACHED`。以下为直接运行同版本的结果。 |
+| 本机 Prettier 3.9.10 全范围只读检查 | 基线 `93b991a` 与第五阶段均报告相同 49 个文件，新增警告 0 个。 |
+
+Chrome 命令均为 `YTT_CHROME_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" node tests/title-detection-browser-tests.mjs <专项参数>`，公共入口确认 `--mute-audio`。资料库播放使用合成 YouTube 页面。第五阶段没有使用真实 YouTube、云模型、个人字幕、字体、缓存或凭据。第四阶段 4C 人工验收通过，尚无夹具修复后的浏览器专项整段通过记录。整套 Chrome 未运行，第六阶段未启动。
+
+IDB 升级只在缓存正常打开时增补索引，两类译文键、文件哈希、关联及校准结构沿用。绝对跨类别旧 FIFO 时间不可恢复，既有各类内顺序保留，跨类候选按稳定规则合并。首次正常可持久化写入或手动调容量前，可保留历史超限。旧 local 异常条目和仍待迁移的真实占用按兼容边界处理，浏览器只使用隔离数据验证；本次没有迁移用户实际数据。
+
+## 7. 第五阶段实际修改文件
+
+- **生产代码**　`src/background/channel-description-translation.js`、`src/background/channel-name-translation.js`、`src/background/comment-translation.js`、`src/background/community-post-translation.js`、`src/background/external-subtitle-store.js`、`src/background/service-worker.js`、`src/background/subtitle-cache.js`、`src/background/subtitle-translation.js`、`src/background/title-translation.js`、`src/background/translation-cache.js`、`src/background/video-description-translation.js`、`src/content/content.js`、`src/settings/external-subtitle-library.js`、`src/settings/settings.css`、`src/settings/settings.html`、`src/settings/settings.js`、`src/shared/messages.js`、`src/shared/ui-language.js`。
+- **验证**　`tests/api-key-boundary-tests.js`、`tests/cache-management-phase5-browser-tests.mjs`、`tests/channel-description-translation-tests.js`、`tests/external-subtitle-foundation-tests.js`、`tests/external-subtitle-library-browser-tests.mjs`、`tests/message-routing-tests.js`、`tests/reset-settings-browser-tests.mjs`、`tests/shared-cache-capacity-browser-tests.mjs`、`tests/title-detection-browser-tests.mjs`、`tests/video-description-translation-tests.js`。
+- **文档**　`README.md`、`docs/CONTRACTS.md`、`docs/PROJECT_MAP.md`、`docs/STATUS.md`、`docs/plans/archive/settings-external-subtitle-cache-phase-5.md`。
