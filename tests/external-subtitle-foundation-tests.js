@@ -279,6 +279,9 @@ function createEnv(idb = createMemoryIndexedDB(), maxBytes) {
       storage: {
         local: {
           get: async (defaults) => {
+            if (defaults === null) {
+              return { ...storageData };
+            }
             if (typeof defaults === "string") {
               return { [defaults]: storageData[defaults] };
             }
@@ -686,3 +689,74 @@ for (const strategy of ["lru", "fifo"]) {
     assert.equal((await newExternal.getBinding(videoId)).rawText, "source");
   });
 }
+
+test("combined reporting preserves known numbers; clearing both IDB stores reports legacy failure and blocks reimport", async () => {
+  const { context, storageData, idb } = createEnv();
+  const { TranslationCache: cache, ExternalSubtitleStore, SubtitleCache, Constants } = context.YTT;
+  const external = ExternalSubtitleStore.createStore();
+  const adapter = SubtitleCache.createAdapter({ externalStore: external, isTranslation: Boolean });
+  const videoId = "fixture0001";
+  const fileHash = "owned-subtitle";
+  await external.saveBinding({
+    videoId,
+    fileHash,
+    fileName: "source.srt",
+    rawText: "Original",
+    offsetMs: 679
+  });
+  await external.writeTranslations({
+    videoId,
+    fileHash,
+    key: "external",
+    update: () => "Translated",
+    epoch: external.externalGeneration(),
+    filesEpoch: external.externalFilesGeneration(),
+    bindingEpoch: external.bindingRevision(videoId),
+    revision: external.externalRevision("external")
+  });
+  await cache.write([{ key: "ordinary", update: () => "Translated" }]);
+  const initial = await adapter.cacheManagementUsage();
+  assert.equal(initial.coherent, true);
+  assert.equal(initial.legacyPending, false);
+  assert.ok(initial.ordinaryBytes > 0 && initial.externalBytes > 0);
+  assert.equal(initial.files.fileCount, 1);
+  idb.faults.readStore = "external_metadata";
+  const partialStats = await adapter.cacheManagementUsage();
+  assert.equal(partialStats.coherent, false);
+  assert.equal(partialStats.ordinaryBytes, initial.ordinaryBytes);
+  assert.equal(partialStats.externalBytes, null);
+  assert.equal(partialStats.files.fileCount, 1);
+  idb.faults.readStore = null;
+
+  const legacyKey = Constants.CACHE_PREFIX + "old";
+  storageData[Constants.CACHE_INDEX_KEY] = [{ key: legacyKey }];
+  storageData[legacyKey] = { fixture: true };
+  storageData.apiKey = "synthetic";
+  const local = context.chrome.storage.local;
+  const originalRemove = local.remove;
+  local.remove = async () => {
+    throw new Error("Injected local failure");
+  };
+  const partialClear = await adapter.clearTranslationCache(true);
+  assert.equal(partialClear.ok, false);
+  assert.equal(partialClear.ordinary, true);
+  assert.equal(partialClear.external, true);
+  assert.equal(partialClear.legacy, false);
+  assert.equal(await cache.usage(), 0);
+  assert.equal(await cache.externalUsage(), 0);
+  assert.equal((await external.getBinding(videoId)).offsetMs, 679);
+  assert.equal(storageData.apiKey, "synthetic");
+  assert.ok(await cache.pendingLegacyCleanup());
+  assert.equal((await adapter.cacheManagementUsage()).legacyPending, true);
+
+  local.remove = originalRemove;
+  await adapter.cacheGetCaptions(videoId);
+  assert.ok(
+    storageData[legacyKey],
+    "pending cleanup cannot silently re-migrate or delete old data"
+  );
+  assert.equal((await adapter.clearTranslationCache(true)).ok, true);
+  assert.equal(await cache.pendingLegacyCleanup(), undefined);
+  assert.equal(storageData[legacyKey], undefined);
+  assert.equal((await external.getBinding(videoId)).rawText, "Original");
+});

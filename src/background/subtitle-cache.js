@@ -170,6 +170,9 @@ YTT.SubtitleCache = (() => {
       if (!legacyMigration) {
         const epoch = YTT.TranslationCache.generation();
         legacyMigration = (async () => {
+          if (await YTT.TranslationCache.pendingLegacyCleanup()) {
+            return true;
+          }
           const stored = await chrome.storage.local.get(YTT.Constants.CACHE_INDEX_KEY);
           const index = stored[YTT.Constants.CACHE_INDEX_KEY];
           if (!Array.isArray(index)) {
@@ -381,24 +384,76 @@ YTT.SubtitleCache = (() => {
       return { ok: true, bytes: await YTT.TranslationCache.usage() };
     }
 
-    async function clearTranslationCache() {
-      const clearing = YTT.TranslationCache.clear();
-      // 清理旧存储时，新的查询不得再启动一次迁移。
+    async function cacheManagementUsage() {
+      const cache = YTT.TranslationCache;
+      const [totals, prefs, legacy, counts] = await Promise.allSettled([
+        cache.combinedUsage(),
+        cache.settings(true),
+        chrome.storage.local.get(YTT.Constants.CACHE_INDEX_KEY),
+        getExternalStore().getFileCounts()
+      ]);
+      let ordinaryBytes;
+      let externalBytes;
+      if (totals.status === "fulfilled") {
+        ({ ordinaryBytes, externalBytes } = totals.value);
+      } else {
+        const [ordinary, external] = await Promise.allSettled([
+          cache.usage(),
+          cache.externalUsage()
+        ]);
+        ordinaryBytes = ordinary.status === "fulfilled" ? ordinary.value : null;
+        externalBytes = external.status === "fulfilled" ? external.value : null;
+      }
+      const index =
+        legacy.status === "fulfilled" ? legacy.value[YTT.Constants.CACHE_INDEX_KEY] : null;
+      return {
+        ok: true,
+        coherent: totals.status === "fulfilled",
+        ordinaryBytes,
+        externalBytes,
+        maxBytes: prefs.status === "fulfilled" ? prefs.value.maxBytes : null,
+        legacyPending: Array.isArray(index)
+          ? index.length > 0
+          : legacy.status === "fulfilled" && index === undefined
+            ? false
+            : null,
+        files: counts.status === "fulfilled" ? counts.value : null
+      };
+    }
+
+    async function clearTranslationCache(all = false) {
+      const cache = YTT.TranslationCache;
+      const legacyToken = crypto.randomUUID();
+      const clearing = cache.clear({ all, legacyToken });
+      // 本地历史副本独立清理。IDB 清空后保留标记，阻止尚未删除的旧副本回填。
       const previous = legacyCleanup ?? legacyMigration;
       const cleanup = (async () => {
         await previous;
-        const stored = await chrome.storage.local.get(null);
-        await chrome.storage.local.remove(
-          Object.keys(stored).filter((key) => key.startsWith(legacyCachePrefix))
-        );
+        const local = chrome.storage.local;
+        const keys = local.getKeys ? await local.getKeys() : Object.keys(await local.get(null));
+        const legacyKeys = keys.filter((key) => key.startsWith(legacyCachePrefix));
+        if (legacyKeys.length) {
+          await local.remove(legacyKeys);
+        }
       })().finally(() => {
         if (legacyCleanup === cleanup) {
           legacyCleanup = null;
         }
       });
       legacyCleanup = cleanup;
-      await Promise.all([clearing, cleanup]);
-      return { ok: true, bytes: 0 };
+      const [idb, local] = await Promise.allSettled([clearing, cleanup]);
+      const ordinary = idb.status === "fulfilled";
+      const legacy = local.status === "fulfilled";
+      if (ordinary && legacy) {
+        await cache.finishLegacyCleanup(legacyToken).catch(() => {});
+      }
+      return {
+        ok: ordinary && legacy,
+        bytes: ordinary ? 0 : null,
+        ordinary,
+        external: all && ordinary,
+        legacy
+      };
     }
 
     return Object.freeze({
@@ -408,6 +463,7 @@ YTT.SubtitleCache = (() => {
       cacheGetCaptions,
       cacheDelete,
       translationCacheStatus,
+      cacheManagementUsage,
       clearTranslationCache
     });
   }

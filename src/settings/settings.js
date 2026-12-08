@@ -162,6 +162,8 @@
   const cacheRemaining = document.getElementById("cacheRemaining");
   const cacheTypes = document.getElementById("cacheTypes");
   const cacheUsage = document.getElementById("cacheUsage");
+  const clearAllCache = document.getElementById("clearAllTranslationCache");
+  const ordinaryCacheUsage = document.getElementById("ordinaryCacheUsage");
   const clearCache = document.getElementById("clearTranslationCache");
   const externalFilesUsage = document.getElementById("externalFilesUsage");
   const externalCacheUsage = document.getElementById("externalCacheUsage");
@@ -173,13 +175,13 @@
 
   let subtitlePanelHandle = null;
   let activeView = "general";
-  let usageBytes = null;
+  let usageData;
   let usageRevision = 0;
   let usageTimer;
   let usagePending = false;
   let usageQueued = false;
   let clearingCache = false;
-  let clearingExternal = false;
+
   const CACHE_REQUEST_TIMEOUT_MS = 10000;
   const cacheRequestTimeout = Symbol("cacheRequestTimeout");
   let configured = null;
@@ -431,55 +433,70 @@
   }
 
   function renderUsage() {
-    const max = Number(cacheCapacity.value) || defaults.cacheCapacityMB;
-    const used = usageBytes / (1024 * 1024);
-    const available = usageBytes !== null;
-    const percentage = Math.min(100, (used / max) * 100);
-    cacheProgressFill.style.width = `${percentage}%`;
-    cacheProgress.setAttribute("aria-hidden", String(!available));
-    cacheProgress.setAttribute("aria-valuenow", percentage.toFixed(1));
-    cachePercent.textContent = available ? locale.text("已使用 {0}%", percentage.toFixed(1)) : "";
-    cacheRemaining.textContent = available
-      ? locale.text("剩余 {0} MB", Math.max(0, max - used).toFixed(2))
-      : "";
+    const unit = 1024 * 1024;
+    const { coherent, ordinaryBytes, externalBytes, maxBytes, legacyPending, files } =
+      usageData ?? {};
+    const positiveBytes = (value) => Number.isSafeInteger(value) && value >= 0;
+    const hasOrdinary = positiveBytes(ordinaryBytes);
+    const hasExternal = positiveBytes(externalBytes);
+    const hasCapacity = positiveBytes(maxBytes) && maxBytes > 0;
+    const complete =
+      coherent === true && hasOrdinary && hasExternal && hasCapacity && legacyPending === false;
+    const total = complete ? ordinaryBytes + externalBytes : 0;
+    const usedPercent = complete ? (100 * total) / maxBytes : 0;
+    const progress = Math.min(100, usedPercent);
+    const roundedUnits = (bytes) => Math.round((100 * bytes) / unit);
+    const displayMB = (units) => (units / 100).toFixed(2);
+    const ordinaryUnits = roundedUnits(ordinaryBytes);
+    const externalUnits = complete
+      ? roundedUnits(total) - ordinaryUnits
+      : roundedUnits(externalBytes);
+    const loading = usageData === undefined;
+    const unknown = locale.text(loading ? "读取中…" : "无法读取");
+    const report = (units, available) => (available ? `${displayMB(units)} MB` : unknown);
+    ordinaryCacheUsage.textContent = locale.text(
+      "普通译文：{0}",
+      report(ordinaryUnits, hasOrdinary)
+    );
+    externalCacheUsage.textContent = locale.text(
+      "外部字幕译文：{0}",
+      report(externalUnits, hasExternal)
+    );
+    cacheProgress.hidden = !complete;
+    cacheProgressFill.style.width = `${progress}%`;
+    cacheProgress.setAttribute("aria-hidden", String(!complete));
+    cacheProgress.setAttribute("aria-valuenow", progress.toFixed(1));
+    cachePercent.textContent = complete ? locale.text("已使用 {0}%", usedPercent.toFixed(1)) : "";
+    cacheRemaining.textContent = complete
+      ? locale.text("剩余 {0} MB", Math.max(0, (maxBytes - total) / unit).toFixed(2))
+      : hasCapacity
+        ? locale.text("最大容量 {0} MB", maxBytes / unit)
+        : "";
+    const usageMessage = complete
+      ? `${displayMB(roundedUnits(total))} / ${maxBytes / unit} MB`
+      : loading
+        ? locale.text("正在读取缓存用量…")
+        : legacyPending === true
+          ? locale.text("仍有历史字幕缓存待迁移，总用量暂无法确认。")
+          : hasOrdinary || hasExternal
+            ? locale.text("部分统计不可用，总用量暂无法确认。")
+            : locale.text("无法读取缓存用量");
+    if (cacheUsage.textContent !== usageMessage) {
+      cacheUsage.textContent = usageMessage;
+    }
+    externalFilesUsage.textContent = files
+      ? locale.text("{0} 个文件，{1} 个视频关联", files.fileCount, files.bindingCount)
+      : unknown;
     const types = [
       ["cacheTitles", "视频、播放列表及章节标题与频道名称"],
       ["cacheComments", "评论与回复"],
       ["cacheSubtitles", "视频字幕与外部字幕译文"],
-      [null, "视频简介、频道说明与社区帖子"]
+      [null, "视频简介、播放列表简介、频道说明与社区帖子"]
     ]
       .filter(([id]) => !id || document.getElementById(id).checked)
       .map(([, label]) => locale.text(label));
     const activeTypes = cacheEnabled.checked && types.length;
     cacheTypes.textContent = activeTypes ? types.join(locale.text("、")) : locale.text("无");
-    const message = available ? `${used.toFixed(2)} / ${max} MB` : locale.text("无法读取缓存用量");
-    if (cacheUsage.textContent !== message) {
-      cacheUsage.textContent = message;
-    }
-  }
-
-  function renderExternalStats(stats) {
-    if (!externalFilesUsage || !externalCacheUsage) {
-      return;
-    }
-    if (!stats) {
-      externalFilesUsage.textContent = locale.text("无法读取缓存用量");
-      externalCacheUsage.textContent = locale.text("无法读取缓存用量");
-      return;
-    }
-    const fileMB = (stats.fileBytes || 0) / (1024 * 1024);
-    const cacheMB = (stats.translationBytes || 0) / (1024 * 1024);
-    externalFilesUsage.textContent = locale.text(
-      "{0} 个文件，{1} 个视频关联（{2} MB）",
-      stats.fileCount,
-      stats.bindingCount,
-      fileMB.toFixed(2)
-    );
-    externalCacheUsage.textContent = locale.text(
-      "{0} 条译文缓存（{1} MB）",
-      stats.translationCount,
-      cacheMB.toFixed(2)
-    );
   }
 
   function stopUsagePolling() {
@@ -495,13 +512,15 @@
       stopUsagePolling();
     } else if (usageTimer === undefined) {
       externalLibrary.setActive(true);
+      usageData = undefined;
+      renderUsage();
       usageTimer = setInterval(() => void refreshUsage(false), 5000);
       void refreshUsage();
     }
   }
 
   async function refreshUsage(queueIfPending = true) {
-    if (usageTimer === undefined || document.hidden || clearingCache || clearingExternal) {
+    if (usageTimer === undefined || document.hidden || clearingCache) {
       return;
     }
     if (usagePending) {
@@ -511,14 +530,10 @@
     usagePending = true;
     const revision = usageRevision;
     try {
-      const [result, extResult] = await Promise.all([
-        sendCacheMessage(YTT.Messages.TRANSLATION_CACHE_STATUS).catch(() => null),
-        sendCacheMessage(YTT.Messages.EXTERNAL_SUBTITLE_STATS).catch(() => null)
-      ]);
+      const result = await sendCacheMessage(YTT.Messages.TRANSLATION_CACHE_USAGE).catch(() => null);
       if (revision === usageRevision && !document.hidden) {
-        usageBytes = result?.ok ? result.bytes : null;
+        usageData = result?.ok ? result : null;
         renderUsage();
-        renderExternalStats(extResult?.ok ? extResult.stats : null);
       }
     } finally {
       usagePending = false;
@@ -547,51 +562,75 @@
     feedback.textContent = feedback.dataset.message ? locale.text(feedback.dataset.message) : "";
   }
 
-  function bindExternalCleanup(button, feedbackId, type, success, failure, confirmation) {
+  function bindCacheCleanup(button, feedbackId, type, success, failure, confirmation) {
     const feedback = document.getElementById(feedbackId);
     locale.onChange(() => renderExternalFeedback(feedback));
     bindDangerousAction(button, confirmation, async () => {
-      if (clearingExternal) {
+      if (clearingCache) {
         return;
       }
-      clearingExternal = true;
+      const actions = [clearAllCache, clearCache, clearExternalCache, deleteAllExternal];
+      clearingCache = true;
       usageRevision += 1;
-      clearExternalCache.disabled = true;
-      deleteAllExternal.disabled = true;
-      for (const id of ["clearExternalFeedback", "deleteExternalFeedback"]) {
-        const status = document.getElementById(id);
-        delete status.dataset.message;
-        renderExternalFeedback(status);
+      for (const action of actions) {
+        action.disabled = true;
       }
-      let message = failure;
+      delete feedback.dataset.message;
+      renderExternalFeedback(feedback);
       try {
-        const result = await sendCacheMessage(type);
+        const result = await sendCacheMessage(type).catch(() => null);
+        let message = failure;
         if (result === cacheRequestTimeout) {
-          message = "操作超时，无法确认外部字幕清理结果。";
-        } else if (result?.ok === true) {
+          message = "清理超时，无法确认实际结果。";
+        } else if (result?.ok) {
           message = success;
-          if (type === YTT.Messages.EXTERNAL_SUBTITLE_DELETE_ALL) {
-            void externalLibrary.refresh();
-          }
-          if (result.stats) {
-            renderExternalStats(result.stats);
-          }
+        } else if (result?.ordinary === true) {
+          message = "已清空当前译文，但早期字幕缓存清理失败。";
+        } else if (result?.legacy === true) {
+          message = "已清空早期字幕缓存，但当前译文清理失败。";
         }
-      } catch {
-        // 扩展通信异常沿用本操作的本地化失败文案。
-      } finally {
         feedback.dataset.message = message;
         feedback.classList.toggle("is-error", message !== success);
         renderExternalFeedback(feedback);
-        clearingExternal = false;
-        clearExternalCache.disabled = false;
-        deleteAllExternal.disabled = false;
+        if (type === YTT.Messages.EXTERNAL_SUBTITLE_DELETE_ALL) {
+          void externalLibrary.refresh();
+        }
+      } finally {
+        clearingCache = false;
+        for (const action of actions) {
+          action.disabled = false;
+        }
         void refreshUsage();
       }
     });
   }
 
-  bindExternalCleanup(
+  bindCacheCleanup(
+    clearAllCache,
+    "clearAllCacheFeedback",
+    YTT.Messages.TRANSLATION_CACHE_CLEAR_ALL,
+    "已清空全部翻译缓存。",
+    "清空全部翻译缓存失败。",
+    {
+      title: "清空全部翻译缓存？",
+      description:
+        "将清空普通译文、外部字幕译文及早期字幕缓存。原始字幕、视频关联、校准、字体、凭据和偏好均保留。",
+      confirm: "清空全部翻译缓存"
+    }
+  );
+  bindCacheCleanup(
+    clearCache,
+    "clearOrdinaryCacheFeedback",
+    YTT.Messages.TRANSLATION_CACHE_CLEAR,
+    "已清空普通译文。",
+    "清空缓存失败",
+    {
+      title: "清空普通译文？",
+      description: "将删除普通翻译缓存。再次翻译时需重新生成译文。外部字幕译文缓存保留。",
+      confirm: "清空普通译文"
+    }
+  );
+  bindCacheCleanup(
     clearExternalCache,
     "clearExternalFeedback",
     YTT.Messages.EXTERNAL_SUBTITLE_CLEAR_CACHE,
@@ -603,7 +642,7 @@
       confirm: "清除外部译文"
     }
   );
-  bindExternalCleanup(
+  bindCacheCleanup(
     deleteAllExternal,
     "deleteExternalFeedback",
     YTT.Messages.EXTERNAL_SUBTITLE_DELETE_ALL,
@@ -613,40 +652,6 @@
       title: "删除全部外部字幕？",
       description: "将永久删除全部外部字幕文件、视频关联、时间轴校准及对应译文。",
       confirm: "删除所有外部字幕"
-    }
-  );
-
-  bindDangerousAction(
-    clearCache,
-    {
-      title: "清空翻译缓存？",
-      description: "将删除普通翻译缓存。再次翻译时需重新生成译文。外部字幕译文缓存保留。",
-      confirm: "清空缓存"
-    },
-    async () => {
-      if (clearingCache) {
-        return;
-      }
-      clearingCache = true;
-      usageRevision += 1;
-      clearCache.disabled = true;
-      try {
-        const result = await chrome.runtime.sendMessage({
-          type: YTT.Messages.TRANSLATION_CACHE_CLEAR
-        });
-        if (!result?.ok) {
-          throw new Error("Cache clear failed");
-        }
-        usageBytes = result.bytes;
-        renderUsage();
-        showError("");
-      } catch {
-        showError("清空缓存失败");
-      } finally {
-        clearingCache = false;
-        clearCache.disabled = false;
-        refreshUsage();
-      }
     }
   );
 
@@ -1734,6 +1739,7 @@
       titleBatch,
       ...cacheControls,
       ...cacheStrategies,
+      clearAllCache,
       clearCache,
       clearExternalCache,
       deleteAllExternal

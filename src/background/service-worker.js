@@ -70,7 +70,8 @@ const {
   cacheMerge,
   cacheGetCaptions,
   cacheDelete,
-  translationCacheStatus
+  translationCacheStatus,
+  cacheManagementUsage
 } = subtitleCache;
 const translateComposerDraft = YTT.ComposerDraft.createHandler({
   validTranslationText,
@@ -1319,9 +1320,18 @@ const translateBatch = YTT.SubtitleTranslation.createHandler({
   externalStore: externalSubtitleStore
 });
 
-async function clearTranslationCache() {
-  const result = await subtitleCache.clearTranslationCache();
-  await notifyYouTubeTabs([{ type: YTT.Messages.TRANSLATION_CACHE_CHANGED }]);
+async function clearTranslationCache(all = false) {
+  const result = await subtitleCache.clearTranslationCache(all);
+  const messages = [];
+  if (result.ordinary) {
+    messages.push({ type: YTT.Messages.TRANSLATION_CACHE_CHANGED });
+  }
+  if (result.external) {
+    messages.push({ type: YTT.Messages.EXTERNAL_SUBTITLE_CHANGED, action: "clear-cache" });
+  }
+  if (messages.length) {
+    await notifyYouTubeTabs(messages);
+  }
   return result;
 }
 
@@ -1618,7 +1628,15 @@ function settingsRequest(message, sender) {
     case codes.TRANSLATION_CACHE_STATUS:
       return translationCacheStatus();
     case codes.TRANSLATION_CACHE_CLEAR:
-      return clearTranslationCache();
+      return hasOnlyFields(message, ["type"]) ? clearTranslationCache() : null;
+    case codes.TRANSLATION_CACHE_USAGE:
+    case codes.TRANSLATION_CACHE_CLEAR_ALL:
+      if (sender.url !== chrome.runtime.getURL(settingsPath) || !hasOnlyFields(message, ["type"])) {
+        return null;
+      }
+      return message.type === codes.TRANSLATION_CACHE_USAGE
+        ? cacheManagementUsage()
+        : clearTranslationCache(true);
     case codes.EXTERNAL_SUBTITLE_LIST_FILES:
       return sender.url === chrome.runtime.getURL(settingsPath) && hasOnlyFields(message, ["type"])
         ? externalSubtitleStore.listFiles()
@@ -1657,7 +1675,7 @@ function settingsRequest(message, sender) {
             await notifyYouTubeTabs([
               { type: YTT.Messages.EXTERNAL_SUBTITLE_CHANGED, action: "clear-cache" }
             ]);
-            return { ok: true, stats: await externalSubtitleStore.getStats() };
+            return { ok: true };
           })
         : null;
     case codes.EXTERNAL_SUBTITLE_DELETE_ALL:
@@ -1666,7 +1684,7 @@ function settingsRequest(message, sender) {
             await notifyYouTubeTabs([
               { type: YTT.Messages.EXTERNAL_SUBTITLE_CHANGED, action: "delete-all" }
             ]);
-            return { ok: true, stats: await externalSubtitleStore.getStats() };
+            return { ok: true };
           })
         : null;
     case codes.RESET_PAGE_TRANSLATION_BUTTON_POSITION:

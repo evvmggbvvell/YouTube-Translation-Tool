@@ -652,7 +652,7 @@
                   </div>
                   <div class="setting-row is-stacked cache-usage-block">
                     <div class="cache-usage-header">
-                      <span id="cacheUsageHeading" class="setting-label">缓存使用情况</span>
+                      <span id="cacheUsageHeading" class="setting-label">翻译缓存总用量</span>
                       <span id="cacheUsage" class="cache-value" role="status"></span>
                     </div>
                     <div
@@ -670,17 +670,53 @@
                       <span id="cachePercent" class="cache-detail"></span>
                       <span id="cacheRemaining" class="cache-detail cache-value"></span>
                     </div>
+                    <div class="cache-usage-meta">
+                      <span id="ordinaryCacheUsage" class="cache-detail"></span>
+                      <span id="externalCacheUsage" class="cache-detail"></span>
+                    </div>
                   </div>
                   <div class="setting-row">
                     <div class="setting-info">
                       <span class="setting-label">已启用缓存类型</span>
                       <p id="cacheTypes" class="setting-desc"></p>
                     </div>
-                    <div class="setting-control">
-                      <button id="clearTranslationCache" class="btn-secondary" type="button" disabled>
-                        清空缓存
-                      </button>
+                  </div>
+                  <div class="setting-row">
+                    <div class="setting-info">
+                      <span class="setting-label">清空全部翻译缓存</span>
+                      <p id="clearAllCacheFeedback" class="feedback" role="status"></p>
                     </div>
+                    <button
+                      id="clearAllTranslationCache"
+                      class="btn-secondary btn-cache-clear"
+                      type="button"
+                      disabled
+                    >
+                      清空全部翻译缓存
+                    </button>
+                  </div>
+                  <div class="setting-row">
+                    <div class="setting-info">
+                      <span class="setting-label">清空普通译文</span>
+                      <p id="clearOrdinaryCacheFeedback" class="feedback" role="status"></p>
+                    </div>
+                    <button id="clearTranslationCache" class="btn-secondary" type="button" disabled>
+                      清空普通译文
+                    </button>
+                  </div>
+                  <div class="setting-row">
+                    <div class="setting-info">
+                      <span class="setting-label">清除外部译文</span>
+                      <p id="clearExternalFeedback" class="feedback" role="status"></p>
+                    </div>
+                    <button
+                      id="clearExternalTranslationCache"
+                      class="btn-secondary"
+                      type="button"
+                      disabled
+                    >
+                      清除外部译文
+                    </button>
                   </div>
                 </div>
               </div>
@@ -752,30 +788,6 @@
                       >重试</button
                     >
                     <ul id="externalLibraryList" class="external-library-list"></ul>
-                  </div>
-                  <div class="setting-row">
-                    <div class="setting-info">
-                      <span class="setting-label">外部译文缓存</span>
-                    </div>
-                    <div class="setting-control">
-                      <span id="externalCacheUsage" class="cache-value" role="status"></span>
-                    </div>
-                  </div>
-                  <div class="setting-row">
-                    <div class="setting-info">
-                      <span class="setting-label">清除外部译文</span>
-                      <p id="clearExternalFeedback" class="feedback" role="status"></p>
-                    </div>
-                    <div class="setting-control">
-                      <button
-                        id="clearExternalTranslationCache"
-                        class="btn-secondary"
-                        type="button"
-                        disabled
-                      >
-                        清除外部译文
-                      </button>
-                    </div>
                   </div>
                   <div class="setting-row">
                     <div class="setting-info">

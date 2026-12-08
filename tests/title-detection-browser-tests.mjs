@@ -1,3 +1,4 @@
+import { testCacheManagementPhase5 } from "./cache-management-phase5-browser-tests.mjs";
 import { testSharedCacheCapacity } from "./shared-cache-capacity-browser-tests.mjs";
 import { testExternalSubtitleLibrary } from "./external-subtitle-library-browser-tests.mjs";
 import { testResetSettings } from "./reset-settings-browser-tests.mjs";
@@ -103,6 +104,7 @@ async function launchChrome() {
           arg === "--subtitle-phase4-only" ||
           arg === "--external-subtitle-library-only" ||
           arg === "--shared-cache-capacity-only" ||
+          arg === "--cache-management-phase5-only" ||
           arg === "--settings-select-only"
       )
         ? [
@@ -1308,6 +1310,10 @@ async function main() {
     return attachWorker();
   }
   const worker = await attachWorker();
+  if (process.argv.includes("--cache-management-phase5-only")) {
+    await testCacheManagementPhase5({ origin, worker, command, attach, evaluate, until });
+    return;
+  }
   if (process.argv.includes("--shared-cache-capacity-only")) {
     await testSharedCacheCapacity({ worker, evaluate, restartWorker });
     return;
@@ -2902,14 +2908,15 @@ async function main() {
       window.clearInterval = (id) => { if (!f.timers.delete(id)) stop(id); };
       f.tick = () => f.timers.forEach(cb => cb());
       chrome.runtime.sendMessage = (message) => {
-        if (message.type === code.TRANSLATION_CACHE_STATUS) {
+        if (message.type === code.TRANSLATION_CACHE_USAGE) {
           f.status++;
-          if (f.hold) return new Promise(resolve => { f.release = () => resolve({ ok: true, bytes: 99 * 1048576 }); });
-          return Promise.resolve({ ok: true, bytes: 1048576 });
-        }
-        if (message.type === code.EXTERNAL_SUBTITLE_STATS) {
           f.stats++;
-          return Promise.resolve({ ok: true, stats });
+          const usage = {
+            ok: true, coherent: true, ordinaryBytes: 1048576, externalBytes: stats.translationBytes,
+            legacyPending: false, maxBytes: 200 * 1048576, files: stats
+          };
+          if (f.hold) return new Promise(resolve => { f.release = () => resolve({ ...usage, ordinaryBytes: 99 * 1048576 }); });
+          return Promise.resolve(usage);
         }
         if (message.type === code.TRANSLATION_CACHE_CLEAR) {
           f.ordinaryClears = (f.ordinaryClears ?? 0) + 1;
@@ -2942,12 +2949,12 @@ async function main() {
         ...document.querySelectorAll('input[name="cacheStrategy"]')].every(node => node.disabled === ${disabled})`);
     assert.deepEqual(await counts(), [0, 0, 0]);
     await view("data");
-    await until(async () => (await contents("cacheUsage")).includes("1.00 / 200"));
+    await until(async () => (await contents("cacheUsage")).includes("3.00 / 200"));
     assert.deepEqual(await counts(), [1, 1, 1]);
     assert.equal(await childrenDisabled(true), true);
     assert.equal(await contents("cacheTypes"), "无");
     assert.match(await contents("externalFilesUsage"), /2 个文件，3 个视频关联/);
-    assert.match(await contents("externalCacheUsage"), /4 条译文缓存/);
+    assert.match(await contents("externalCacheUsage"), /2.00 MB/);
     for (const id of [
       "clearTranslationCache",
       "clearExternalTranslationCache",
@@ -3017,11 +3024,11 @@ async function main() {
     assert.deepEqual(await counts(), pending);
     await readSettings(`${f}.hold = false; ${f}.release(); true`);
     await until(async () => (await counts())[0] === pending[0] + 1);
-    assert.match(await contents("cacheUsage"), /1.00 \/ 200/);
+    assert.match(await contents("cacheUsage"), /3.00 \/ 200/);
 
     if (settings2D) {
       for (const [id, title, description] of [
-        ["clearTranslationCache", "清空翻译缓存？", "外部字幕译文缓存保留"],
+        ["clearTranslationCache", "清空普通译文？", "外部字幕译文缓存保留"],
         [
           "clearExternalTranslationCache",
           "清空外部字幕译文缓存？",
@@ -3049,7 +3056,7 @@ async function main() {
         "never",
         "clearExternalTranslationCache",
         "clearExternalFeedback",
-        "操作超时，无法确认外部字幕清理结果。"
+        "清理超时，无法确认实际结果。"
       ]
     ]) {
       await readSettings(`${f}.mode = "${mode}"; true`);
@@ -3066,7 +3073,7 @@ async function main() {
       );
       await until(async () => (await contents(feedback)) === message);
       assert.equal(await readSettings(`${field(button)}.disabled`), false);
-      assert.match(await contents("externalCacheUsage"), /4 条译文缓存/);
+      assert.match(await contents("externalCacheUsage"), /2.00 MB/);
     }
     assert.deepEqual(await readSettings(`[${f}.clears, ${f}.deletes]`), [2, 2]);
     await readSettings(`${f}.mode = "ok"; true`);
@@ -3074,7 +3081,7 @@ async function main() {
     await confirmSettingsAction(readSettings, "清空外部字幕译文缓存？");
     await until(async () => (await contents("clearExternalFeedback")) === "已清除外部字幕译文。");
     assert.match(await contents("externalFilesUsage"), /2 个文件/);
-    assert.match(await contents("externalCacheUsage"), /0 条译文缓存/);
+    assert.match(await contents("externalCacheUsage"), /0.00 MB/);
     await click("deleteAllExternalSubtitles");
     await confirmSettingsAction(readSettings, "删除全部外部字幕？");
     await until(
@@ -3082,7 +3089,7 @@ async function main() {
     );
     assert.match(await contents("externalFilesUsage"), /0 个文件/);
     await click("clearTranslationCache");
-    await confirmSettingsAction(readSettings, "清空翻译缓存？");
+    await confirmSettingsAction(readSettings, "清空普通译文？");
     assert.equal(await readSettings(`${f}.ordinaryClears`), 1);
     await until(() => readSettings(`!${field("clearTranslationCache")}.disabled`));
     await readSettings(

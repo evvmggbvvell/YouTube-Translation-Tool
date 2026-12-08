@@ -113,6 +113,88 @@
       "外部字幕ファイルを削除できませんでした。",
       "외부 자막 파일을 삭제하지 못했습니다."
     ],
+    翻译缓存总用量: [
+      "Total translation cache usage",
+      "翻訳キャッシュの合計使用量",
+      "전체 번역 캐시 사용량"
+    ],
+    "普通译文：{0}": ["Regular translations: {0}", "通常の翻訳：{0}", "일반 번역: {0}"],
+    "外部字幕译文：{0}": [
+      "External subtitle translations: {0}",
+      "外部字幕の翻訳：{0}",
+      "외부 자막 번역: {0}"
+    ],
+    "读取中…": ["Loading…", "読み込み中…", "불러오는 중…"],
+    无法读取: ["Unavailable", "読み取り不可", "읽을 수 없음"],
+    "最大容量 {0} MB": ["Limit: {0} MB", "上限 {0} MB", "최대 용량 {0} MB"],
+    "正在读取缓存用量…": [
+      "Loading cache usage…",
+      "キャッシュ使用量を読み込み中…",
+      "캐시 사용량을 불러오는 중…"
+    ],
+    "仍有历史字幕缓存待迁移，总用量暂无法确认。": [
+      "Older subtitle cache is awaiting migration. Total usage is unconfirmed.",
+      "移行待ちの旧字幕キャッシュがあるため、合計使用量を確認できません。",
+      "이전 자막 캐시가 마이그레이션 대기 중이어서 전체 사용량을 확인할 수 없습니다."
+    ],
+    "部分统计不可用，总用量暂无法确认。": [
+      "Some figures are unavailable. Total usage is unconfirmed.",
+      "一部の使用量を取得できないため、合計を確認できません。",
+      "일부 사용량을 확인할 수 없어 전체 사용량을 표시할 수 없습니다."
+    ],
+    "{0} 个文件，{1} 个视频关联": [
+      "{0} files, {1} video links",
+      "{0} 件のファイル、動画との関連付け {1} 件",
+      "파일 {0}개, 동영상 연결 {1}개"
+    ],
+    "清理超时，无法确认实际结果。": [
+      "Cleanup timed out. The outcome is unconfirmed.",
+      "消去がタイムアウトしたため、結果を確認できません。",
+      "정리 시간이 초과되어 결과를 확인할 수 없습니다."
+    ],
+    "已清空当前译文，但早期字幕缓存清理失败。": [
+      "Current translations were cleared. The older subtitle cache could not be cleared.",
+      "現在の翻訳を消去しましたが、旧字幕キャッシュは消去できませんでした。",
+      "현재 번역은 삭제했지만 이전 자막 캐시를 삭제하지 못했습니다."
+    ],
+    "已清空早期字幕缓存，但当前译文清理失败。": [
+      "The older subtitle cache was cleared. Current translations could not be cleared.",
+      "旧字幕キャッシュを消去しましたが、現在の翻訳は消去できませんでした。",
+      "이전 자막 캐시는 삭제했지만 현재 번역을 삭제하지 못했습니다."
+    ],
+    "已清空全部翻译缓存。": [
+      "All translation caches cleared.",
+      "すべての翻訳キャッシュを消去しました。",
+      "모든 번역 캐시를 삭제했습니다."
+    ],
+    "清空全部翻译缓存失败。": [
+      "Could not clear all translation caches.",
+      "すべての翻訳キャッシュを消去できませんでした。",
+      "모든 번역 캐시를 삭제하지 못했습니다."
+    ],
+    "清空全部翻译缓存？": [
+      "Clear all translation caches?",
+      "すべての翻訳キャッシュを消去しますか？",
+      "모든 번역 캐시를 삭제할까요?"
+    ],
+    "将清空普通译文、外部字幕译文及早期字幕缓存。原始字幕、视频关联、校准、字体、凭据和偏好均保留。":
+      [
+        "Clears regular translations, external subtitle translations, and the older subtitle cache. Original subtitles, video links, timing adjustments, fonts, credentials, and preferences are kept.",
+        "通常の翻訳、外部字幕の翻訳、旧字幕キャッシュを消去します。元の字幕、動画との関連付け、タイミング調整、フォント、認証情報、設定は保持します。",
+        "일반 번역, 외부 자막 번역, 이전 자막 캐시를 삭제합니다. 원본 자막, 동영상 연결, 타이밍 조정, 글꼴, 인증 정보 및 환경설정은 유지됩니다."
+      ],
+    清空全部翻译缓存: ["Clear all translations", "すべての翻訳を消去", "모든 번역 삭제"],
+    "已清空普通译文。": [
+      "Regular translations cleared.",
+      "通常の翻訳を消去しました。",
+      "일반 번역을 삭제했습니다."
+    ],
+    "清空普通译文？": [
+      "Clear regular translations?",
+      "通常の翻訳を消去しますか？",
+      "일반 번역을 삭제할까요?"
+    ],
+    清空普通译文: ["Clear regular translations", "通常の翻訳を消去", "일반 번역 삭제"],
     "删除此字体？": ["Delete this font?", "このフォントを削除しますか？", "이 글꼴을 삭제할까요?"],
     "将删除「{0}」。若字幕正在使用此字体，将恢复默认字体。": [
       "This will delete “{0}”. Subtitles using this font will switch to the default font.",
@@ -295,10 +377,10 @@
       "動画字幕と外部字幕の訳文",
       "동영상 자막 및 외부 자막 번역"
     ],
-    "视频简介、频道说明与社区帖子": [
-      "Video and channel descriptions, and community posts",
-      "動画・チャンネルの説明とコミュニティ投稿",
-      "동영상·채널 설명 및 커뮤니티 게시물"
+    "视频简介、播放列表简介、频道说明与社区帖子": [
+      "Video and playlist descriptions, channel descriptions, and community posts",
+      "動画・再生リストの説明、チャンネルの説明、コミュニティ投稿",
+      "동영상 및 재생목록 설명, 채널 설명, 커뮤니티 게시물"
     ],
     "视频、播放列表及章节标题与频道名称由「缓存标题」控制。评论与回复由「缓存评论」控制。视频字幕与外部字幕译文由「缓存字幕」控制。视频简介、频道说明与社区帖子只受总开关控制。":
       [

@@ -7,6 +7,7 @@ YTT.TranslationCache = (() => {
   const externalStores = ["external_entries", "external_metadata"];
   const translationStores = [...ordinaryStores, ...externalStores];
   const orderKey = "shared-capacity-order-v1";
+  const legacyCleanupKey = "legacy-caption-cleanup";
   let opening;
   let queue = Promise.resolve();
   let generation = 0;
@@ -461,14 +462,46 @@ YTT.TranslationCache = (() => {
     );
   }
 
-  function clear() {
+  function externalUsage() {
+    return executeStores(
+      externalStores,
+      "readonly",
+      async (tx) => (await loadCategory(tx, externalStores)).meta.bytes
+    );
+  }
+
+  function pendingLegacyCleanup() {
+    return executeStores(["metadata"], "readonly", (tx) =>
+      result(tx.objectStore("metadata").get(legacyCleanupKey))
+    );
+  }
+
+  function finishLegacyCleanup(token) {
+    return executeStores(["metadata"], "readwrite", async (tx) => {
+      const metadata = tx.objectStore("metadata");
+      if ((await result(metadata.get(legacyCleanupKey))) === token) {
+        await result(metadata.delete(legacyCleanupKey));
+      }
+    });
+  }
+
+  function clear({ all = false, legacyToken } = {}) {
     generation++;
     keyRevisions.clear();
-    return executeStores(ordinaryStores, "readwrite", async (tx) => {
-      const { entries, metadata, meta } = await loadCategory(tx, ordinaryStores);
-      await result(entries.clear());
-      meta.bytes = 0;
-      await result(metadata.put(meta, "usage"));
+    if (all) {
+      externalGeneration++;
+      externalKeyRevisions.clear();
+    }
+    return executeStores(all ? translationStores : ordinaryStores, "readwrite", async (tx) => {
+      for (const [entries, metadata] of all ? [ordinaryStores, externalStores] : [ordinaryStores]) {
+        const meta = tx.objectStore(metadata);
+        const previous = await result(meta.get("usage"));
+        await result(tx.objectStore(entries).clear());
+        await result(meta.put({ bytes: 0, clock: previous?.clock ?? 0 }, "usage"));
+      }
+      if (legacyToken) {
+        await result(tx.objectStore("metadata").put(legacyToken, legacyCleanupKey));
+      }
     });
   }
 
@@ -522,6 +555,9 @@ YTT.TranslationCache = (() => {
     remove,
     usage,
     combinedUsage,
+    externalUsage,
+    pendingLegacyCleanup,
+    finishLegacyCleanup,
     maintain,
     clear,
     generation: () => generation,

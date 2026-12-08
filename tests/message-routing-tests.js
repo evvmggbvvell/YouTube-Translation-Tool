@@ -1895,8 +1895,11 @@ test("the external subtitle library accepts only the new top-level settings page
   for (const sender of [page, legacySettings, { ...settings, frameId: 1 }]) {
     await ignored(list, sender);
     await ignored(remove, sender);
+    await ignored({ type: "TRANSLATION_CACHE_USAGE" }, sender);
+    await ignored({ type: "TRANSLATION_CACHE_CLEAR_ALL" }, sender);
   }
   await ignored({ ...list, videoId: "fixture0001" }, settings);
+  await ignored({ type: "TRANSLATION_CACHE_CLEAR_ALL", includeAssets: true }, settings);
   await ignored({ ...remove, videoId: "fixture0001" }, settings);
   await ignored({ ...remove, fileHash: {} }, settings);
   await ignored({ ...remove, selection: [] }, settings);

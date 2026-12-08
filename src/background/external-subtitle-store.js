@@ -392,35 +392,31 @@
       );
     }
 
-    async function getStats() {
-      return db
-        .executeStores(
-          ["external_bindings", "external_files", "external_entries", "external_metadata"],
-          "readonly",
-          async (tx) => {
-            const bindings = await result(tx.objectStore("external_bindings").getAll());
-            const files = await result(tx.objectStore("external_files").getAll());
-            const entriesCount = await result(tx.objectStore("external_entries").count());
-            const meta = (await result(tx.objectStore("external_metadata").get("usage"))) || {
-              bytes: 0
-            };
-            const fileBytes = files.reduce((sum, file) => sum + (file?.bytes || 0), 0);
-            return {
-              bindingCount: bindings.length,
-              fileCount: files.length,
-              fileBytes,
-              translationCount: entriesCount,
-              translationBytes: meta.bytes || 0
-            };
-          }
-        )
-        .catch(() => ({
-          bindingCount: 0,
-          fileCount: 0,
-          fileBytes: 0,
-          translationCount: 0,
-          translationBytes: 0
-        }));
+    function getFileCounts() {
+      return db.executeStores(["external_bindings", "external_files"], "readonly", async (tx) => ({
+        bindingCount: await result(tx.objectStore("external_bindings").count()),
+        fileCount: await result(tx.objectStore("external_files").count())
+      }));
+    }
+
+    function getStats() {
+      return db.executeStores(
+        ["external_bindings", "external_files", "external_entries", "external_metadata"],
+        "readonly",
+        async (tx) => {
+          const files = await result(tx.objectStore("external_files").getAll());
+          const bindingCount = await result(tx.objectStore("external_bindings").count());
+          const translationCount = await result(tx.objectStore("external_entries").count());
+          const meta = await result(tx.objectStore("external_metadata").get("usage"));
+          return {
+            bindingCount,
+            fileCount: files.length,
+            fileBytes: files.reduce((sum, file) => sum + (file?.bytes || 0), 0),
+            translationCount,
+            translationBytes: meta?.bytes ?? 0
+          };
+        }
+      );
     }
 
     return Object.freeze({
@@ -436,6 +432,7 @@
       clearTranslations,
       clearAllFiles,
       getStats,
+      getFileCounts,
       externalGeneration: () => db.externalGeneration(),
       externalFilesGeneration: () => db.externalFilesGeneration(),
       bindingRevision,
