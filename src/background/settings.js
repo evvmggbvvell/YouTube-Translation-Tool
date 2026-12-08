@@ -74,7 +74,6 @@
     const appearance = YTT.SubtitleAppearance;
     return {
       ...normalizeSettings(c.DEFAULT_SETTINGS),
-      uiLanguage: c.DEFAULT_UI_LANGUAGE,
       advancedMode: c.DEFAULT_SETTINGS_UI_PREFERENCES.advancedMode,
       developerMode: c.DEFAULT_SETTINGS_UI_PREFERENCES.developerMode,
       settingsPageWidth: c.DEFAULT_SETTINGS_UI_PREFERENCES.settingsPageWidth,

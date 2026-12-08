@@ -1702,6 +1702,7 @@ test("reset authorization, storage boundary, failure results, and late editor wr
     cacheStrategy: "fifo",
     commentTargetLanguage: "ja",
     liveChatTargetLanguage: "ko",
+    uiLanguage: "en",
     [YTT.Constants.CACHE_INDEX_KEY]: [{ key: "ystTranslation:unmigrated" }],
     "ystTranslation:unmigrated": { translations: { cue: "historical" } },
     futureSetting: { unknown: true }
@@ -1723,7 +1724,6 @@ test("reset authorization, storage boundary, failure results, and late editor wr
     chatComposerTargetLanguage: constants.DEFAULT_COMMENT_COMPOSER_LANGUAGE,
     commentComposerModelId: constants.DEFAULT_COMMENT_COMPOSER_MODEL_ID,
     composerCustomPrompt: constants.DEFAULT_COMPOSER_CUSTOM_PROMPT,
-    uiLanguage: constants.DEFAULT_UI_LANGUAGE,
     subtitleAppearance: { ...YTT.SubtitleAppearance.defaults }
   };
   delete defaults.commentTargetLanguage;
@@ -1824,6 +1824,13 @@ test("reset authorization, storage boundary, failure results, and late editor wr
     assert.equal(values[revisionKey], 3);
     assert.deepEqual(await get(Object.keys(defaults)), defaults);
     assert.deepEqual(values[positionKey], position);
+
+    local.set = set;
+    for (const lang of Object.keys(constants.UI_LANGUAGES)) {
+      values.uiLanguage = lang;
+      await answered(message, settings, { ok: true });
+      assert.equal(values.uiLanguage, lang);
+    }
   } finally {
     local.get = get;
     local.set = set;

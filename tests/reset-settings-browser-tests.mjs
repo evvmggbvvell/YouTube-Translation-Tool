@@ -221,7 +221,9 @@ export async function testResetSettings({
       return true;
     })()`);
     await until(() =>
-      read('document.getElementById("settingsFeedback").textContent === "已恢复默认设置"')
+      read(
+        'document.getElementById("settingsFeedback").textContent === "Default settings restored"'
+      )
     );
     assert.equal(await work("YTT.SettingsWrites.readRevision()"), 1);
     assert.equal(await visible(), true);
@@ -235,7 +237,7 @@ export async function testResetSettings({
       "settingsWideLayout", "pageTranslationButtonPosition"
     ])`),
       {
-        uiLanguage: "zh-CN",
+        uiLanguage: "en",
         modelId: "chrome-local-translator",
         targetLanguage: "zh-CN",
         hideYouTubeGuideShorts: false,
@@ -246,7 +248,7 @@ export async function testResetSettings({
     await click("clearExternalTranslationCache");
     assert.equal(
       await read('document.getElementById("resetSettingsDialogTitle").textContent'),
-      "清空外部字幕译文缓存？"
+      "Clear external subtitle translations?"
     );
     await click("cancelResetSettings");
     assert.deepEqual(await work("auditReset()"), expected);
