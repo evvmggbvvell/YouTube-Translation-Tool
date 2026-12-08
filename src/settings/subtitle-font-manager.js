@@ -108,26 +108,36 @@
     return (size / (1024 * 1024)).toFixed(2) + " MiB";
   }
 
-  function mount(group, legend, onRefresh, confirmCustomFontRemoval) {
+  function mount(group, legend, onRefresh, confirmCustomFontRemoval, view) {
     const lifecycle = new AbortController();
     const { signal } = lifecycle;
-    const region = element("div", null, "ytt-font-manager");
-    region.id = "ytt-font-manager";
+    const region = view?.region || element("div", null, "ytt-font-manager");
+    const toggle = view?.toggle || element("button", t("管理字体"), "text-button");
+    if (!view) {
+      region.id = "ytt-font-manager";
+      toggle.type = "button";
+      legend.append(toggle);
+      group.after(region);
+    }
     region.hidden = true;
-    const toggle = button("管理字体", () => {
-      region.hidden = !region.hidden;
-      toggle.setAttribute("aria-expanded", String(!region.hidden));
-      if (!region.hidden) {
-        onRefresh();
-      }
-    });
     toggle.setAttribute("aria-controls", region.id);
     toggle.setAttribute("aria-expanded", "false");
-    legend.append(toggle);
-    group.after(region);
+    toggle.addEventListener(
+      "click",
+      () => {
+        region.hidden = !region.hidden;
+        toggle.setAttribute("aria-expanded", String(!region.hidden));
+        renderToggle();
+        if (!region.hidden) {
+          onRefresh();
+        }
+      },
+      { signal }
+    );
 
-    const officialList = element("div");
-    const customList = element("div");
+    const officialTitle = view ? element("h3", null, "subgroup-title") : null;
+    const officialList = element("div", null, "ytt-font-manager-list");
+    const customList = element("div", null, "ytt-font-manager-list");
     const message = element("div", null, "ytt-font-manager-message");
     message.setAttribute("role", "status");
     const file = element("input");
@@ -135,10 +145,18 @@
     file.accept = ".ttf,.otf,.woff,.woff2";
     file.hidden = true;
     const heading = element("div", null, "ytt-font-manager-heading");
-    const title = element("span");
-    const choose = button("＋ 导入", () => file.click());
+    const title = view ? element("h3", null, "subgroup-title") : element("span");
+    const choose = button(view ? "导入字体" : "＋ 导入", () => file.click());
+    const importProgress = view ? element("progress") : null;
     choose.title = t("请选择有权使用的本地字体");
-    heading.append(title, choose);
+    heading.append(title);
+    if (importProgress) {
+      heading.append(importProgress);
+    }
+    heading.append(choose);
+    if (officialTitle) {
+      region.append(officialTitle);
+    }
     region.append(officialList, heading, customList, file, message);
 
     const errorLabels = {
@@ -346,7 +364,7 @@
               render();
               customList.querySelector("input")?.select();
             },
-            "✎"
+            view ? undefined : "✎"
           ),
           button(
             "删除",
@@ -363,22 +381,36 @@
                 void removeSelected();
               }
             },
-            "×"
+            view ? undefined : "×"
           )
         );
+        const [renameButton, deleteButton] = actions.children;
+        renameButton.setAttribute("aria-label", t("重命名"));
+        deleteButton.setAttribute("aria-label", t("删除"));
       }
       details.append(filename);
       row.append(details, actions);
       return row;
     }
 
+    function renderToggle() {
+      toggle.textContent = t(view ? (region.hidden ? "展开" : "收起") : "管理字体");
+    }
+
     function render() {
       if (signal.aborted) {
         return;
       }
-      toggle.textContent = t("管理字体");
+      renderToggle();
+      if (officialTitle) {
+        officialTitle.textContent = t("官方字体");
+      }
+      if (importProgress) {
+        importProgress.hidden = active?.id !== null;
+        importProgress.setAttribute("aria-label", t("导入进度"));
+      }
       title.textContent = t("自定义字体");
-      choose.textContent = t("＋ 导入");
+      choose.textContent = t(view ? "导入字体" : "＋ 导入");
       choose.title = t("请选择有权使用的本地字体");
       choose.disabled = Boolean(active);
       progress = null;
@@ -391,8 +423,13 @@
       destroy() {
         lifecycle.abort();
         active?.controller.abort();
-        toggle.remove();
-        region.remove();
+        if (view) {
+          region.hidden = true;
+          region.replaceChildren();
+        } else {
+          toggle.remove();
+          region.remove();
+        }
       },
       update(current) {
         entries = current;

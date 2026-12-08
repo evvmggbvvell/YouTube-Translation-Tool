@@ -1296,3 +1296,76 @@ html:has(.settings-page) {
 .subtitle-mount .ytt-settings-label {
   display: inline;
 }
+
+.ytt-font-settings > .setting-row {
+  padding-inline: 0;
+}
+
+.ytt-font-settings .ytt-font-manager {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.ytt-font-settings .ytt-font-manager[hidden],
+.ytt-font-settings progress[hidden],
+.ytt-font-settings .ytt-font-manager-message:empty {
+  display: none;
+}
+
+.ytt-font-settings .ytt-font-manager-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 38px;
+  gap: 2px 8px;
+  padding-block: 6px;
+}
+
+.ytt-font-settings .ytt-font-manager-row > :first-child {
+  overflow-wrap: anywhere;
+}
+
+.ytt-font-settings .ytt-font-manager-row > small {
+  grid-row: 2;
+}
+
+.ytt-font-settings .ytt-font-manager-actions {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.ytt-font-settings .ytt-font-manager-actions button,
+.ytt-font-settings .ytt-font-manager-heading button,
+.ytt-font-settings form button {
+  min-height: 26px;
+  padding: 3px 8px;
+  font-size: 12px;
+}
+
+.ytt-font-settings .ytt-font-manager-row form {
+  flex-wrap: wrap;
+}
+
+.ytt-font-settings .ytt-font-manager input:not([type="file"]) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ytt-font-settings progress {
+  max-width: 80px;
+  accent-color: var(--accent);
+}
+
+@media (max-width: 600px) {
+  .ytt-font-settings .ytt-font-manager-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ytt-font-settings .ytt-font-manager-actions {
+    grid-column: 1;
+    grid-row: auto;
+    justify-content: flex-start;
+  }
+}

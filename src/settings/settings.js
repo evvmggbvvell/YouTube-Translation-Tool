@@ -1604,6 +1604,16 @@
     appearanceOptions.id = "appearanceSettings";
     appearanceOptions.classList.add("is-child-group");
     appearanceOptions.hidden = true;
+    const fontManagerMarkup = document
+      .getElementById("yttFontManagerTemplate")
+      .content.cloneNode(true);
+    const fontManagerView = {
+      toggle: fontManagerMarkup.querySelector("#yttFontManagerToggle"),
+      region: fontManagerMarkup.querySelector("#ytt-font-manager")
+    };
+    appearanceOptions
+      .querySelector('[data-ytt-shared-slot="font-picker"]')
+      .after(fontManagerMarkup);
     const preview = document.getElementById("yttLivePreviewTemplate").content.cloneNode(true);
     const appearancePreview = YTT.SubtitleAppearancePreview.mount(preview);
     appearanceContent.append(preview, copySlot(appearance, "toggle"), appearanceOptions);
@@ -1617,7 +1627,8 @@
       settingsPage: true,
       showSettingsError: showError,
       confirmCustomFontRemoval,
-      appearancePreview
+      appearancePreview,
+      fontManagerView
     });
   }
 

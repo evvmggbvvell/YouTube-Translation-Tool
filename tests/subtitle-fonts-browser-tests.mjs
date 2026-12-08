@@ -75,7 +75,7 @@ export async function testSubtitleFonts({
   assert.equal(await read(labelCount), 3);
   assert.equal(await read(checked), "noto");
   await capture(session, "01-default-three");
-  await read('document.querySelector(".ytt-font-choice legend button").click(); true');
+  await read('document.querySelector("#yttFontManagerToggle").click(); true');
   await capture(session, "02-management");
   await fixtureInput(session, '#ytt-font-manager input[type="file"]', invalid);
   await until(() =>
@@ -351,7 +351,7 @@ export async function testSubtitleFonts({
     offline.session
   );
   await until(() => offline.read(checked + ' === "wenkai"'));
-  await offline.read('document.querySelector(".ytt-font-choice legend button").click(); true');
+  await offline.read('document.querySelector("#yttFontManagerToggle").click(); true');
   await offline.read(
     'document.querySelector(".ytt-font-manager-row:nth-child(2) button").click(); true'
   );
@@ -364,4 +364,272 @@ export async function testSubtitleFonts({
   console.log(
     "Font chooser sync, Chromium glyph selection, restart, offline persistence, cache isolation and active deletion verified"
   );
+}
+
+export async function testPhase4FontManagement({
+  origin,
+  youtube,
+  watch,
+  page,
+  worker,
+  command,
+  attach,
+  evaluate,
+  until,
+  playerPanelWorld
+}) {
+  const fixturePath = process.env.YTT_CUSTOM_FONT_FIXTURE;
+  const invalidPath = process.env.YTT_INVALID_FONT_FIXTURE;
+  assert(fixturePath && invalidPath, "provide local valid and invalid import fixtures");
+  const readWorker = (expression) => evaluate(worker, expression);
+  await readWorker(`chrome.storage.local.set({ uiLanguage: "zh-CN", enabled: false,
+    subtitleAppearance: { enabled: true, font: "noto" } })`);
+  const { targetId } = await command("Target.createTarget", {
+    url: origin + "/src/settings/settings.html"
+  });
+  const settings = await attach(targetId);
+  const read = (expression) => evaluate(settings, expression);
+  const click = (selector) =>
+    read(`document.querySelector(${JSON.stringify(selector)}).click(); true`);
+  const choose = "#yttFontManagerToggle";
+  const checked = 'document.querySelector(".ytt-font-segments input:checked")?.value';
+  const sample = 'document.querySelector("#yttLivePreview span")';
+  const download = ".ytt-font-manager-list:first-of-type .ytt-font-manager-row:nth-child(2) button";
+  const setFile = async (path, selector = '#ytt-font-manager input[type="file"]') => {
+    const { root } = await command("DOM.getDocument", {}, settings);
+    const { nodeId } = await command(
+      "DOM.querySelector",
+      { nodeId: root.nodeId, selector },
+      settings
+    );
+    assert(nodeId, selector);
+    await command("DOM.setFileInputFiles", { nodeId, files: [path] }, settings);
+  };
+  try {
+    await until(() =>
+      read(`document.getElementById("customAppearance")?.checked && ${checked} === "noto"`)
+    );
+    await read(`globalThis.fontFetches = 0;
+      globalThis.allowDownload = false;
+      globalThis.downloadMode = "fail";
+      chrome.permissions.request = async () => allowDownload;
+      window.fetch = async (_url, { signal }) => {
+        fontFetches++;
+        if (downloadMode === "hold") {
+          await new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
+        }
+        throw new Error("Fixture font download failed");
+      }; true`);
+    await click('[data-nav="subtitles"]');
+    await click(choose);
+    assert.equal(await read("fontFetches"), 0);
+    assert.equal(
+      await read(`document.querySelector("${choose}").getAttribute("aria-expanded")`),
+      "true"
+    );
+    const manager = "document.getElementById('ytt-font-manager')";
+    const status = `${manager}.querySelector('[role=status]').textContent`;
+    assert.deepEqual(await read(`[...${manager}.querySelectorAll("h3")].map(h => h.textContent)`), [
+      "官方字体",
+      "自定义字体"
+    ]);
+    assert.match(await read(`${manager}.textContent`), /下载尚未接通/);
+    await click(download);
+    await until(() => read(`${status}.includes("未获得下载权限")`));
+    await read("allowDownload = true; true");
+    await click(download);
+    await until(() => read(`${status}.includes("下载失败")`));
+    await read('downloadMode = "hold"; true');
+    await click(download);
+    await until(() => read(`Boolean(${manager}.querySelector("[aria-label=下载进度]"))`));
+    await click(download);
+    await until(() => read(`!${manager}.querySelector("[aria-label=下载进度]")`));
+
+    await setFile(invalidPath);
+    await until(() => read(`${status}.includes("字体格式")`));
+    await setFile(fixturePath);
+    const custom = await until(() =>
+      read('document.querySelector("input[value^=custom-]")?.value')
+    );
+    await click('button[aria-label="重命名"]');
+    const name = "<em>Phase 4 fixture font</em>";
+    await read(`const form = ${manager}.querySelector("form");
+      form.querySelector("input").value = ${JSON.stringify(name)};
+      form.requestSubmit(); true`);
+    await until(() => read(`${manager}.textContent.includes(${JSON.stringify(name)})`));
+    assert.equal(await read(`!${manager}.querySelector("em")`), true);
+    await click("#yttLivePreviewToggle");
+    await click(`input[value="${custom}"]`);
+    await until(() => read(`${sample}.style.fontFamily.includes(${JSON.stringify(custom)})`));
+
+    // Reuse the local font bytes as the official-family rendering fixture.
+    await read(`const fixture = document.createElement("input");
+      fixture.type = "file";
+      fixture.hidden = true;
+      fixture.id = "officialFontFixture";
+      document.body.append(fixture); true`);
+    await setFile(fixturePath, "#officialFontFixture");
+    const other = "custom-" + "b".repeat(64);
+    await read(`(async () => {
+      const bytes = document.getElementById("officialFontFixture").files[0];
+      const { id, filename, format, sha } = YTT.SubtitleFonts.official[1];
+      await YTT.SubtitleFontStore.install({ id, filename, format, sha, size: bytes.size, name: null }, bytes, []);
+      await YTT.SubtitleFontStore.install({
+        id: ${JSON.stringify(other)}, filename: "other.ttf", format, sha: "b".repeat(64),
+        size: bytes.size, name: "Other fixture font"
+      }, bytes, []);
+      await YTT.SubtitleFonts.announce();
+    })()`);
+    await until(() => read('Boolean(document.querySelector("input[value=wenkai]"))'));
+    await click("input[value=wenkai]");
+    await until(() => read(`${sample}.style.fontFamily.includes("ytt-subtitle-wenkai")`));
+    await click(download);
+    await until(() => read(`${checked} === "noto"`));
+    assert.equal(await read('document.getElementById("resetSettingsDialog").open'), false);
+    await click(`input[value="${custom}"]`);
+
+    await command("Page.navigate", { url: youtube + watch }, page);
+    await until(() => evaluate(page, '!!document.querySelector("#primary")'));
+    await evaluate(
+      page,
+      `(() => {
+      const player = document.createElement("div");
+      player.id = "movie_player";
+      player.style.cssText = "position:relative;width:800px;height:450px;background:#000";
+      player.innerHTML = '<video width="800" height="450" muted></video><div class="ytp-chrome-bottom"><div class="ytp-right-controls"><button class="ytp-subtitles-button ytp-button" aria-pressed="false">CC</button><button class="ytp-settings-button"></button></div></div>';
+      document.querySelector("#primary").prepend(player);
+      window.dispatchEvent(new Event("yt-player-updated"));
+      return true;
+    })()`
+    );
+    await until(() =>
+      evaluate(
+        page,
+        '!!document.querySelector("#ytt-player-button") && document.querySelector("#movie_player video").muted'
+      )
+    );
+    await command("Page.bringToFront", {}, page);
+    await evaluate(page, 'document.getElementById("ytt-player-button").click(); true');
+    const panel = await playerPanelWorld(page, origin);
+    await until(() =>
+      evaluate(
+        page,
+        'document.getElementById("ytt-settings-panel-host")?.checkVisibility({visibilityProperty:true})'
+      )
+    );
+    await panel('document.getElementById("openStylePage").click(); true');
+    await until(() => panel(`${checked} === ${JSON.stringify(custom)}`));
+    assert.equal(
+      await panel('document.querySelector("#yttFontManagerToggle, #yttLivePreview")'),
+      null
+    );
+
+    await command("Page.bringToFront", {}, settings);
+    const deletion = `(() => {
+      const row = [...${manager}.querySelectorAll(".ytt-font-manager-row")]
+        .find(row => row.textContent.includes(${JSON.stringify(name)}));
+      row.querySelector('[aria-label="删除"]').click();
+      return document.getElementById("resetSettingsDescription").textContent;
+    })()`;
+    assert.match(await read(deletion), /<em>Phase 4 fixture font<\/em>/);
+    assert.equal(await read('document.querySelector("#resetSettingsDescription em")'), null);
+    await click("#cancelResetSettings");
+    await read(deletion);
+    await command(
+      "Input.dispatchKeyEvent",
+      { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 },
+      settings
+    );
+    await command(
+      "Input.dispatchKeyEvent",
+      { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 },
+      settings
+    );
+    await until(() => read('!document.getElementById("resetSettingsDialog").open'));
+    assert.equal(await readWorker(`YTT.SubtitleFontStore.has(${JSON.stringify(custom)})`), true);
+    await read(`globalThis.deletionCalls = 0;
+      globalThis.failDelete = true;
+      const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+      chrome.runtime.sendMessage = (message) => {
+        if (message.type === YTT.Messages.DELETE_SUBTITLE_FONT) {
+          deletionCalls++;
+          if (failDelete) return Promise.resolve({ ok: false });
+        }
+        return send(message);
+      }; true`);
+    await read(deletion);
+    await click("#confirmResetSettings");
+    await until(() => read(`${status}.includes("字体操作失败")`));
+    assert.equal(await readWorker(`YTT.SubtitleFontStore.has(${JSON.stringify(custom)})`), true);
+    await read("failDelete = false; true");
+    await read(deletion);
+    await read(
+      'const confirm = document.getElementById("confirmResetSettings"); confirm.click(); confirm.click(); true'
+    );
+    await until(() => read('!document.getElementById("resetSettingsDialog").open'));
+    assert.equal(await read("deletionCalls"), 2);
+    await until(() =>
+      read(`${checked} === "noto" && !${sample}.style.fontFamily.includes("ytt-subtitle-")`)
+    );
+    await until(() => panel(`${checked} === "noto"`));
+    assert.equal(await readWorker(`YTT.SubtitleFontStore.has(${JSON.stringify(other)})`), true);
+
+    for (const [width, language, theme] of [
+      [460, "en", "dark"],
+      [650, "ja", "light"],
+      [800, "ko", "dark"],
+      [1280, "zh-CN", "light"]
+    ]) {
+      await dimensionsForSettings(width, language, theme);
+      assert.equal(
+        await read(`(() => {
+        const region = ${manager};
+        return region.scrollWidth <= region.clientWidth + 1 &&
+          region.querySelector("h3").textContent === YTT.UILanguage.text("官方字体");
+      })()`),
+        true
+      );
+    }
+    await click('[data-nav="data"]');
+    await until(() => read('document.getElementById("openResetSettings")?.disabled === false'));
+    await click("#openResetSettings");
+    await click("#confirmResetSettings");
+    await until(() => read('!document.getElementById("resetSettingsDialog").open'));
+    assert.equal(await readWorker(`YTT.SubtitleFontStore.has(${JSON.stringify(other)})`), true);
+    assert.equal(await readWorker("subtitlePreviewNetworkRequests"), 0);
+
+    await command(
+      "Page.navigate",
+      { url: origin + "/src/settings/legacy-settings.html" },
+      settings
+    );
+    await until(() => read('!!document.querySelector(".ytt-font-choice legend button")'));
+    assert.equal(await read('document.getElementById("yttFontManagerToggle")'), null);
+    console.log(
+      "Phase 4 fonts: hierarchy, mocked download feedback, import, rename, delete confirmation, preview/player fallback, reset and legacy passed"
+    );
+  } finally {
+    await command("Target.closeTarget", { targetId });
+  }
+
+  async function dimensionsForSettings(width, language, theme) {
+    await command(
+      "Emulation.setDeviceMetricsOverride",
+      { width, height: 800, deviceScaleFactor: 1, mobile: false },
+      settings
+    );
+    await command(
+      "Emulation.setEmulatedMedia",
+      { features: [{ name: "prefers-color-scheme", value: theme }] },
+      settings
+    );
+    await readWorker(
+      `chrome.storage.local.set({ uiLanguage: "${language}", settingsWideLayout: ${width > 800} })`
+    );
+    await until(() =>
+      read(
+        `document.documentElement.lang === "${language}" && document.documentElement.dataset.theme === "${theme}"`
+      )
+    );
+  }
 }

@@ -7,7 +7,8 @@ YTT.initializeSubtitlePanel = function ({
   settingsPage = false,
   showSettingsError,
   confirmCustomFontRemoval,
-  appearancePreview
+  appearancePreview,
+  fontManagerView
 } = {}) {
   var queryRoot = root;
   var current = subtitlePanelInstances.get(queryRoot);
@@ -116,7 +117,8 @@ YTT.initializeSubtitlePanel = function ({
       fontSegments,
       fontGroup.querySelector("legend"),
       refreshFonts,
-      confirmCustomFontRemoval
+      confirmCustomFontRemoval,
+      fontManagerView
     );
 
   function renderFonts() {

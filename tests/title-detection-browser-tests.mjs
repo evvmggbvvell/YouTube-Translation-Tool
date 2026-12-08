@@ -1,5 +1,5 @@
 import { testResetSettings } from "./reset-settings-browser-tests.mjs";
-import { testSubtitleFonts } from "./subtitle-fonts-browser-tests.mjs";
+import { testPhase4FontManagement, testSubtitleFonts } from "./subtitle-fonts-browser-tests.mjs";
 import { testDebugContext } from "./debug-context-browser-tests.mjs";
 import {
   testLiveChatMultiEngine,
@@ -2723,7 +2723,7 @@ async function main() {
       if (await pageRead('document.getElementById("appearanceSettings").hidden')) {
         await click("#customAppearance");
       }
-      await click(".ytt-font-choice legend button");
+      await click("#yttFontManagerToggle");
       const customDelete = `(() => {
         const row = [...document.querySelectorAll(".ytt-font-manager-row")]
           .find(row => row.textContent.includes(${JSON.stringify(fontName)}));
@@ -2760,7 +2760,7 @@ async function main() {
       );
       assert.equal(
         await pageRead(
-          'document.activeElement === document.querySelector(".ytt-font-choice legend button")'
+          'document.activeElement === document.querySelector("#yttFontManagerToggle")'
         ),
         true
       );
@@ -3498,6 +3498,18 @@ async function main() {
     } finally {
       await command("Target.closeTarget", { targetId: options });
     }
+    await testPhase4FontManagement({
+      origin,
+      youtube,
+      watch,
+      page,
+      worker,
+      command,
+      attach,
+      evaluate,
+      until,
+      playerPanelWorld
+    });
     return;
   }
   if (process.argv.includes("--shared-subtitle-settings-only")) {

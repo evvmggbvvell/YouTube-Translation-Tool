@@ -105,7 +105,7 @@ assert(panel.includes("chrome.storage.onChanged.removeListener(storageChanged)")
 
 assert(
   settings.includes(
-    "initializeSubtitlePanel({\n      root: subtitleMount,\n      settingsPage: true,\n      showSettingsError: showError,\n      confirmCustomFontRemoval,\n      appearancePreview\n    })"
+    "initializeSubtitlePanel({\n      root: subtitleMount,\n      settingsPage: true,\n      showSettingsError: showError,\n      confirmCustomFontRemoval,\n      appearancePreview,\n      fontManagerView\n    })"
   )
 );
 assert(settings.includes("YTT.Messages.SAVE_API_KEY"));
