@@ -6,6 +6,7 @@ const vm = require("node:vm");
 const test = require("node:test");
 
 function createMemoryIndexedDB() {
+  const faults = { putStore: null, deleteStore: null, readStore: null };
   const databases = new Map();
 
   function keyTuple(val) {
@@ -18,9 +19,16 @@ function createMemoryIndexedDB() {
     return record[keyPath];
   }
   function compareKeys(a, b) {
-    const ka = keyTuple(a);
-    const kb = keyTuple(b);
-    return ka < kb ? -1 : ka > kb ? 1 : 0;
+    if (Array.isArray(a) && Array.isArray(b)) {
+      for (let i = 0; i < Math.min(a.length, b.length); i++) {
+        const diff = compareKeys(a[i], b[i]);
+        if (diff) {
+          return diff;
+        }
+      }
+      return a.length - b.length;
+    }
+    return a < b ? -1 : a > b ? 1 : 0;
   }
 
   class MemoryDB {
@@ -51,7 +59,11 @@ function createMemoryIndexedDB() {
         createIndex: (idxName, keyPath) => store.indexes.set(idxName, { name: idxName, keyPath })
       };
     }
-    transaction(storeNames) {
+    transaction(storeNames, mode) {
+      const backup =
+        mode === "readwrite"
+          ? storeNames.map((name) => [name, structuredClone(this.stores.get(name).records)])
+          : [];
       const tx = {
         oncomplete: null,
         onabort: null,
@@ -60,12 +72,15 @@ function createMemoryIndexedDB() {
         objectStore: (name) => makeStoreHandle(this.stores.get(name), tx),
         abort: () => {
           tx.aborted = true;
+          for (const [name, records] of backup) {
+            this.stores.get(name).records = records;
+          }
           if (tx.onabort) {
             queueMicrotask(() => tx.onabort());
           }
         }
       };
-      queueMicrotask(() => {
+      setImmediate(() => {
         if (!tx.aborted && tx.oncomplete) {
           tx.oncomplete();
         }
@@ -107,19 +122,32 @@ function createMemoryIndexedDB() {
       return compareKeys(k, range) === 0;
     }
     return {
-      get: (key) => makeReq(() => store.records.get(keyTuple(key))),
+      createIndex: (...args) => store.createIndex(...args),
+      get: (key) =>
+        makeReq(() => {
+          if (faults.readStore === store.name) {
+            throw new Error("Injected read error");
+          }
+          return structuredClone(store.records.get(keyTuple(key)));
+        }),
       getKey: (key) => makeReq(() => (store.records.has(keyTuple(key)) ? key : undefined)),
       getAll: () => makeReq(() => Array.from(store.records.values())),
       getAllKeys: () => makeReq(() => Array.from(store.records.keys(), JSON.parse)),
       count: () => makeReq(() => store.records.size),
       put: (val, explicitKey) =>
         makeReq(() => {
+          if (faults.putStore === store.name) {
+            throw new Error("Injected put error");
+          }
           const k = store.keyPath ? extractKey(val, store.keyPath) : explicitKey;
           store.records.set(keyTuple(k), structuredClone(val));
           return k;
         }),
       delete: (key) =>
         makeReq(() => {
+          if (faults.deleteStore === store.name) {
+            throw new Error("Injected delete error");
+          }
           store.records.delete(keyTuple(key));
         }),
       clear: () =>
@@ -134,7 +162,7 @@ function createMemoryIndexedDB() {
               const out = [];
               for (const rec of store.records.values()) {
                 const idxKey = extractKey(rec, idx.keyPath);
-                if (matchRange(idxKey, range)) {
+                if (idxKey !== undefined && matchRange(idxKey, range)) {
                   out.push(extractKey(rec, store.keyPath));
                 }
               }
@@ -145,7 +173,7 @@ function createMemoryIndexedDB() {
               let count = 0;
               for (const rec of store.records.values()) {
                 const idxKey = extractKey(rec, idx.keyPath);
-                if (matchRange(idxKey, range)) {
+                if (idxKey !== undefined && matchRange(idxKey, range)) {
                   count++;
                 }
               }
@@ -157,7 +185,7 @@ function createMemoryIndexedDB() {
               const items = [];
               for (const [tk, rec] of store.records.entries()) {
                 const idxKey = extractKey(rec, idx.keyPath);
-                if (matchRange(idxKey, range)) {
+                if (idxKey !== undefined && matchRange(idxKey, range)) {
                   items.push({ tk, idxKey, rec });
                 }
               }
@@ -176,6 +204,7 @@ function createMemoryIndexedDB() {
                 const current = items[pos++];
                 req.result = {
                   value: structuredClone(current.rec),
+                  primaryKey: JSON.parse(current.tk),
                   update: (next) => store.records.set(current.tk, structuredClone(next)),
                   continue: () => queueMicrotask(advance)
                 };
@@ -193,6 +222,7 @@ function createMemoryIndexedDB() {
   }
 
   return {
+    faults,
     IDBKeyRange: {
       only: (val) => ({ type: "only", val }),
       bound: (lower, upper) => ({ type: "bound", lower, upper })
@@ -211,6 +241,7 @@ function createMemoryIndexedDB() {
           if (version > oldVersion) {
             db.version = version;
             if (req.onupgradeneeded) {
+              req.transaction = { objectStore: (name) => makeStoreHandle(db.stores.get(name)) };
               req.onupgradeneeded({ oldVersion, newVersion: version });
             }
           }
@@ -224,11 +255,10 @@ function createMemoryIndexedDB() {
   };
 }
 
-function createEnv() {
-  const idb = createMemoryIndexedDB();
+function createEnv(idb = createMemoryIndexedDB(), maxBytes) {
   const storageData = {
     cacheEnabled: true,
-    cacheCapacityMB: 10,
+    cacheCapacityMB: maxBytes === undefined ? 50 : maxBytes / 1048576,
     cacheStrategy: "lru",
     cacheTitles: true,
     cacheComments: true,
@@ -282,6 +312,12 @@ function createEnv() {
     "src/background/subtitle-translation.js"
   ]) {
     vm.runInContext(fs.readFileSync(file, "utf8"), context, { filename: file });
+    if (file === "src/shared/constants.js" && maxBytes !== undefined) {
+      context.YTT.Constants = {
+        ...context.YTT.Constants,
+        CACHE_CAPACITIES_MB: [maxBytes / 1048576]
+      };
+    }
   }
   return { context, idb, storageData };
 }
@@ -327,7 +363,7 @@ test("ExternalSubtitleParser decodes BOM/UTF-16, parses SRT/VTT, sanitizes HTML 
   await assert.rejects(() => Parser.parseFile({ fileName: "huge.srt", buffer: huge }), (e) => e.code === M.EXTERNAL_SUBTITLE_TOO_LARGE);
 });
 
-test("IndexedDB v1->v2 upgrade preserves legacy data and isolates A/B/C domains with ref-counted removal", async () => {
+test("IndexedDB v1->v3 upgrade preserves legacy data and isolates A/B/C domains with ref-counted removal", async () => {
   const { context, idb } = createEnv();
 
   // 先模拟 v1 数据库并写入 A 类普通缓存数据
@@ -357,7 +393,7 @@ test("IndexedDB v1->v2 upgrade preserves legacy data and isolates A/B/C domains 
   const store = context.YTT.ExternalSubtitleStore.createStore();
   const cache = context.YTT.TranslationCache;
 
-  // 确认 v1 原有数据在 v2 升级后完整保留
+  // 确认 v1 原有数据在 v3 升级后完整保留
   const legacyMap = await cache.read(["ytt-sub:v2:legacyVid"]);
   assert.equal(legacyMap.get("ytt-sub:v2:legacyVid").translations["cue-000001"], "旧普通译文");
 
@@ -584,3 +620,69 @@ test("library deletes only the confirmed file and rejects stale selection and in
   assert.equal(await store.writeTranslations(record("fixture0001", "shared", "new")), true);
   assert.equal((await store.deleteFile("shared", confirmed.selection)).stale, true);
 });
+
+for (const strategy of ["lru", "fifo"]) {
+  test(`shared capacity uses ${strategy.toUpperCase()} across both translation stores`, async () => {
+    const capacity = 300;
+    const { context, storageData, idb } = createEnv(createMemoryIndexedDB(), capacity);
+    storageData.cacheStrategy = strategy;
+    const value = "x".repeat(46);
+    const { TranslationCache: cache, ExternalSubtitleStore } = context.YTT;
+    const external = ExternalSubtitleStore.createStore();
+    const videoId = "fixture0001";
+    const fileHash = "shared";
+    await external.saveBinding({
+      videoId,
+      fileHash,
+      offsetMs: 100,
+      fileName: "source.srt",
+      rawText: "source"
+    });
+    const putOrdinary = (key, data = value) => cache.write([{ key, update: () => data }]);
+    const putExternal = (key) =>
+      external.writeTranslations({
+        key,
+        videoId,
+        fileHash,
+        epoch: external.externalGeneration(),
+        filesEpoch: external.externalFilesGeneration(),
+        bindingEpoch: external.bindingRevision(videoId),
+        revision: external.externalRevision(key),
+        update: () => value
+      });
+    assert.deepEqual(await Promise.all([putOrdinary("ordinary"), putExternal("external")]), [
+      true,
+      true
+    ]);
+    const initial = await cache.combinedUsage();
+    assert.ok(initial.ordinaryBytes > 0 && initial.externalBytes > 0);
+    assert.ok(initial.ordinaryBytes + initial.externalBytes <= capacity);
+    assert.equal((await cache.read(["ordinary"])).get("ordinary"), value);
+    assert.equal(await putOrdinary("oversized", "z".repeat(capacity)), false);
+    assert.deepEqual(await cache.combinedUsage(), initial);
+    assert.equal(await putExternal("latest"), true);
+    assert.equal((await cache.read(["ordinary"])).has("ordinary"), strategy === "lru");
+    assert.equal((await external.readTranslations("external")) !== null, strategy === "fifo");
+    const after = await cache.combinedUsage();
+    assert.ok(after.ordinaryBytes + after.externalBytes <= capacity);
+
+    const restarted = createEnv(idb, capacity);
+    restarted.storageData.cacheStrategy = strategy;
+    const afterRestart = restarted.context.YTT.TranslationCache;
+    assert.deepEqual({ ...(await afterRestart.combinedUsage()) }, { ...after });
+    const newExternal = restarted.context.YTT.ExternalSubtitleStore.createStore();
+    assert.equal(await newExternal.readTranslations("latest"), value);
+
+    idb.faults.deleteStore = strategy === "lru" ? "entries" : "external_entries";
+    await assert.rejects(afterRestart.maintain(0), /Injected delete error/);
+    assert.deepEqual({ ...(await afterRestart.combinedUsage()) }, { ...after });
+    idb.faults.deleteStore = null;
+    idb.faults.readStore = "external_metadata";
+    await assert.rejects(afterRestart.combinedUsage(), /Injected read error/);
+    assert.equal(await afterRestart.usage(), after.ordinaryBytes);
+    idb.faults.readStore = null;
+    assert.equal((await afterRestart.maintain(140)) <= 140, true);
+    assert.equal((await newExternal.getBinding(videoId)).offsetMs, 100);
+    assert.equal((await newExternal.getBinding(videoId)).rawText, "source");
+  });
+}

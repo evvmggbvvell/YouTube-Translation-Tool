@@ -4,7 +4,6 @@
 
   function createStore(dbApi) {
     const db = dbApi || YTT.TranslationCache?.externalDb;
-    const recent = new Map();
     const bindingRevisions = new Map();
     const fileRevisions = new Map();
     let selectionSession;
@@ -45,7 +44,6 @@
         if (existing) {
           freedBytes += existing.bytes || 0;
           await result(extEntries.delete(key));
-          recent.delete(key);
         }
       }
       return freedBytes;
@@ -54,27 +52,6 @@
     async function countFileBindings(extBindings, fileHash) {
       const index = extBindings.index("fileHash");
       return result(index.count(IDBKeyRange.only(fileHash)));
-    }
-
-    async function trimExternal(extEntries, meta, targetBytes, strategy, keep = new Set()) {
-      const all = await result(extEntries.getAll());
-      all.sort((a, b) => {
-        const order = (entry) =>
-          strategy === "fifo"
-            ? (entry.created ?? entry.lastUsed)
-            : (recent.get(entry.key) ?? entry.lastUsed);
-        return order(a) - order(b);
-      });
-      for (const entry of all) {
-        if (meta.bytes <= targetBytes) {
-          break;
-        }
-        if (!keep.has(entry.key)) {
-          await result(extEntries.delete(entry.key));
-          recent.delete(entry.key);
-          meta.bytes = Math.max(0, meta.bytes - (entry.bytes || 0));
-        }
-      }
     }
 
     async function getBinding(videoId) {
@@ -312,7 +289,6 @@
             const entry = await result(entries.get(key));
             await result(entries.delete(key));
             meta.bytes = Math.max(0, meta.bytes - (entry?.bytes || 0));
-            recent.delete(key);
           }
           await result(files.delete(fileHash));
           reviseFile(fileHash);
@@ -322,32 +298,11 @@
       );
     }
 
-    async function readTranslations(key) {
-      if (!key || typeof key !== "string") {
-        return null;
-      }
-      return db
-        .executeStores(["external_entries", "external_metadata"], "readwrite", async (tx) => {
-          const entries = tx.objectStore("external_entries");
-          const metadata = tx.objectStore("external_metadata");
-          const entry = await result(entries.get(key));
-          if (!entry) {
-            return null;
-          }
-          const meta = (await result(metadata.get("usage"))) || { bytes: 0, clock: 0 };
-          recent.set(key, ++meta.clock);
-          if (!entry.touchedAt || Date.now() - entry.touchedAt >= 60000) {
-            entry.lastUsed = recent.get(key);
-            entry.touchedAt = Date.now();
-            await result(entries.put(entry));
-          }
-          await result(metadata.put(meta, "usage"));
-          return entry.value || null;
-        })
-        .catch(() => null);
+    function readTranslations(key) {
+      return key && typeof key === "string" ? db.read(key) : Promise.resolve(null);
     }
 
-    async function writeTranslations({
+    function writeTranslations({
       key,
       videoId,
       fileHash,
@@ -359,69 +314,23 @@
       signal
     }) {
       if (!key || !videoId || !fileHash || typeof update !== "function") {
-        return false;
+        return Promise.resolve(false);
       }
-      const { enabled, subtitle, maxBytes, strategy } = await db.settings();
-      if (!enabled || !subtitle || signal?.aborted) {
-        return false;
-      }
-      const isCurrent = () =>
-        epoch === db.externalGeneration() &&
-        filesEpoch === db.externalFilesGeneration() &&
-        bindingEpoch === bindingRevision(videoId) &&
-        revision === db.externalRevision(key);
-      if (!isCurrent()) {
-        return false;
-      }
-      try {
-        return await db.executeStores(
-          ["external_entries", "external_metadata", "external_bindings"],
-          "readwrite",
-          async (tx) => {
-            if (!isCurrent()) {
-              return false;
-            }
-            const bindings = tx.objectStore("external_bindings");
-            const binding = await result(bindings.get(videoId));
-            // 绑定已被删除或替换为其他文件时，严禁复活过期译文。
-            if (!binding || binding.fileHash !== fileHash) {
-              return false;
-            }
-            const entries = tx.objectStore("external_entries");
-            const metadata = tx.objectStore("external_metadata");
-            const meta = (await result(metadata.get("usage"))) || { bytes: 0, clock: 0 };
-            const old = await result(entries.get(key));
-            const value = update(old?.value);
-            const bytes = db.encoder.encode(JSON.stringify([key, videoId, value])).byteLength + 64;
-            if (bytes >= maxBytes * 0.9) {
-              return false;
-            }
-            const lastUsed = ++meta.clock;
-            recent.delete(key);
-            await result(
-              entries.put({
-                key,
-                videoId,
-                fileHash,
-                value,
-                bytes,
-                created: old?.created ?? old?.lastUsed ?? lastUsed,
-                lastUsed,
-                touchedAt: Date.now()
-              })
-            );
-            meta.bytes = Math.max(0, meta.bytes + bytes - (old?.bytes || 0));
-            if (meta.bytes > maxBytes) {
-              await trimExternal(entries, meta, Math.floor(maxBytes * 0.9), strategy, new Set([key]));
-            }
-            await result(metadata.put(meta, "usage"));
-            return true;
-          },
-          signal
-        );
-      } catch (error) {
-        return false;
-      }
+      return db.write(
+        { key, videoId, fileHash, update },
+        {
+          signal,
+          isCurrent: () =>
+            epoch === db.externalGeneration() &&
+            filesEpoch === db.externalFilesGeneration() &&
+            bindingEpoch === bindingRevision(videoId) &&
+            revision === db.externalRevision(key),
+          checkBinding: async (tx) => {
+            const binding = await result(tx.objectStore("external_bindings").get(videoId));
+            return binding?.fileHash === fileHash;
+          }
+        }
+      );
     }
 
     async function removeTranslationKey(key) {
@@ -439,7 +348,6 @@
           meta.bytes = Math.max(0, meta.bytes - (existing.bytes || 0));
           await result(metadata.put(meta, "usage"));
         }
-        recent.delete(key);
         return true;
       });
     }
@@ -447,16 +355,19 @@
     async function clearTranslations() {
       db.bumpExternalGeneration();
       db.clearExternalRevisions();
-      return db.executeStores(["external_entries", "external_metadata"], "readwrite", async (tx) => {
-        const entries = tx.objectStore("external_entries");
-        const metadata = tx.objectStore("external_metadata");
-        await result(entries.clear());
-        recent.clear();
-        const meta = (await result(metadata.get("usage"))) || { bytes: 0, clock: 0 };
-        meta.bytes = 0;
-        await result(metadata.put(meta, "usage"));
-        return true;
-      });
+      return db.executeStores(
+        ["external_entries", "external_metadata"],
+        "readwrite",
+        async (tx) => {
+          const entries = tx.objectStore("external_entries");
+          const metadata = tx.objectStore("external_metadata");
+          await result(entries.clear());
+          const meta = (await result(metadata.get("usage"))) || { bytes: 0, clock: 0 };
+          meta.bytes = 0;
+          await result(metadata.put(meta, "usage"));
+          return true;
+        }
+      );
     }
 
     async function clearAllFiles() {
@@ -472,7 +383,6 @@
           await result(tx.objectStore("external_bindings").clear());
           await result(tx.objectStore("external_files").clear());
           await result(tx.objectStore("external_entries").clear());
-          recent.clear();
           const metadata = tx.objectStore("external_metadata");
           const meta = (await result(metadata.get("usage"))) || { bytes: 0, clock: 0 };
           meta.bytes = 0;

@@ -294,7 +294,7 @@ YTT.SubtitleCache = (() => {
             })
           }
         ],
-        prefs.maxBytes,
+        undefined,
         epoch,
         signal
       );
@@ -378,11 +378,7 @@ YTT.SubtitleCache = (() => {
     }
 
     async function translationCacheStatus() {
-      const prefs = await YTT.TranslationCache.settings();
-      if (prefs.enabled && prefs.subtitle) {
-        await migrateSubtitleCache(prefs);
-      }
-      return { ok: true, bytes: await YTT.TranslationCache.usage(prefs.maxBytes) };
+      return { ok: true, bytes: await YTT.TranslationCache.usage() };
     }
 
     async function clearTranslationCache() {

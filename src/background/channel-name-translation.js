@@ -148,7 +148,7 @@
               const translated = response.data.translations[0].translatedText;
               await cache.write(
                 [{ key, update: () => translated }],
-                current.maxBytes,
+                undefined,
                 epoch,
                 requestSignal
               );

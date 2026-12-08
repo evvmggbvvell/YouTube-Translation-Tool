@@ -297,7 +297,7 @@ function output(data, finishReason = "stop") {
         return output({ translation: correct });
       };
       assert.deepEqual(await send(request, sender), { ok: true, translation: correct });
-      assert.deepEqual(writes, [{ key, value: correct, maxBytes: 10000, epoch: 3 }]);
+      assert.deepEqual(writes, [{ key, value: correct, maxBytes: undefined, epoch: 3 }]);
       assert.deepEqual(await send(request, sender), { ok: true, translation: correct });
       assert.equal(fetchCalls, before + 2);
     } finally {

@@ -31,7 +31,7 @@ function fixture() {
         settings: async () => preferences,
         read: async (keys) => new Map(keys.map((key) => [key, hits.get(key)])),
         write: async (records, capacity, epoch, signal) => {
-          assert.equal(capacity, preferences.maxBytes);
+          assert.equal(capacity, undefined);
           if (generation === epoch && !signal.aborted) {
             records.forEach(({ key, update }) => hits.set(key, update()));
           }

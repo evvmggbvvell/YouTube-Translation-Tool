@@ -1,3 +1,4 @@
+import { testSharedCacheCapacity } from "./shared-cache-capacity-browser-tests.mjs";
 import { testExternalSubtitleLibrary } from "./external-subtitle-library-browser-tests.mjs";
 import { testResetSettings } from "./reset-settings-browser-tests.mjs";
 import { testPhase4FontManagement, testSubtitleFonts } from "./subtitle-fonts-browser-tests.mjs";
@@ -101,6 +102,7 @@ async function launchChrome() {
           arg === "--shared-subtitle-settings-only" ||
           arg === "--subtitle-phase4-only" ||
           arg === "--external-subtitle-library-only" ||
+          arg === "--shared-cache-capacity-only" ||
           arg === "--settings-select-only"
       )
         ? [
@@ -1306,6 +1308,10 @@ async function main() {
     return attachWorker();
   }
   const worker = await attachWorker();
+  if (process.argv.includes("--shared-cache-capacity-only")) {
+    await testSharedCacheCapacity({ worker, evaluate, restartWorker });
+    return;
+  }
   async function testExtensionEntry() {
     const settingsUrl = origin + "/src/settings/settings.html";
     const source = await command("Target.createTarget", {

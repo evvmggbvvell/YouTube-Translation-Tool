@@ -204,7 +204,7 @@
           if (key && result.cacheable && prefs.enabled && current.enabled) {
             await cache.write(
               [{ key, update: () => result.translations }],
-              current.maxBytes,
+              undefined,
               epoch,
               requestSignal
             );

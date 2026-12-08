@@ -253,7 +253,7 @@ if (chrome.storage.onChanged) {
     if (Object.keys(YTT.Constants.DEFAULT_CACHE_SETTINGS).some((key) => key in changes)) {
       messages.push({ type: YTT.Messages.TRANSLATION_CACHE_CHANGED });
       if ("cacheCapacityMB" in changes) {
-        translationCacheStatus().catch(() => {});
+        YTT.TranslationCache.maintain().catch(() => {});
       }
     }
     if (

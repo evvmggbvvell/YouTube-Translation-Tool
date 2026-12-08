@@ -321,7 +321,7 @@
             if (result.cacheable && prefs.enabled && current.enabled) {
               const written = await cache.write(
                 [{ key, videoId, update: () => result.translations }],
-                current.maxBytes,
+                undefined,
                 epoch,
                 signal
               );

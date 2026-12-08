@@ -95,7 +95,7 @@
           if (result.cacheable !== false && prefs.enabled && current.enabled && !signal.aborted) {
             await cache.write(
               [{ key, update: () => result.translation }],
-              current.maxBytes,
+              undefined,
               epoch,
               signal
             );

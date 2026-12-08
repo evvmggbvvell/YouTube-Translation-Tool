@@ -33,7 +33,7 @@ function fixture(apiAttempt) {
         settings: async () => cachePreferences,
         read: async (keys) => new Map(keys.map((key) => [key, hits.get(key)])),
         write: async (records, limit, generation, signal) => {
-          assert.equal(limit, cachePreferences.maxBytes);
+          assert.equal(limit, undefined);
           if (generation === epoch && !signal.aborted) {
             records.forEach(({ key, update }) => hits.set(key, update()));
             return true;

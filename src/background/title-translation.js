@@ -447,7 +447,7 @@
           keyed.flatMap(([key, { id }, valid]) =>
             valid && values.has(id) ? [{ key, update: () => values.get(id) }] : []
           ),
-          current.maxBytes,
+          undefined,
           epoch,
           signal
         );

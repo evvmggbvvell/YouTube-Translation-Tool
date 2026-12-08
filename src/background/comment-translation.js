@@ -64,7 +64,7 @@
             if (current.enabled && current.comment) {
               await YTT.TranslationCache.write(
                 [{ key, update: () => response.translation }],
-                current.maxBytes,
+                undefined,
                 epoch,
                 signal
               );
