@@ -655,7 +655,7 @@
     return height + Math.max(-bottom, top - height) + horizontal;
   }
 
-  async function translateLoaded() {
+  async function translateLoaded({ includeErrorCode = false } = {}) {
     syncRoute();
     if (!route || run || navigating) {
       return;
@@ -713,6 +713,9 @@
           const localError = YTT.Utils.localTranslationError(result?.code);
           if (localError) {
             summary.error = localError;
+            if (includeErrorCode) {
+              summary.errorCode = result.code;
+            }
           }
           for (const record of records) {
             if (result?.ok && result.translation && mount(record, result.translation)) {

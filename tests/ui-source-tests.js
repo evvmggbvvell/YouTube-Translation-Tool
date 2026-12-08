@@ -988,6 +988,340 @@ assert(
   assert.equal(lbl("en"), "English");
   assert.equal(lbl("id"), "Bahasa Indonesia");
 
+  // 3B: 用真实路由、词表和加载器驱动封闭 Shadow DOM 的按钮逻辑。
+  const floatingSource = fs.readFileSync(root + "src/content/page-translation-button.js", "utf8");
+  const floatingKeys = new Set(floatingSource.match(/"pageTranslation\.[a-zA-Z.]+"/g));
+  for (const lang of localeCodes) {
+    const declared = Object.keys(localeBundles[lang]).filter((key) =>
+      key.startsWith("pageTranslation.")
+    );
+    assert.deepEqual(
+      [...new Set(declared.map((key) => JSON.stringify(key)))].sort(),
+      [...floatingKeys].sort()
+    );
+  }
+
+  let finishJapanese;
+  const floating = createRuntime({
+    fetchHandler: (lang) => {
+      const bundle = { ok: true, json: async () => localeBundles[lang] };
+      return lang === "ja"
+        ? new Promise((resolve) => {
+            finishJapanese = () => resolve(bundle);
+          })
+        : bundle;
+    }
+  });
+  const { sandbox } = floating;
+  vm.runInNewContext(utilsSource, sandbox);
+  const { YTT } = sandbox;
+  const makeNode = () => {
+    const events = new Map();
+    return {
+      style: {},
+      children: [],
+      classList: { add() {}, remove() {}, toggle() {} },
+      attrs: {},
+      textContent: "",
+      append(...items) {
+        this.children.push(...items);
+      },
+      setAttribute(name, value) {
+        this.attrs[name] = value;
+      },
+      hasAttribute(name) {
+        return Object.hasOwn(this.attrs, name);
+      },
+      matches: () => false,
+      getBoundingClientRect: () => ({ left: 900 }),
+      addEventListener: (event, fn) => {
+        const handlers = events.get(event) || [];
+        handlers.push(fn);
+        events.set(event, handlers);
+      },
+      emit: (event, detail) => events.get(event)?.forEach((fn) => fn(detail))
+    };
+  };
+  const domRoot = { ...makeNode(), clientWidth: 960, clientHeight: 540 };
+  const shadow = makeNode();
+  const win = makeNode();
+  const timers = new Map();
+  let listeners = 0;
+  let requestedLanguage = "zh-CN";
+  let notifySettings;
+  let translateCalls = [];
+  let results = {};
+  let finishTitles;
+  let reportComments;
+  let finishDescription;
+  const localeChange = (lang) => {
+    requestedLanguage = lang;
+    notifySettings({ type: YTT.Messages.SETTINGS_UPDATED });
+  };
+  const record = (scene, value, args) => {
+    translateCalls.push(scene);
+    assert.equal(args?.includeErrorCode, true);
+    return value;
+  };
+  const navigate = (path) => {
+    win.emit("yt-navigate-start");
+    sandbox.location.href = "https://www.youtube.com" + path;
+    win.emit("yt-navigate-finish");
+  };
+  const tick = () => new Promise(setImmediate);
+  Object.assign(sandbox, {
+    URL,
+    URLSearchParams,
+    AbortController,
+    innerWidth: 960,
+    getComputedStyle: () => ({ colorScheme: "light", getPropertyValue: () => "" }),
+    location: { href: "https://www.youtube.com/watch?v=fixture0001" },
+    window: win,
+    matchMedia: () => makeNode(),
+    CSSStyleSheet: class {
+      replaceSync() {}
+    },
+    MutationObserver: class {
+      observe() {}
+      disconnect() {}
+    },
+    setTimeout: (fn, delay) => {
+      const timer = Symbol();
+      timers.set(timer, { fn, delay });
+      return timer;
+    },
+    clearTimeout: (timer) => timers.delete(timer),
+    document: {
+      ...makeNode(),
+      documentElement: domRoot,
+      querySelector: (tag) => (tag === "ytt-page-translation-button" ? domRoot.children[0] : null),
+      createElement: (tag) =>
+        tag === "ytt-page-translation-button"
+          ? { ...makeNode(), attachShadow: () => shadow }
+          : makeNode()
+    }
+  });
+  Object.assign(sandbox.chrome.runtime, {
+    onMessage: {
+      addListener(fn) {
+        notifySettings = fn;
+        listeners++;
+      }
+    },
+    sendMessage: async ({ type }) =>
+      type === YTT.Messages.GET_RUNTIME_SETTINGS
+        ? { ok: true, settings: { uiLanguage: requestedLanguage } }
+        : { position: { x: 746, y: 205 } }
+  });
+  Object.assign(YTT, {
+    Messages: {
+      GET_RUNTIME_SETTINGS: "GET_RUNTIME_SETTINGS",
+      GET_PAGE_TRANSLATION_BUTTON_POSITION: "GET_PAGE_TRANSLATION_BUTTON_POSITION",
+      SETTINGS_UPDATED: "SETTINGS_UPDATED",
+      PAGE_TRANSLATION_BUTTON_POSITION_RESET: "PAGE_TRANSLATION_BUTTON_POSITION_RESET"
+    },
+    TitleDetector: {
+      route: () => YTT.Utils.videoTitleRoute(new URL(sandbox.location.href))
+    },
+    VideoTitleTranslation: {
+      translateLoaded: (args) => record("titles", results.titles, args)
+    },
+    VideoDescriptionTranslation: {
+      beginDiagnosticClick: () => ({}),
+      recordDiagnosticFeedback() {},
+      translateLoaded(_click, settled, args) {
+        finishDescription = settled;
+        return record("description", results.description, args);
+      },
+      translateSearchPreviews: (args) => record("previews", results.previews, args),
+      translatePlaylistDescriptions: (args) => record("playlists", results.playlists, args)
+    },
+    CommentTranslation: {
+      hasViewportCandidates: () => Boolean(results.comments),
+      translateLoaded(progress) {
+        reportComments = progress;
+        translateCalls.push("comments");
+        return results.comments;
+      }
+    },
+    CommunityPostTranslation: {
+      translateLoaded: (args) => record("posts", results.posts, args)
+    },
+    ChannelNameTranslation: {
+      translateSearchLoaded: (args) => record("channelNames", results.channelNames, args)
+    },
+    ChannelDescriptionTranslation: {
+      translateSearchLoaded: (args) =>
+        record("channelDescriptions", results.channelDescriptions, args)
+    }
+  });
+  vm.runInNewContext(floatingSource, sandbox);
+  const [trigger, status] = shadow.children;
+  const clickFloating = () => trigger.emit("click", { stopPropagation() {} });
+  assert.equal(trigger.title, "Translate");
+  assert.equal(status.hidden, true);
+  await tick();
+  const scenarios = [
+    ["/watch?v=fixture0001", "pageTranslation.action.translateTitlesAndComments"],
+    ["/shorts/fixture0001", "pageTranslation.action.translateShortsDescriptionAndComments"],
+    ["/results?search_query=test", "pageTranslation.action.translateSearchResults"],
+    ["/@channel/posts", "pageTranslation.action.translatePosts"],
+    ["/post/example", "pageTranslation.action.translatePostAndComments"],
+    ["/abc", "pageTranslation.action.translateLoadedComments"],
+    ...[
+      "/",
+      "/feed/subscriptions",
+      "/feed/history",
+      "/feed/downloads",
+      "/feed/you",
+      "/@test",
+      "/playlist?list=test"
+    ].map((route) => [route, "description.translateTitles"])
+  ];
+  for (const lang of ["zh-CN", "en", "ko"]) {
+    localeChange(lang);
+    await tick();
+    for (const [route, key] of scenarios) {
+      navigate(route);
+      assert.equal(trigger.title, localeBundles[lang][key]);
+      assert.equal(trigger.attrs["aria-label"], trigger.title);
+    }
+  }
+  navigate(scenarios[0][0]);
+  localeChange("zh-CN");
+  await tick();
+  results = {
+    titles: new Promise((resolve) => {
+      finishTitles = resolve;
+    }),
+    comments: "done",
+    description: "waiting"
+  };
+  clickFloating();
+  reportComments({ translated: 1, failed: 2, pending: 1, limit: 20 });
+  assert.equal(status.textContent, "已翻译 1/20 · 2 条失败 · 正在翻译");
+  localeChange("ja");
+  await tick();
+  localeChange("ja");
+  await tick();
+  localeChange("en");
+  await tick();
+  finishJapanese();
+  await tick();
+  assert.equal(floating.fetchCounts.ja, 1);
+  assert.equal(trigger.title, "Translate titles and comments");
+  assert.equal(status.textContent, "Translated 1/20 · Failed: 2 · Translating");
+  reportComments({ translated: 2, failed: 0, pending: 0, limit: 20 });
+  assert.equal(status.textContent, "Translated 2/20 · Scroll for more");
+  assert.deepEqual(translateCalls, ["titles", "comments", "description"]);
+  finishTitles({
+    detected: 9,
+    applied: 1,
+    cached: 1,
+    unchanged: 1,
+    invalid: 1,
+    filtered: 1,
+    unresolved: 1,
+    skipped: 1,
+    deferred: 1,
+    failed: 1
+  });
+  await tick();
+  assert.equal(
+    status.textContent,
+    "Titles translated: 1, From cache: 1, No translation needed: 1, Invalid responses to retry: 1, Skipped due to restrictions: 1, To retry: 1, Skipped: 1, Pending: 1, Title translations or updates failed: 1, Expand the description to translate it, Comments translated"
+  );
+  finishDescription("LOCAL_LANGUAGE_PACK_REQUIRED");
+  assert.equal(status.textContent, localeBundles.en["localTranslation.error.packRequired"]);
+  const feedbackExpiry = [...timers.entries()].find(([, timer]) => timer.delay === 5000);
+  localeChange("ja");
+  await tick();
+  assert.equal(
+    trigger.title,
+    localeBundles.ja["pageTranslation.action.translateTitlesAndComments"]
+  );
+  assert.equal(status.textContent, localeBundles.ja["localTranslation.error.packRequired"]);
+  assert.equal(timers.get(feedbackExpiry[0]), feedbackExpiry[1]);
+  timers.delete(feedbackExpiry[0]);
+  feedbackExpiry[1].fn();
+  localeChange("ko");
+  await tick();
+  assert.equal(status.hidden, true);
+  assert.deepEqual(translateCalls, ["titles", "comments", "description"]);
+  assert.deepEqual(domRoot.children[0].style, { left: "746px", top: "205px" });
+  vm.runInNewContext(floatingSource, sandbox);
+  assert.equal(listeners, 1);
+
+  localeChange("en");
+  await tick();
+  for (const [route, outcomes, expected] of [
+    [
+      "/results",
+      {
+        titles: { detected: 0 },
+        posts: { applied: 1, failed: 1 },
+        channelNames: { applied: 1, failed: 1 },
+        channelDescriptions: { applied: 1, failed: 1, errorCode: "LOCAL_TRANSLATION_BUSY" },
+        previews: { applied: 1, failed: 1 }
+      },
+      [
+        "No titles to translate",
+        "Posts processed: 1",
+        "Posts failed: 1",
+        "Channel names translated: 1",
+        "Channel names failed: 1",
+        "Channel descriptions translated: 1",
+        localeBundles.en["localTranslation.error.busy"],
+        "Description previews translated: 1",
+        "Description previews failed: 1"
+      ]
+    ],
+    [
+      "/playlist?list=test",
+      {
+        titles: { detected: 1, existing: 1, skipped: 1 },
+        playlists: { applied: 1, failed: 1 }
+      },
+      [
+        "Loaded titles already translated",
+        "Playlist descriptions translated: 1",
+        "Playlist descriptions failed: 1"
+      ]
+    ],
+    ["/@test", { playlists: { applied: 2 } }, ["Playlist descriptions translated: 2"]],
+    ["/@test/posts", { posts: { applied: 0, failed: 0 } }, ["No new post translations"]],
+    ["/post/example", { comments: "error" }, ["Could not translate comments"]],
+    ["/shorts/fixture0001", { comments: "panel-closed" }, ["Open Shorts comments first"]],
+    [
+      "/shorts/fixture0001",
+      { comments: "panel-closed", description: "existing" },
+      ["Video description already translated"]
+    ],
+    [
+      "/shorts/fixture0001",
+      { description: "waiting" },
+      ["Expand the description to translate it automatically"]
+    ],
+    ["/unknown", { comments: "unsupported" }, ["Translation is unavailable on this page"]],
+    ["/unknown", { comments: "empty" }, ["No new comment translations"]],
+    ["/shorts/fixture0001", { comments: "cancelled" }, []]
+  ]) {
+    navigate(route);
+    results = outcomes;
+    clickFloating();
+    await tick();
+    assert.equal(status.hidden, expected.length === 0, route);
+    if (expected.length) {
+      assert.equal(status.textContent, expected.join(", "), route);
+    }
+  }
+  win.emit("ytt-title-diagnostics-exported", {
+    detail: { ok: true, count: 9, problemCount: 2 }
+  });
+  assert.equal(status.textContent, "Title diagnostics JSON exported (9 total, 2 with issues)");
+  win.emit("ytt-title-diagnostics-exported", { detail: { ok: false } });
+  assert.equal(status.textContent, "No title diagnostics to export");
+
   console.log("UI source tests passed");
 })().catch((error) => {
   console.error(error);

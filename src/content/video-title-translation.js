@@ -1088,7 +1088,7 @@
     return count;
   }
 
-  async function translateLoaded() {
+  async function translateLoaded({ includeErrorCode = false } = {}) {
     if (navigating || pending) {
       return;
     }
@@ -1097,6 +1097,7 @@
     const job = {};
     pending = job;
     const active = () => pending === job && detector.route()?.key === page?.key;
+    let errorCode;
 
     try {
       const settings = await readSettings();
@@ -1396,6 +1397,7 @@
         const localError = YTT.Utils.localTranslationError(result?.code);
         if (localError) {
           summary.error = localError;
+          errorCode = result.code;
         }
         const cachedIds = new Set(result?.cachedIds);
         const unchangedIds = new Set(result?.unchangedIds);
@@ -1638,7 +1640,7 @@
       }
       lastRunDiagnostics = diagnostics;
       lastRunProblemTexts = problemTexts;
-      return summary;
+      return includeErrorCode && errorCode ? { ...summary, errorCode } : summary;
     } finally {
       if (pending === job) {
         pending = null;

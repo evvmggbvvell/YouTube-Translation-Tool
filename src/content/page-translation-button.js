@@ -7,6 +7,7 @@
   }
 
   const size = 52;
+  const errorOptions = { includeErrorCode: true };
   const idleDelay = 8000;
   const dragThreshold = 4;
   const {
@@ -125,28 +126,32 @@
     const page = YTT.TitleDetector.route()?.pageType;
     const community = communityRoute();
     const shorts = shortsRoute();
-    const label = community
+    const key = community
       ? community.postId
-        ? "翻译帖子和评论"
-        : "翻译帖子正文"
+        ? "pageTranslation.action.translatePostAndComments"
+        : "pageTranslation.action.translatePosts"
       : page === "watch"
-        ? "翻译标题和评论"
+        ? "pageTranslation.action.translateTitlesAndComments"
         : page === "search"
-          ? "翻译搜索结果"
+          ? "pageTranslation.action.translateSearchResults"
           : shorts
-            ? "翻译说明和评论"
+            ? "pageTranslation.action.translateShortsDescriptionAndComments"
             : page
-              ? "翻译视频标题"
-              : "翻译已加载的评论";
+              ? "description.translateTitles"
+              : "pageTranslation.action.translateLoadedComments";
+    const label =
+      YTT.UILanguage.textFor(uiLanguage, key) ||
+      YTT.UILanguage.textFor(uiLanguage, "common.action.translate");
     button.setAttribute("aria-label", label);
+    button.title = label;
   }
-  syncLabel();
 
   let position = null;
   let gesture = null;
   let hovered = false;
   let idleTimer;
   let feedbackTimer;
+  let feedbackMessages = null;
   let dragged = false;
   let translationRun = null;
   let latestTranslationRun = null;
@@ -154,7 +159,7 @@
   let settingsRevision = 0;
   let resetRevision = 0;
   let positionRequest = 0;
-  let watchFeedbackLanguage = "zh-CN";
+  let uiLanguage = YTT.Constants.DEFAULT_UI_LANGUAGE;
   let suspended = false;
 
   const systemTheme = matchMedia("(prefers-color-scheme: dark)");
@@ -191,12 +196,20 @@
     if (suspended || revision !== settingsRevision || !response?.ok) {
       return;
     }
-    const nextLanguage = response.settings.uiLanguage || watchFeedbackLanguage;
-    await YTT.UILanguage?.load?.(nextLanguage);
+    const nextLanguage = response.settings.uiLanguage || uiLanguage;
+    const loaded = await YTT.UILanguage.load(nextLanguage);
     if (suspended || revision !== settingsRevision) {
       return;
     }
-    watchFeedbackLanguage = nextLanguage;
+    const ready = loaded || (nextLanguage !== "en" && (await YTT.UILanguage.load("en")));
+    if (suspended || revision !== settingsRevision) {
+      return;
+    }
+    if (ready) {
+      uiLanguage = nextLanguage;
+      syncLabel();
+      renderFeedback();
+    }
     const enabled = response.settings.autoDimPageTranslationButton === true;
     if (autoDim !== enabled) {
       autoDim = enabled;
@@ -221,16 +234,35 @@
   }
 
   function hideFeedback() {
+    feedbackMessages = null;
     feedback.hidden = true;
     resetIdleTimer();
   }
 
-  function showFeedback(message, persistent = false) {
+  function renderFeedback() {
+    if (!feedbackMessages) {
+      return;
+    }
+    const text = feedbackMessages
+      .map(({ key, values = [], errorCode }) =>
+        errorCode
+          ? YTT.Utils.localTranslationError(errorCode, uiLanguage)
+          : YTT.UILanguage.textFor(uiLanguage, key, ...values)
+      )
+      .filter(Boolean)
+      .join(YTT.UILanguage.textFor(uiLanguage, "pageTranslation.feedback.separator") || " · ");
+    if (feedback.textContent !== text) {
+      feedback.textContent = text;
+    }
+    feedback.hidden = !text;
+  }
+
+  function showFeedback(messages, persistent = false) {
     clearTimeout(feedbackTimer);
     const spaceOnLeft = host.getBoundingClientRect().left;
     feedback.classList.toggle("on-right", spaceOnLeft < (innerWidth - size) / 2);
-    feedback.hidden = false;
-    feedback.textContent = message;
+    feedbackMessages = messages;
+    renderFeedback();
     resetIdleTimer();
     if (!persistent) {
       feedbackTimer = setTimeout(hideFeedback, 5000);
@@ -259,7 +291,7 @@
   function resetIdleTimer() {
     clearTimeout(idleTimer);
     button.classList.remove("dimmed");
-    if (autoDim && !suspended && !host.hidden && !hovered && !gesture && feedback.hidden) {
+    if (autoDim && !suspended && !host.hidden && !hovered && !gesture && !feedbackMessages) {
       idleTimer = setTimeout(() => button.classList.add("dimmed"), idleDelay);
     }
   }
@@ -359,8 +391,14 @@
     const kind = silent ? "none" : key && outcome !== "error" ? outcome : "failed";
     YTT.VideoDescriptionTranslation.recordDiagnosticFeedback(click, kind);
     if (kind !== "none") {
-      return YTT.UILanguage.textFor(watchFeedbackLanguage, key || outcome);
+      return key
+        ? { key }
+        : descriptionErrorFeedback(outcome, "description.couldNotTranslateVideoDescription");
     }
+  }
+
+  function descriptionErrorFeedback(outcome, key) {
+    return YTT.Utils.localTranslationError(outcome, uiLanguage) ? { errorCode: outcome } : { key };
   }
 
   async function translatePage() {
@@ -370,17 +408,26 @@
     const run = {};
     translationRun = run;
     latestTranslationRun = run;
-    showFeedback("正在翻译", true);
+    showFeedback([{ key: "common.status.translating" }], true);
 
     const commentProgress = ({ translated, failed, pending, limit }) => {
       if (translationRun !== run) {
         return;
       }
-      const failures = failed ? ` · ${failed} 条失败` : "";
-      const next = pending ? "正在翻译" : "继续滚动可翻译更多";
-      const message = `已翻译 ${translated}/${limit}${failures} · ${next}`;
-      if (feedback.hidden || feedback.textContent !== message) {
-        showFeedback(message, true);
+      const key = pending
+        ? failed
+          ? "pageTranslation.progress.translatingWithFailures"
+          : "pageTranslation.progress.translating"
+        : failed
+          ? "pageTranslation.progress.scrollForMoreWithFailures"
+          : "pageTranslation.progress.scrollForMore";
+      const values = [translated, limit, failed];
+      const previous = feedbackMessages?.[0];
+      if (
+        previous?.key !== key ||
+        values.some((value, index) => value !== previous.values[index])
+      ) {
+        showFeedback([{ key, values }], true);
       }
     };
 
@@ -400,7 +447,7 @@
       }
       const message = watchDescriptionFeedback(outcome, descriptionClick);
       if (message) {
-        showFeedback(message);
+        showFeedback([message]);
       }
     };
     const hasComments =
@@ -416,19 +463,29 @@
       searchDescriptions,
       playlistDescriptions
     ] = await Promise.allSettled([
-      page && !community ? YTT.VideoTitleTranslation.translateLoaded() : undefined,
+      page && !community ? YTT.VideoTitleTranslation.translateLoaded(errorOptions) : undefined,
       hasComments || (!page && !community)
         ? YTT.CommentTranslation.translateLoaded(commentProgress)
         : undefined,
-      hasCommunityPosts ? YTT.CommunityPostTranslation.translateLoaded() : undefined,
+      hasCommunityPosts ? YTT.CommunityPostTranslation.translateLoaded(errorOptions) : undefined,
       page === "watch" || isShorts
-        ? YTT.VideoDescriptionTranslation.translateLoaded(descriptionClick, descriptionSettled)
+        ? YTT.VideoDescriptionTranslation.translateLoaded(
+            descriptionClick,
+            descriptionSettled,
+            errorOptions
+          )
         : undefined,
-      page === "search" ? YTT.ChannelNameTranslation?.translateSearchLoaded() : undefined,
-      page === "search" ? YTT.ChannelDescriptionTranslation?.translateSearchLoaded() : undefined,
-      page === "search" ? YTT.VideoDescriptionTranslation?.translateSearchPreviews() : undefined,
+      page === "search"
+        ? YTT.ChannelNameTranslation?.translateSearchLoaded(errorOptions)
+        : undefined,
+      page === "search"
+        ? YTT.ChannelDescriptionTranslation?.translateSearchLoaded(errorOptions)
+        : undefined,
+      page === "search"
+        ? YTT.VideoDescriptionTranslation?.translateSearchPreviews(errorOptions)
+        : undefined,
       page === "playlist" || page === "channel"
-        ? YTT.VideoDescriptionTranslation.translatePlaylistDescriptions()
+        ? YTT.VideoDescriptionTranslation.translatePlaylistDescriptions(errorOptions)
         : undefined
     ]);
     if (translationRun !== run) {
@@ -452,8 +509,16 @@
       return;
     }
     const messages = [];
+    const add = (key, ...values) => messages.push({ key, values });
+    const addFailure = (summary, key) => {
+      if (summary.errorCode) {
+        messages.push({ errorCode: summary.errorCode });
+      } else {
+        add(key, summary.failed);
+      }
+    };
     if (titles.status === "rejected") {
-      messages.push("标题翻译失败");
+      add("pageTranslation.titles.failed");
     } else if (titles.value) {
       const {
         detected,
@@ -479,39 +544,38 @@
         !unresolved &&
         !failed;
       if (!detected) {
-        messages.push("当前没有检测到可翻译的标题");
+        add("pageTranslation.titles.empty");
       } else if (allExisting) {
-        messages.push("当前已加载标题已翻译完成");
+        add("pageTranslation.titles.alreadyTranslated");
       }
       if (applied) {
-        messages.push("已翻译 " + applied + " 个标题");
+        add("pageTranslation.titles.translatedCount", applied);
       }
       if (cached) {
-        messages.push(cached + " 个使用缓存");
+        add("pageTranslation.titles.cachedCount", cached);
       }
       if (unchanged) {
-        messages.push(unchanged + " 个无需翻译");
+        add("pageTranslation.titles.unchangedCount", unchanged);
       }
       if (invalid) {
-        messages.push(invalid + " 个响应异常待重试");
+        add("pageTranslation.titles.invalidCount", invalid);
       }
       if (filtered) {
-        messages.push(filtered + " 个内容受限已跳过");
+        add("pageTranslation.titles.filteredCount", filtered);
       }
       if (unresolved) {
-        messages.push(unresolved + " 个待重试");
+        add("pageTranslation.titles.unresolvedCount", unresolved);
       }
       if (skipped && !allExisting) {
-        messages.push(skipped + " 个已跳过");
+        add("pageTranslation.titles.skippedCount", skipped);
       }
       if (deferred) {
-        messages.push(deferred + " 个待处理");
+        add("pageTranslation.titles.deferredCount", deferred);
       }
       if (failed) {
-        messages.push(titles.value.error || failed + " 个标题翻译或更新失败");
+        addFailure(titles.value, "pageTranslation.titles.failedCount");
       }
     }
-    const descLabel = isShorts ? "视频说明" : "视频简介";
     if (page === "watch") {
       const outcome =
         run.descriptionOutcome ?? (description.status === "rejected" ? "error" : description.value);
@@ -520,95 +584,100 @@
         messages.push(message);
       }
     } else if (description.status === "rejected" || description.value === "error") {
-      messages.push(`${descLabel}翻译失败`);
+      add("pageTranslation.shortsDescription.failed");
     } else if (description.value === "done") {
-      messages.push(`${descLabel}翻译完成`);
+      add("pageTranslation.shortsDescription.translated");
     } else if (description.value === "waiting") {
-      messages.push(isShorts ? "展开说明后自动翻译" : "description.expandDescriptionTranslate");
+      add("pageTranslation.shortsDescription.expandToTranslate");
     } else if (description.value === "existing") {
       if (!isShorts || comments.value === "panel-closed") {
-        messages.push(`${descLabel}已翻译`);
+        add("pageTranslation.shortsDescription.alreadyTranslated");
       }
     } else if (description.value === "unchanged") {
       if (!isShorts || comments.value === "panel-closed") {
-        messages.push(`${descLabel}无需翻译`);
+        add("pageTranslation.shortsDescription.unchanged");
       }
     } else if (description.value) {
-      messages.push(description.value);
+      messages.push(
+        descriptionErrorFeedback(description.value, "pageTranslation.shortsDescription.failed")
+      );
     }
     if (posts.status === "rejected") {
-      messages.push("帖子翻译失败");
+      add("pageTranslation.posts.failed");
     } else if (posts.value) {
       const { applied, failed } = posts.value;
       if (applied) {
-        messages.push("已处理 " + applied + " 条帖子正文");
+        add("pageTranslation.posts.processedCount", applied);
       }
       if (failed) {
-        messages.push(posts.value.error || failed + " 条帖子翻译失败");
+        addFailure(posts.value, "pageTranslation.posts.failedCount");
       }
       if (!applied && !failed && !hasComments && community) {
-        messages.push("没有新的帖子正文译文");
+        add("pageTranslation.posts.empty");
       }
     }
     if (comments.status === "rejected" || comments.value === "error") {
-      messages.push("评论翻译失败");
+      add("pageTranslation.comments.failed");
     } else if (comments.value === "done") {
-      messages.push("评论翻译完成");
+      add("pageTranslation.comments.translated");
     } else if (comments.value === "panel-closed") {
       if (!isShorts || (description.status === "fulfilled" && description.value === undefined)) {
-        messages.push("请先打开 Shorts 评论面板");
+        add("pageTranslation.comments.openShortsPanel");
       }
     } else if (comments.value === "unsupported") {
-      messages.push("当前页面不支持翻译");
+      add("pageTranslation.comments.unsupportedPage");
     } else if (comments.value === "empty" && !page && !community) {
-      messages.push("没有新的评论译文");
+      add("pageTranslation.comments.empty");
     }
     if (searchChannels.status === "rejected") {
-      messages.push("频道名称翻译失败");
+      add("pageTranslation.channelNames.failed");
     } else if (searchChannels.value) {
-      const { applied, failed, error } = searchChannels.value;
+      const { applied, failed } = searchChannels.value;
       if (applied) {
-        messages.push("已翻译 " + applied + " 个频道名称");
+        add("pageTranslation.channelNames.translatedCount", applied);
       }
       if (failed) {
-        messages.push(error || failed + " 个频道名称翻译失败");
+        addFailure(searchChannels.value, "pageTranslation.channelNames.failedCount");
       }
     }
     if (searchChannelDescriptions.status === "rejected") {
-      messages.push("频道简介翻译失败");
+      add("pageTranslation.channelDescriptions.failed");
     } else if (searchChannelDescriptions.value) {
-      const { applied, failed, error } = searchChannelDescriptions.value;
+      const { applied, failed } = searchChannelDescriptions.value;
       if (applied) {
-        messages.push("已翻译 " + applied + " 条频道简介");
+        add("pageTranslation.channelDescriptions.translatedCount", applied);
       }
       if (failed) {
-        messages.push(error || failed + " 条频道简介翻译失败");
+        addFailure(
+          searchChannelDescriptions.value,
+          "pageTranslation.channelDescriptions.failedCount"
+        );
       }
     }
     if (searchDescriptions.status === "rejected") {
-      messages.push("简介预览翻译失败");
+      add("pageTranslation.descriptionPreviews.failed");
     } else if (searchDescriptions.value) {
-      const { applied, failed, error } = searchDescriptions.value;
+      const { applied, failed } = searchDescriptions.value;
       if (applied) {
-        messages.push("已翻译 " + applied + " 条简介预览");
+        add("pageTranslation.descriptionPreviews.translatedCount", applied);
       }
       if (failed) {
-        messages.push(error || failed + " 条简介预览翻译失败");
+        addFailure(searchDescriptions.value, "pageTranslation.descriptionPreviews.failedCount");
       }
     }
     if (playlistDescriptions.status === "rejected") {
-      messages.push("播放列表简介翻译失败");
+      add("pageTranslation.playlistDescriptions.failed");
     } else if (playlistDescriptions.value) {
-      const { applied, failed, error } = playlistDescriptions.value;
+      const { applied, failed } = playlistDescriptions.value;
       if (applied) {
-        messages.push("已翻译 " + applied + " 条播放列表简介");
+        add("pageTranslation.playlistDescriptions.translatedCount", applied);
       }
       if (failed) {
-        messages.push(error || failed + " 条播放列表简介翻译失败");
+        addFailure(playlistDescriptions.value, "pageTranslation.playlistDescriptions.failedCount");
       }
     }
     if (messages.length) {
-      showFeedback(messages.join("，"));
+      showFeedback(messages);
     } else {
       hideFeedback();
     }
@@ -654,12 +723,15 @@
     (event) => {
       const detail = event?.detail;
       if (!detail?.ok) {
-        showFeedback("暂无可导出的标题诊断记录");
+        showFeedback([{ key: "pageTranslation.diagnostics.empty" }]);
         return;
       }
-      showFeedback(
-        `已导出标题诊断 JSON（共 ${detail.count} 条，异常/失败 ${detail.problemCount} 条）`
-      );
+      showFeedback([
+        {
+          key: "pageTranslation.diagnostics.exported",
+          values: [detail.count, detail.problemCount]
+        }
+      ]);
     },
     listenerOptions
   );
@@ -727,6 +799,7 @@
   document.addEventListener("DOMContentLoaded", watchTheme, { ...listenerOptions, once: true });
   watchTheme();
   syncFullscreen();
+  syncLabel();
   chrome.runtime.onMessage.addListener(onSettingsUpdated);
   refreshSettings();
   refreshPosition();

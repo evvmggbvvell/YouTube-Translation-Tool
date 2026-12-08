@@ -616,7 +616,7 @@
     }
   }
 
-  async function translateSearchPreviews() {
+  async function translateSearchPreviews({ includeErrorCode = false } = {}) {
     const search = searchRoute();
     if (!search || navigating || suspended) {
       return undefined;
@@ -684,6 +684,9 @@
           const localError = YTT.Utils.localTranslationError(response?.code, uiLanguage);
           if (localError) {
             summary.error = localError;
+            if (includeErrorCode) {
+              summary.errorCode = response.code;
+            }
           }
           summary.failed++;
         }
@@ -906,7 +909,12 @@
     YTT.PlaylistTranslationToggle.refresh();
   }
 
-  async function requestPlaylistDescription(state, candidate, lookup) {
+  function localErrorOutcome(code, includeErrorCode) {
+    const message = YTT.Utils.localTranslationError(code, uiLanguage);
+    return includeErrorCode && message ? code : message;
+  }
+
+  async function requestPlaylistDescription(state, candidate, lookup, includeErrorCode) {
     if (!candidate || playlistResult(state, candidate)) {
       return "existing";
     }
@@ -925,7 +933,7 @@
       await prior.pending;
       return lookup || translating
         ? "existing"
-        : requestPlaylistDescription(state, candidate, false);
+        : requestPlaylistDescription(state, candidate, false, includeErrorCode);
     } else if (lookup && prior) {
       return;
     }
@@ -975,7 +983,7 @@
         ? "unchanged"
         : "applied";
     }
-    return lookup ? undefined : YTT.Utils.localTranslationError(reply?.code, uiLanguage) || "failed";
+    return lookup ? undefined : localErrorOutcome(reply?.code, includeErrorCode) || "failed";
   }
 
   function reconcilePlaylistDescriptions() {
@@ -1004,7 +1012,7 @@
     await requestPlaylistDescription(state, full, false);
   }
 
-  async function translatePlaylistDescriptions() {
+  async function translatePlaylistDescriptions({ includeErrorCode = false } = {}) {
     const page = playlistRoute();
     if (!page || navigating || suspended) {
       return;
@@ -1028,13 +1036,22 @@
     await Promise.all(
       Array.from({ length: 3 }, async () => {
         for (const [state, candidate] of queue) {
-          const outcome = await requestPlaylistDescription(state, candidate, false);
+          const outcome = await requestPlaylistDescription(
+            state,
+            candidate,
+            false,
+            includeErrorCode
+          );
           if (outcome === "applied") {
             summary.applied++;
           } else if (outcome && outcome !== "existing" && outcome !== "unchanged") {
             summary.failed++;
             if (outcome !== "failed") {
-              summary.error = outcome;
+              if (includeErrorCode) {
+                summary.errorCode = outcome;
+              } else {
+                summary.error = outcome;
+              }
             }
           }
         }
@@ -2323,6 +2340,7 @@
     sourceIdentity = current.source,
     deferred = false
   ) {
+    const includeErrorCode = waitingFor?.includeErrorCode;
     const job = { settings, lookup, requestId: lookup ? null : crypto.randomUUID() };
     current.job = job;
     if (lookup) {
@@ -2462,7 +2480,7 @@
           setWaiting(null, "full-request-finished-without-result");
         }
         reconcile(false);
-        const outcome = YTT.Utils.localTranslationError(result?.code, uiLanguage) || "error";
+        const outcome = localErrorOutcome(result?.code, includeErrorCode) || "error";
         if (deferred) {
           intent?.onSettled?.(outcome);
         }
@@ -3156,7 +3174,7 @@
     );
   }
 
-  async function translateShortsTitle(current, lookup) {
+  async function translateShortsTitle(current, lookup, includeErrorCode) {
     const text = current.title.text;
     if (!text || text.length > 500) {
       return;
@@ -3185,7 +3203,7 @@
         return "unchanged";
       }
       if (!lookup) {
-        return YTT.Utils.localTranslationError(result?.code, uiLanguage) || "error";
+        return localErrorOutcome(result?.code, includeErrorCode) || "error";
       }
     } finally {
       if (current.title.job === job) {
@@ -3194,7 +3212,7 @@
     }
   }
 
-  async function translateShortsBody(current, lookup) {
+  async function translateShortsBody(current, lookup, includeErrorCode) {
     const { source, parts, isPartial } = current.body;
     if (!source || !parts.length) {
       return;
@@ -3231,7 +3249,7 @@
         return "done";
       }
       if (!lookup) {
-        return YTT.Utils.localTranslationError(result?.code, uiLanguage) || "error";
+        return localErrorOutcome(result?.code, includeErrorCode) || "error";
       }
     } finally {
       if (current.body.job === job) {
@@ -3381,7 +3399,7 @@
     return elements;
   }
 
-  async function translateShortsLoaded() {
+  async function translateShortsLoaded(includeErrorCode) {
     const videoId = !navigating && !suspended && shortsRoute();
     if (!videoId) {
       return;
@@ -3407,7 +3425,7 @@
     const tasks = [];
     if (current.title.text && !current.title.translation && !current.title.unchanged) {
       current.title.lookedUp = true;
-      tasks.push(translateShortsTitle(current, false));
+      tasks.push(translateShortsTitle(current, false, includeErrorCode));
     }
     if (
       current.body.bodyEl &&
@@ -3416,7 +3434,7 @@
       !current.body.translation
     ) {
       current.body.lookedUp = true;
-      tasks.push(translateShortsBody(current, false));
+      tasks.push(translateShortsBody(current, false, includeErrorCode));
     }
     if (!tasks.length) {
       if (truncatedOnly && !elements.panel) {
@@ -3453,9 +3471,9 @@
     return current.text.trim() ? "unchanged" : "no-candidate";
   }
 
-  async function translateLoaded(click, onSettled) {
+  async function translateLoaded(click, onSettled, { includeErrorCode = false } = {}) {
     if (shortsRoute()) {
-      return translateShortsLoaded();
+      return translateShortsLoaded(includeErrorCode);
     }
     const videoId = !navigating && !suspended && route();
     if (!videoId) {
@@ -3476,7 +3494,7 @@
     if (!stillVisiting()) {
       return;
     }
-    const intent = { videoId, click, onSettled };
+    const intent = { videoId, click, onSettled, includeErrorCode };
     reconcile(true);
     // A click can arrive while an existing full result is being read from disk.
     for (let attempt = 0; attempt < 2 && stillVisiting() && view?.job?.lookup; attempt++) {

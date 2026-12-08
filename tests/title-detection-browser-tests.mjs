@@ -104,6 +104,7 @@ async function launchChrome() {
           arg === "--subtitle-phase4-only" ||
           arg === "--external-subtitle-library-only" ||
           arg === "--shared-cache-capacity-only" ||
+          arg === "--floating-button-i18n-only" ||
           arg === "--cache-management-phase5-only" ||
           arg === "--settings-select-only"
       )
@@ -322,6 +323,10 @@ async function floatingButtonState(session) {
         returnByValue: true,
         functionDeclaration: `function () {
           const style = getComputedStyle(this);
+          const feedback = this.parentNode.querySelector('[role="status"]');
+          const bounds = feedback.getBoundingClientRect();
+          const buttonBounds = this.getBoundingClientRect();
+          const visible = !feedback.hidden;
           return {
             opacity: Number(style.opacity),
             dimmed: this.classList.contains("dimmed"),
@@ -329,7 +334,14 @@ async function floatingButtonState(session) {
             border: style.borderTopWidth,
             shadow: style.boxShadow,
             size: [style.width, style.height, style.borderRadius],
-            iconFilter: getComputedStyle(this.querySelector("img")).filter
+            iconFilter: getComputedStyle(this.querySelector("img")).filter,
+            label: this.getAttribute("aria-label"),
+            title: this.title,
+            feedback: visible ? feedback.textContent : null,
+            feedbackFits: visible && bounds.left >= 0 && bounds.right <= innerWidth &&
+              bounds.top >= 0 && bounds.bottom <= innerHeight &&
+              (bounds.right < buttonBounds.left || bounds.left > buttonBounds.right) &&
+              feedback.scrollWidth <= feedback.clientWidth && feedback.scrollHeight <= feedback.clientHeight
           };
         }`
       },
@@ -719,6 +731,189 @@ async function checkPlayerMenuFrames(session, origin, readWorker) {
 const youtube = "https://www.youtube.com";
 const currentId = "fixture0001";
 const watch = "/watch?v=" + currentId;
+
+async function testFloatingButtonLanguage({ page, worker, read }) {
+  const storage = (settings) =>
+    evaluate(worker, `chrome.storage.local.set(${JSON.stringify(settings)})`);
+  const buttonState = () => floatingButtonState(page);
+  const changeLanguage = (uiLanguage) => storage({ uiLanguage });
+  const expectLabel = async (expected) => {
+    const state = await until(async () => {
+      const candidate = await buttonState();
+      return candidate?.label === expected && candidate;
+    });
+    assert.equal(state.title, expected);
+    return state;
+  };
+  const expectFeedback = async (expected) => {
+    let actual;
+    const state = await until(async () => {
+      const candidate = await buttonState();
+      actual = candidate?.feedback;
+      return candidate?.feedback === expected && candidate;
+    }).catch(() => assert.fail(`Expected feedback "${expected}", received "${actual}"`));
+    assert.equal(state.feedbackFits, true, JSON.stringify(state));
+    return state;
+  };
+  const mouse = (type, position, options = {}) =>
+    command("Input.dispatchMouseEvent", { type, ...position, ...options }, page);
+  const click = async (point) => {
+    await mouse("mousePressed", point, { button: "left", buttons: 1, clickCount: 1 });
+    await mouse("mouseReleased", point, { button: "left", clickCount: 1 });
+  };
+  const center = () =>
+    read(`(() => {
+      const { x, y, width, height } = document.querySelector("ytt-page-translation-button").getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2 };
+    })()`);
+
+  await storage({ uiLanguage: "zh-CN", autoDimPageTranslationButton: false });
+  await command("Page.navigate", { url: youtube + watch }, page);
+  await until(() => read('!!document.querySelector("ytt-page-translation-button")'));
+  await command("DOM.enable", {}, page);
+  await expectLabel("翻译标题和评论");
+  await read(`window.fixtureFloating = document.querySelector("ytt-page-translation-button");
+    document.documentElement.style.colorScheme = "light";
+    const video = document.createElement("video");
+    video.id = "floating-test-video";
+    document.querySelector("#primary").append(video); true`);
+  await until(() => read('document.querySelector("#floating-test-video").muted'));
+  const beforeDrag = await center();
+  const afterDrag = { x: beforeDrag.x - 60, y: beforeDrag.y + 30 };
+  await mouse("mousePressed", beforeDrag, { button: "left", buttons: 1, clickCount: 1 });
+  await mouse("mouseMoved", afterDrag, { button: "left", buttons: 1 });
+  await mouse("mouseReleased", afterDrag, { button: "left", clickCount: 1 });
+  assert.deepEqual(await center(), afterDrag);
+  const saved = { x: afterDrag.x - 26, y: afterDrag.y - 26 };
+  await until(async () => {
+    const reply = await evaluate(worker, "getPageTranslationButtonPosition()");
+    return reply.position?.x === saved.x && reply.position?.y === saved.y;
+  });
+
+  const isolated = await extensionWorld(page);
+  await isolated(`(() => {
+    globalThis.floatingFixture = { dispatches: [], cache: new Map([["prior", "Cached title"]]) };
+    const translateTitles = ({ includeErrorCode }) => {
+      floatingFixture.dispatches.push({ kind: "titles", includeErrorCode });
+      return new Promise((resolve) => {
+        floatingFixture.finish = () => {
+          const title = document.querySelector("ytd-watch-metadata h1 yt-formatted-string");
+          if (title) {
+            title.textContent = "Mock translated title";
+            floatingFixture.cache.set("watch", title.textContent);
+          }
+          resolve({ detected: 2, applied: 1, cached: 1 });
+        };
+      });
+    };
+    YTT.VideoTitleTranslation = { ...YTT.VideoTitleTranslation, translateLoaded: translateTitles };
+    YTT.CommentTranslation.hasViewportCandidates = () => location.pathname === "/watch";
+    YTT.CommentTranslation.translateLoaded = (report) => {
+      floatingFixture.dispatches.push({ kind: "comments" });
+      report({ translated: 1, failed: 0, pending: 1, limit: 20 });
+      return Promise.resolve("done");
+    };
+    const translateDescription = (_click, _settled, { includeErrorCode }) => {
+      floatingFixture.dispatches.push({ kind: "description", includeErrorCode });
+      return Promise.resolve("done");
+    };
+    YTT.VideoDescriptionTranslation = {
+      ...YTT.VideoDescriptionTranslation, translateLoaded: translateDescription
+    };
+    return true;
+  })()`);
+  await click(afterDrag);
+  assert.equal((await expectFeedback("已翻译 1/20 · 正在翻译")).background, "rgb(36, 36, 36)");
+  await changeLanguage("en");
+  await expectLabel("Translate titles and comments");
+  await expectFeedback("Translated 1/20 · Translating");
+  await read('document.documentElement.setAttribute("dark", ""); true');
+  await until(async () => (await buttonState()).background === "rgb(245, 245, 245)");
+  await changeLanguage("ja");
+  await expectLabel("タイトルとコメントを翻訳");
+  await expectFeedback("翻訳済み 1/20 · 翻訳中");
+  await changeLanguage("ko");
+  await expectLabel("제목과 댓글 번역");
+  await expectFeedback("번역 1/20 · 번역 중");
+  await isolated("floatingFixture.finish(); true");
+  await expectFeedback(
+    "제목 1개 번역 완료 · 캐시 사용 1개 · 동영상 설명을 번역했습니다 · 댓글 번역 완료"
+  );
+  await changeLanguage("en");
+  await expectLabel("Translate titles and comments");
+  await expectFeedback(
+    "Titles translated: 1, From cache: 1, Video description translated, Comments translated"
+  );
+  assert.deepEqual(await isolated("floatingFixture.dispatches"), [
+    { kind: "titles", includeErrorCode: true },
+    { kind: "comments" },
+    { kind: "description", includeErrorCode: true }
+  ]);
+  assert.deepEqual(await isolated("Array.from(floatingFixture.cache)"), [
+    ["prior", "Cached title"],
+    ["watch", "Mock translated title"]
+  ]);
+
+  await read(`window.dispatchEvent(new Event("yt-navigate-start"));
+    history.replaceState({}, "", "/");
+    document.querySelector("main").innerHTML = ${JSON.stringify(home)};
+    window.dispatchEvent(new Event("yt-navigate-finish"));
+    document.querySelector("main").append(document.createElement("video")); true`);
+  await expectLabel("Translate titles");
+  for (const [lang, expected] of [
+    ["zh-CN", "翻译标题"],
+    ["ja", "タイトルを翻訳"],
+    ["ko", "제목 번역"],
+    ["en", "Translate titles"]
+  ]) {
+    await changeLanguage(lang);
+    await expectLabel(expected);
+  }
+  assert.equal(
+    await read('document.querySelector("ytt-page-translation-button") === fixtureFloating'),
+    true
+  );
+  assert.deepEqual(await center(), afterDrag);
+  assert.equal(
+    await read('[...document.querySelectorAll("video")].every((video) => video.muted)'),
+    true
+  );
+  await click(afterDrag);
+  await expectFeedback("Translating");
+  await isolated("floatingFixture.finish(); true");
+  await expectFeedback("Titles translated: 1, From cache: 1");
+  assert.equal(await isolated("floatingFixture.dispatches.length"), 4);
+  await command("Page.reload", {}, page);
+  await until(() =>
+    read('!window.fixtureFloating && !!document.querySelector("ytt-page-translation-button")')
+  );
+  await expectLabel("Translate titles");
+  await until(async () => (await center()).x === afterDrag.x);
+  assert.deepEqual(await center(), afterDrag);
+  assert.equal(
+    await read(`(() => {
+    const video = document.createElement("video");
+    document.querySelector("main").append(video);
+    return video.muted;
+  })()`),
+    true
+  );
+  assert.deepEqual(
+    await evaluate(
+      worker,
+      'chrome.storage.local.get(["uiLanguage", "autoDimPageTranslationButton"])'
+    ),
+    {
+      uiLanguage: "en",
+      autoDimPageTranslationButton: false
+    }
+  );
+  assert.deepEqual(await evaluate(worker, "titleTestFetches"), []);
+  console.log(
+    "Floating button four-language labels, progress, result, drag, theme and SPA/reload passed"
+  );
+}
+
 const playlistId = "PLfixture";
 const playlist = "/playlist?list=" + playlistId;
 const watchPlaylist = watch + "&list=" + playlistId;
@@ -1941,6 +2136,10 @@ async function main() {
     );
   };
   await command("Fetch.enable", { patterns: [{ urlPattern: youtube + "/*" }] }, page);
+  if (process.argv.includes("--floating-button-i18n-only")) {
+    await testFloatingButtonLanguage({ page, worker, read });
+    return;
+  }
   if (process.argv.includes("--external-subtitle-library-only")) {
     await testExternalSubtitleLibrary({
       origin,
@@ -8315,14 +8514,14 @@ async function main() {
   await clickFloating();
   await until(async () => (await requests()) === 11);
   await until(() => evaluate(worker, 'typeof replyToComment === "function"'));
-  assert.equal(await feedback(), "正在翻译");
+  assert.equal(await feedback(), "翻译中");
   await command("Input.dispatchMouseEvent", away, page);
   await delay(8300);
   assert.equal((await buttonState()).opacity, 1);
-  assert.equal(await feedback({ visibleOnly: true }), "正在翻译");
+  assert.equal(await feedback({ visibleOnly: true }), "翻译中");
   await reply();
   await until(() => read(`${sidebarTitle}.innerText === "译文 Legacy title"`));
-  assert.equal(await feedback(), "正在翻译");
+  assert.equal(await feedback(), "翻译中");
   await evaluate(worker, "replyToComment(); true");
   await waitForFeedback("已翻译 2 个标题，1 个已跳过，评论翻译完成");
   assert.equal(await feedback({ visibleOnly: true }), "已翻译 2 个标题，1 个已跳过，评论翻译完成");

@@ -918,7 +918,7 @@
     }
   }
 
-  async function translateSearchLoaded() {
+  async function translateSearchLoaded({ includeErrorCode = false } = {}) {
     const search = currentSearchRoute();
     if (!search || navigating || suspended) {
       return undefined;
@@ -975,6 +975,9 @@
         const localError = Utils.localTranslationError(response?.code, settings?.uiLanguage);
         if (localError) {
           summary.error = localError;
+          if (includeErrorCode) {
+            summary.errorCode = response.code;
+          }
         }
         summary.failed++;
       }
