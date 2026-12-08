@@ -2251,8 +2251,8 @@ async function main() {
         7
       );
       assert.equal(
-        await readSettings('document.querySelector(".language-setting [lang=en]").textContent'),
-        "Language"
+        await readSettings('document.querySelector(".language-setting [lang=en]")'),
+        null
       );
       assert.equal(await fits(), true);
 
