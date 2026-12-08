@@ -1008,8 +1008,6 @@ html:has(.settings-page) {
 
 .ytt-live-preview {
   padding: 14px 16px;
-  background: #57585c;
-  border-radius: var(--settings-card-radius);
   overflow-wrap: anywhere;
   text-align: center;
 }
