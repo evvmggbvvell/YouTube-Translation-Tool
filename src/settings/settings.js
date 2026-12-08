@@ -333,10 +333,25 @@
   for (const entry of constants.modelsForProvider(constants.PROVIDERS.GEMINI)) {
     commentComposerModel.add(new Option(entry.displayName, entry.id));
   }
-  commentComposerModel.add(new Option("settings.label.useGlobalSetting", constants.FOLLOW_GLOBAL_MODEL_ID));
-  commentComposerModel.add(new Option("Chrome 本地翻译", constants.CHROME_LOCAL_MODEL_ID));
+  commentComposerModel.add(
+    new Option(
+      locale.text("settings.label.useGlobalSetting") || "跟随全局设置",
+      constants.FOLLOW_GLOBAL_MODEL_ID
+    )
+  );
+  commentComposerModel.add(
+    new Option(
+      locale.text("subtitle.chromeOnDevice") || "Chrome 本地翻译",
+      constants.CHROME_LOCAL_MODEL_ID
+    )
+  );
 
-  liveChatReceiveModel.add(new Option("Chrome 本地翻译", constants.CHROME_LOCAL_MODEL_ID));
+  liveChatReceiveModel.add(
+    new Option(
+      locale.text("subtitle.chromeOnDevice") || "Chrome 本地翻译",
+      constants.CHROME_LOCAL_MODEL_ID
+    )
+  );
   liveChatReceiveModel.add(
     new Option(
       constants.getModelDefinition(constants.DEEPSEEK_MODEL_ID)?.displayName || "DeepSeek",
@@ -346,7 +361,12 @@
   for (const entry of constants.modelsForProvider(constants.PROVIDERS.GEMINI)) {
     liveChatReceiveModel.add(new Option(entry.displayName, entry.id));
   }
-  liveChatReceiveModel.add(new Option("settings.label.useGlobalSetting", constants.FOLLOW_GLOBAL_MODEL_ID));
+  liveChatReceiveModel.add(
+    new Option(
+      locale.text("settings.label.useGlobalSetting") || "跟随全局设置",
+      constants.FOLLOW_GLOBAL_MODEL_ID
+    )
+  );
 
   for (const interval of constants.LIVE_CHAT_AUTO_INTERVALS) {
     liveChatAutoInterval.add(new Option("", String(interval)));
@@ -733,7 +753,9 @@
     testGeminiConnection.disabled = geminiKeyBusy || geminiTestBusy || geminiConfigured !== true;
     testGeminiGeneration.disabled = geminiKeyBusy || geminiTestBusy || geminiConfigured !== true;
     geminiKeyStatus.textContent =
-      geminiConfigured === null ? "" : locale.text(geminiConfigured ? "已配置" : "未配置");
+      geminiConfigured === null
+        ? ""
+        : locale.text(geminiConfigured ? "settings.label.configured" : "subtitle.notConfigured");
     geminiKeyError.textContent = locale.text(geminiKeyMessage);
     geminiKeyError.hidden = !geminiKeyMessage;
     if (!geminiTestStatus) {
@@ -828,7 +850,9 @@
     deleteKey.disabled = keyBusy || configured !== true;
     testDeepSeekConnection.disabled = keyBusy || deepseekTestBusy || configured !== true;
     keyStatus.textContent =
-      configured === null ? "" : locale.text(configured ? "已配置" : "未配置");
+      configured === null
+        ? ""
+        : locale.text(configured ? "settings.label.configured" : "subtitle.notConfigured");
     keyError.textContent = locale.text(keyMessage);
     keyError.hidden = !keyMessage;
     if (!deepseekTestStatus) {
@@ -921,7 +945,7 @@
       }
       await loadDiagnosticLogs();
     } catch {
-      diagnosticLogsStatus.textContent = locale.text("无法读取标签页列表");
+      diagnosticLogsStatus.textContent = locale.text("settings.diagnostics.couldNotReadTabList");
     }
   }
 
@@ -1576,7 +1600,7 @@
     renderUsage();
   }
 
-  function createSubtitleGroup(titleText, contentNode, headerAction) {
+  function createSubtitleGroup(titleText, contentNode, headerAction, fallbackText) {
     const group = document.createElement("div");
     group.className = "section-group";
     const headerRow = document.createElement("div");
@@ -1588,7 +1612,12 @@
     } else {
       heading = document.createElement("h2");
       heading.className = "group-title";
-      heading.textContent = titleText;
+      if (typeof titleText === "string" && /^[a-z][a-zA-Z0-9]*(?:\.[a-z][a-zA-Z0-9]*)+$/.test(titleText)) {
+        heading.setAttribute("data-i18n", titleText);
+        heading.textContent = fallbackText || locale.text(titleText);
+      } else {
+        heading.textContent = titleText;
+      }
     }
     headerRow.append(heading);
     if (headerAction) {
@@ -1653,9 +1682,9 @@
     const appearancePreview = YTT.SubtitleAppearancePreview.mount(preview);
     appearanceContent.append(preview, appearanceOptions);
     subtitleMount.append(
-      createSubtitleGroup("settings.label.basicSettings", core),
-      createSubtitleGroup("subtitle.subtitlePosition", copySlot(position, "content"), copyReset(position)),
-      createSubtitleGroup("settings.subtitle.appearance", appearanceContent, copyReset(appearance))
+      createSubtitleGroup("settings.label.basicSettings", core, null, "基本设置"),
+      createSubtitleGroup("subtitle.subtitlePosition", copySlot(position, "content"), copyReset(position), "字幕位置"),
+      createSubtitleGroup("settings.subtitle.appearance", appearanceContent, copyReset(appearance), "字幕外观")
     );
     subtitlePanelHandle = YTT.initializeSubtitlePanel({
       root: subtitleMount,

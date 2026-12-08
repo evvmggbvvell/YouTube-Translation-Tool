@@ -1555,7 +1555,7 @@ YTT.initializeSubtitlePanel = function ({
           expectedVideoId = (latestStatus && latestStatus.videoId) || sourceState.videoId || "";
         clearExternalPendingNotice();
         if (!expectedVideoId) {
-          showExternalError(t("当前页面未检测到视频"));
+          showExternalError(t("panel.noVideoDetected"));
           return;
         }
         try {

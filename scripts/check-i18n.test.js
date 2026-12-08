@@ -69,6 +69,7 @@ test("check-i18n passes on valid fixture and real repository", () => {
   }
   const repo = checkI18n(path.resolve(__dirname, ".."));
   assert.equal(repo.ok, true, repo.errors.join("\n"));
+  assert.equal(repo.warnings.length, 0, repo.warnings.join("\n"));
 });
 
 test("check-i18n catches missing, extra, duplicate, empty, non-semantic, and placeholder mismatch errors", () => {
@@ -81,6 +82,7 @@ test("check-i18n catches missing, extra, duplicate, empty, non-semantic, and pla
     ["占位符不一致", { enJson: JSON.stringify({ "common.ok": "OK", "common.count": "No placeholder" }) }],
     ["HTML 未定义 Key", { html: '<span data-i18n="common.missing">x</span>' }],
     ["JS 未定义 Key", { js: 'const locale = YTT.UILanguage; locale.text("common.missing");' }],
+    ["JS 未定义 Key", { js: 'const locale = YTT.UILanguage; locale.text(ok ? "common.ok" : "未配置");' }],
     ["无效兼容映射", { legacyAliases: { "旧键": "common.nonexistent" } }],
     ["Manifest 登记缺失", { manifest: { web_accessible_resources: [{ resources: ["src/locales/zh-CN.json"] }] } }]
   ];

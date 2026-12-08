@@ -148,8 +148,18 @@
   for (const entry of constants.modelsForProvider(constants.PROVIDERS.GEMINI)) {
     commentComposerModel.add(new Option(entry.displayName, entry.id));
   }
-  commentComposerModel.add(new Option("settings.label.useGlobalSetting", constants.FOLLOW_GLOBAL_MODEL_ID));
-  commentComposerModel.add(new Option("Chrome 本地翻译", constants.CHROME_LOCAL_MODEL_ID));
+  commentComposerModel.add(
+    new Option(
+      locale.text("settings.label.useGlobalSetting") || "跟随全局设置",
+      constants.FOLLOW_GLOBAL_MODEL_ID
+    )
+  );
+  commentComposerModel.add(
+    new Option(
+      locale.text("subtitle.chromeOnDevice") || "Chrome 本地翻译",
+      constants.CHROME_LOCAL_MODEL_ID
+    )
+  );
   for (const interval of constants.LIVE_CHAT_AUTO_INTERVALS) {
     liveChatAutoInterval.add(new Option("", String(interval)));
   }
@@ -160,12 +170,22 @@
     );
   });
 
-  liveChatReceiveModel.add(new Option("Chrome 本地翻译", constants.CHROME_LOCAL_MODEL_ID));
+  liveChatReceiveModel.add(
+    new Option(
+      locale.text("subtitle.chromeOnDevice") || "Chrome 本地翻译",
+      constants.CHROME_LOCAL_MODEL_ID
+    )
+  );
   liveChatReceiveModel.add(new Option("DeepSeek", constants.DEEPSEEK_MODEL_ID));
   for (const entry of constants.modelsForProvider(constants.PROVIDERS.GEMINI)) {
     liveChatReceiveModel.add(new Option(entry.displayName, entry.id));
   }
-  liveChatReceiveModel.add(new Option("settings.label.useGlobalSetting", constants.FOLLOW_GLOBAL_MODEL_ID));
+  liveChatReceiveModel.add(
+    new Option(
+      locale.text("settings.label.useGlobalSetting") || "跟随全局设置",
+      constants.FOLLOW_GLOBAL_MODEL_ID
+    )
+  );
   function renderLiveChatEngine() {
     const effective = constants.liveChatEffectiveModel(liveChatReceiveModel.value, model.value);
     const message =
@@ -332,7 +352,9 @@
     testGeminiConnection.disabled = geminiKeyBusy || geminiTestBusy || geminiConfigured !== true;
     testGeminiGeneration.disabled = geminiKeyBusy || geminiTestBusy || geminiConfigured !== true;
     geminiKeyStatus.textContent =
-      geminiConfigured === null ? "" : locale.text(geminiConfigured ? "已配置" : "未配置");
+      geminiConfigured === null
+        ? ""
+        : locale.text(geminiConfigured ? "settings.label.configured" : "subtitle.notConfigured");
     geminiKeyError.textContent = locale.text(geminiKeyMessage);
     geminiKeyError.hidden = !geminiKeyMessage;
     if (!geminiTestStatus) {
@@ -460,7 +482,9 @@
     saveKey.disabled = keyBusy || !apiKey.value.trim();
     deleteKey.disabled = keyBusy || configured !== true;
     keyStatus.textContent =
-      configured === null ? "" : locale.text(configured ? "已配置" : "未配置");
+      configured === null
+        ? ""
+        : locale.text(configured ? "settings.label.configured" : "subtitle.notConfigured");
     keyError.textContent = locale.text(keyMessage);
     keyError.hidden = !keyMessage;
   }

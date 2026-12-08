@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>YTT.Settings · YouTube Translation Tool 旧版设置</title>
+    <title data-i18n="settings.legacy.pageTitle">YTT.Settings · YouTube Translation Tool 旧版设置</title>
     <link rel="stylesheet" href="../panel/panel.css" />
     <link rel="stylesheet" href="legacy-settings.css" />
   </head>
@@ -162,7 +162,7 @@
           <section class="settings-group" aria-labelledby="titlesHeading">
             <h2 id="titlesHeading" data-i18n="settings.label.titleTranslationSettings">标题翻译设置</h2>
             <div class="card">
-              <p id="legacyTitleMasterNotice" class="settings-note" hidden>
+              <p id="legacyTitleMasterNotice" class="settings-note" data-i18n="settings.legacy.titleMasterDisabledNotice" hidden>
                 标题翻译总开关已在新版设置中关闭，开启下方任一开关即可恢复。
               </p>
               <label class="switch-row">
@@ -230,7 +230,7 @@
                 <select id="commentComposerModelId" disabled></select>
               </div>
               <div id="legacyComposerDisabledNotice" class="settings-field" hidden>
-                <span id="legacyComposerDisabledText" class="settings-note">
+                <span id="legacyComposerDisabledText" class="settings-note" data-i18n="settings.legacy.composerDisabledNotice">
                   发送前翻译已在新版设置中关闭。
                 </span>
                 <button id="legacyRestoreComposers" class="text-button" type="button" data-i18n="settings.label.reEnable">

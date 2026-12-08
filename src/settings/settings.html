@@ -3,13 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>YTT.Settings · YouTube Translation Tool 设置</title>
+    <title data-i18n="settings.pageTitle">YTT.Settings · YouTube Translation Tool 设置</title>
     <link rel="stylesheet" href="../panel/panel.css" />
     <link rel="stylesheet" href="settings.css" />
   </head>
   <body class="settings-page">
     <div class="settings-app">
-      <aside class="settings-sidebar" aria-label="设置导航">
+      <aside class="settings-sidebar" data-i18n-aria-label="settings.nav.sidebarLabel" aria-label="设置导航">
         <div class="sidebar-brand">
           <img class="sidebar-logo" src="../../icons/icon32.png" alt="" width="24" height="24" />
           <span class="sidebar-title">YouTube Translation Tool</span>
@@ -18,7 +18,7 @@
           <summary class="nav-menu-toggle">
             <span aria-hidden="true">☰</span> <span class="nav-menu-current" data-i18n="settings.label.general">通用</span>
           </summary>
-          <nav class="settings-nav" aria-label="一级导航">
+          <nav class="settings-nav" data-i18n-aria-label="settings.nav.primaryLabel" aria-label="一级导航">
             <ul class="nav-list" role="list">
               <li>
                 <button class="nav-item is-active" type="button" data-nav="general" aria-current="page">
@@ -187,7 +187,7 @@
                   </label>
                   <div class="setting-row">
                     <div class="setting-info">
-                      <span class="setting-label">按钮位置</span>
+                      <span class="setting-label" data-i18n="settings.general.buttonPosition">按钮位置</span>
                       <p id="resetButtonPositionStatus" class="feedback" role="status" hidden></p>
                     </div>
                     <div class="setting-control">
@@ -240,7 +240,7 @@
           <!-- 2. 翻译服务 -->
           <section id="section-translation" class="settings-section" data-section="translation" hidden>
             <div class="section-group">
-              <h2 class="group-title">全局默认设置</h2>
+              <h2 class="group-title" data-i18n="settings.translation.globalDefaults">全局默认设置</h2>
               <div class="setting-card">
                 <div class="setting-list">
                   <div class="setting-row">
@@ -270,7 +270,10 @@
                 <div class="setting-list">
                   <div class="setting-row">
                     <div class="setting-info">
-                      <label class="setting-label" for="commentComposerModelId"
+                      <label
+                        class="setting-label"
+                        for="commentComposerModelId"
+                        data-i18n="settings.engine.draftTranslationModel"
                         >发送前翻译模型（评论与直播草稿）</label
                       >
                     </div>
@@ -280,7 +283,12 @@
                   </div>
                   <div class="setting-row">
                     <div class="setting-info">
-                      <label class="setting-label" for="liveChatReceiveModelId">直播与回放接收模型</label>
+                      <label
+                        class="setting-label"
+                        for="liveChatReceiveModelId"
+                        data-i18n="settings.engine.liveChatReceiveModel"
+                        >直播与回放接收模型</label
+                      >
                       <p id="liveChatReceiveModelHint" class="setting-desc" hidden></p>
                     </div>
                     <div class="setting-control">
@@ -459,7 +467,7 @@
                   <label class="setting-row is-switch">
                     <span class="setting-info">
                       <span class="setting-label" data-i18n="description.translateTitles">翻译标题</span>
-                      <span id="titleTranslateStatus" class="setting-desc" hidden>当前主标题与推荐标题开启状态不同，切换后将统一同步。</span>
+                      <span id="titleTranslateStatus" class="setting-desc" data-i18n="settings.content.titleToggleSyncHint" hidden>当前主标题与推荐标题开启状态不同，切换后将统一同步。</span>
                     </span>
                     <span class="setting-control">
                       <input id="titleTranslateEnabled" type="checkbox" role="switch" disabled />
@@ -552,7 +560,7 @@
                   </label>
                   <div class="setting-row">
                     <div class="setting-info">
-                      <label class="setting-label" for="liveChatAutoTranslateIntervalMs">自动扫描间隔</label>
+                      <label class="setting-label" for="liveChatAutoTranslateIntervalMs" data-i18n="settings.liveChat.autoScanInterval">自动扫描间隔</label>
                     </div>
                     <div class="setting-control">
                       <select
@@ -858,12 +866,15 @@
             hidden
           >
             <div class="section-group">
-              <h2 class="group-title">基础诊断日志</h2>
+              <h2 class="group-title" data-i18n="settings.diagnostics.basicLogs">基础诊断日志</h2>
               <div class="setting-card">
                 <div class="setting-list">
                   <div class="setting-row">
                     <div class="setting-info">
-                      <label class="setting-label" for="diagnosticTabSelect"
+                      <label
+                        class="setting-label"
+                        for="diagnosticTabSelect"
+                        data-i18n="settings.diagnostics.targetYoutubeTab"
                         >目标 YouTube 标签页</label
                       >
                     </div>
@@ -880,6 +891,7 @@
                     <pre
                       id="diagnosticLogsOutput"
                       class="diagnostic-output"
+                      data-i18n-aria-label="settings.diagnostics.logsOutputLabel"
                       aria-label="诊断日志输出"
                     ></pre>
                   </div>
@@ -890,60 +902,60 @@
 
           <!-- 6. 帮助 -->
           <section id="section-help" class="settings-section readable-section" data-section="help" hidden>
-            <p class="group-desc">以下使用说明内置于本地扩展中，不会发起任何网络请求。</p>
+            <p class="group-desc" data-i18n="settings.help.offlineNotice">以下使用说明内置于本地扩展中，不会发起任何网络请求。</p>
             <div class="setting-card help-card">
               <div class="help-list">
                 <details class="help-item" open>
-                  <summary>快速入门</summary>
+                  <summary data-i18n="settings.help.quickStart">快速入门</summary>
                   <p
                      data-i18n="settings.help.quickStartStep1">1. 在「翻译服务」中配置 DeepSeek 或 Google Gemini API Key，也可选择 Chrome
                     本地翻译并管理语言包。</p>
                   <p
-                    >2. 打开 YouTube 视频页，点击播放器右下角 YTT
+                     data-i18n="settings.help.quickStartStep2">2. 打开 YouTube 视频页，点击播放器右下角 YTT
                     字幕按钮即可开启字幕翻译、双语显示与 SRT 导出。</p
                   >
                   <p
-                    >3.
+                     data-i18n="settings.help.quickStartStep3">3.
                     点击页面右下角悬浮翻译按钮，可一键翻译当前页面的视频标题、简介、评论或社区帖子。</p
                   >
                 </details>
                 <details class="help-item">
-                  <summary>DeepSeek API Key 配置</summary>
+                  <summary data-i18n="settings.help.deepseekSetup">DeepSeek API Key 配置</summary>
                   <p
                      data-i18n="settings.provider.inTranslationServicesExpandDeepseek">在「翻译服务」中展开 DeepSeek，填写并保存 API
                     Key，再使用「检查连接」验证凭据。凭据仅保存在本地受信任的扩展存储中。</p>
                 </details>
                 <details class="help-item">
-                  <summary>Gemini API Key 配置</summary>
+                  <summary data-i18n="settings.help.geminiSetup">Gemini API Key 配置</summary>
                   <p
                      data-i18n="settings.provider.inTranslationServicesExpandGoogle">在「翻译服务」中展开 Google Gemini，填写并保存从 Google AI Studio 获取的 API
                     Key。可使用「检查连接」核对模型访问权限，或用「测试生成」验证响应。</p>
                 </details>
                 <details class="help-item">
-                  <summary>Chrome 本地翻译与语言包</summary>
+                  <summary data-i18n="settings.help.chromeLocalSetup">Chrome 本地翻译与语言包</summary>
                   <p
                      data-i18n="settings.engine.chromeDeviceTranslationRunsOffline">Chrome 本地翻译在设备端离线运行，不消耗云端 API 额度。请在「翻译服务 → Chrome
                     本地翻译」中打开「管理语言包」，并按需准备语言包。</p>
                 </details>
                 <details class="help-item">
                   <summary data-i18n="player.controls.subtitleTranslation">字幕翻译</summary>
-                  <p>在视频播放页开启 YouTube 原生 CC 字幕后，开启 YTT 字幕翻译即可替换显示译文或双语字幕。开启「智能分段省流」仅提前翻译播放位置后 90 秒。</p>
+                  <p data-i18n="settings.help.subtitleTranslationBody">在视频播放页开启 YouTube 原生 CC 字幕后，开启 YTT 字幕翻译即可替换显示译文或双语字幕。开启「智能分段省流」仅提前翻译播放位置后 90 秒。</p>
                 </details>
                 <details class="help-item">
                   <summary data-i18n="settings.label.pageTranslation">页面翻译</summary>
-                  <p>点击页面悬浮按钮可翻译首页、订阅、观看记录、下载内容、搜索结果及播放页推荐标题与视频简介；频道名称与频道说明可通过页面内对应按需按钮翻译。</p>
+                  <p data-i18n="settings.help.pageTranslationBody">点击页面悬浮按钮可翻译首页、订阅、观看记录、下载内容、搜索结果及播放页推荐标题与视频简介；频道名称与频道说明可通过页面内对应按需按钮翻译。</p>
                 </details>
                 <details class="help-item">
-                  <summary>评论与社区翻译</summary>
-                  <p>点击悬浮按钮按每轮配额翻译已加载的评论与社区帖子；评论与直播输入框内提供发送前翻译入口，可预设默认目标语言。</p>
+                  <summary data-i18n="settings.help.commentsCommunity">评论与社区翻译</summary>
+                  <p data-i18n="settings.help.commentsCommunityBody">点击悬浮按钮按每轮配额翻译已加载的评论与社区帖子；评论与直播输入框内提供发送前翻译入口，可预设默认目标语言。</p>
                 </details>
                 <details class="help-item">
-                  <summary>直播聊天翻译</summary>
-                  <p>进入实时直播或回放聊天室后，点击聊天室顶部的文A开关即可自动翻译接收的消息；该开关仅对当前标签页与当前房间有效，默认值可在「内容翻译 → 直播与回放」设置。</p>
+                  <summary data-i18n="settings.help.liveChatTranslation">直播聊天翻译</summary>
+                  <p data-i18n="settings.help.liveChatTranslationBody">进入实时直播或回放聊天室后，点击聊天室顶部的文A开关即可自动翻译接收的消息；该开关仅对当前标签页与当前房间有效，默认值可在「内容翻译 → 直播与回放」设置。</p>
                 </details>
                 <details class="help-item">
-                  <summary>常见问题</summary>
-                  <p>若字幕未翻译，请先确认 YouTube 原生 CC 已开启且对应服务商凭据已配置；若更换设置后旧结果仍显示，可在「数据与管理」清空缓存或重新触发翻译。</p>
+                  <summary data-i18n="settings.help.faq">常见问题</summary>
+                  <p data-i18n="settings.help.faqBody">若字幕未翻译，请先确认 YouTube 原生 CC 已开启且对应服务商凭据已配置；若更换设置后旧结果仍显示，可在「数据与管理」清空缓存或重新触发翻译。</p>
                 </details>
               </div>
             </div>
@@ -956,27 +968,27 @@
                 <img src="../../icons/icon48.png" alt="" width="48" height="48" />
                 <div>
                   <h2 class="about-name">YouTube Translation Tool</h2>
-                  <p class="about-version"><span>当前版本：</span><span id="aboutVersion">-</span></p>
+                  <p class="about-version"><span data-i18n="settings.about.currentVersion">当前版本：</span><span id="aboutVersion">-</span></p>
                 </div>
               </div>
             </div>
 
             <div class="section-group">
-              <h2 class="group-title">当前版本更新记录</h2>
+              <h2 class="group-title" data-i18n="settings.about.changelog">当前版本更新记录</h2>
               <div class="setting-card about-card">
                 <ul class="changelog-list">
-                  <li>重构独立设置页为居中分组卡片与柔和中性黑白灰视觉体系，支持与旧版设置页同页双向切换。</li>
-                  <li>支持 DeepSeek、Google Gemini（3.1 Flash-Lite / 3.5 Flash-Lite / 3.8 Flash）与 Chrome 本地翻译多引擎。</li>
-                  <li>支持播放页与 Shorts 字幕/标题/简介/评论翻译、搜索结果页与观看记录/下载页适配、频道按需翻译及直播实时/回放接收与发送前翻译。</li>
-                  <li>增加高级模式与受限开发者诊断工具视图，统一模型注册表与共享字幕外观组件。</li>
+                  <li data-i18n="settings.about.changelogItem1">重构独立设置页为居中分组卡片与柔和中性黑白灰视觉体系，支持与旧版设置页同页双向切换。</li>
+                  <li data-i18n="settings.about.changelogItem2">支持 DeepSeek、Google Gemini（3.1 Flash-Lite / 3.5 Flash-Lite / 3.8 Flash）与 Chrome 本地翻译多引擎。</li>
+                  <li data-i18n="settings.about.changelogItem3">支持播放页与 Shorts 字幕/标题/简介/评论翻译、搜索结果页与观看记录/下载页适配、频道按需翻译及直播实时/回放接收与发送前翻译。</li>
+                  <li data-i18n="settings.about.changelogItem4">增加高级模式与受限开发者诊断工具视图，统一模型注册表与共享字幕外观组件。</li>
                 </ul>
               </div>
             </div>
 
             <div class="section-group">
-              <h2 class="group-title">隐私与数据处理说明</h2>
+              <h2 class="group-title" data-i18n="settings.about.privacyHeading">隐私与数据处理说明</h2>
               <div class="setting-card about-card">
-                <p class="about-privacy-text">API Key 仅保存在本地受信任的扩展存储区域，不会注入 YouTube 页面脚本。使用云端翻译模型时，待翻译的字幕文本（包括导入的本地字幕）及其他必要文本将发送至您所选的 DeepSeek 或 Google Gemini 服务商；使用 Chrome 本地翻译时，翻译在本地完成。翻译缓存仅保存在浏览器本地 IndexedDB。</p>
+                <p class="about-privacy-text" data-i18n="settings.about.privacyBody">API Key 仅保存在本地受信任的扩展存储区域，不会注入 YouTube 页面脚本。使用云端翻译模型时，待翻译的字幕文本（包括导入的本地字幕）及其他必要文本将发送至您所选的 DeepSeek 或 Google Gemini 服务商；使用 Chrome 本地翻译时，翻译在本地完成。翻译缓存仅保存在浏览器本地 IndexedDB。</p>
               </div>
             </div>
           </section>

@@ -7,11 +7,8 @@ const vm = require("node:vm");
 
 const SEMANTIC_KEY_RE = /^[a-z][a-zA-Z0-9]*(?:\.[a-z][a-zA-Z0-9]*)+$/;
 
-// 第三阶段待补齐的已知历史缺键（第一阶段审计 I18N-06 登记）：仅作为非阻断警告报告，第三阶段补齐后清空。
-const KNOWN_PHASE3_MISSING_CALLS = new Set([
-  "src/panel/panel.js:当前页面未检测到视频",
-  "src/settings/settings.js:无法读取标签页列表"
-]);
+// 第三阶段 3A 已补齐历史缺键并清空例外列表。
+const KNOWN_PHASE3_MISSING_CALLS = new Set();
 
 function extractJsonTopLevelKeys(rawText) {
   const keys = [];
@@ -299,33 +296,49 @@ function checkI18n(rootDir = path.resolve(__dirname, "..")) {
     /\blocale\.textFor\(\s*[^,]+,\s*"((?:[^"\\]|\\.)+)"/g,
     /(?:^|[^\w.$])(?:t|label|uiText)\(\s*"((?:[^"\\]|\\.)+)"/g
   ];
+  const ternaryCallPatterns = [
+    /(?:UILanguage|locale)\.text\(\s*(?:[^;()]|\([^;()]*\))*?\?\s*"((?:[^"\\]|\\.)+)"\s*:\s*"((?:[^"\\]|\\.)+)"\s*(?:,|\))/g,
+    /(?:UILanguage|locale)\.textFor\(\s*[^,;()]+,\s*(?:[^;()]|\([^;()]*\))*?\?\s*"((?:[^"\\]|\\.)+)"\s*:\s*"((?:[^"\\]|\\.)+)"\s*(?:,|\))/g,
+    /(?:^|[^\w.$])(?:t|label|uiText)\(\s*(?:[^;()]|\([^;()]*\))*?\?\s*"((?:[^"\\]|\\.)+)"\s*:\s*"((?:[^"\\]|\\.)+)"\s*(?:,|\))/gm
+  ];
+  function validateJsKey(rel, lineNumber, rawKey) {
+    let key;
+    try {
+      key = JSON.parse(`"${rawKey}"`);
+    } catch {
+      return;
+    }
+    stats.jsCalls++;
+    if (canonicalKeys.has(key) || Object.hasOwn(legacyAliases, key)) {
+      return;
+    }
+    const knownId = `${rel}:${key}`;
+    if (KNOWN_PHASE3_MISSING_CALLS.has(knownId)) {
+      warnings.push(`[待第三阶段补齐] ${rel}:${lineNumber}: "${key}"`);
+    } else {
+      errors.push(`[JS 未定义 Key] ${rel}:${lineNumber}: "${key}"`);
+    }
+  }
   for (const abs of jsFiles) {
     const rel = path.relative(rootDir, abs).replace(/\\/g, "/");
     const src = fs.readFileSync(abs, "utf8");
     if (!src.includes("UILanguage")) continue;
     const noBlock = src.replace(/\/\*[\s\S]*?\*\//g, (b) => b.replace(/[^\n]/g, " "));
+    const stripped = noBlock.replace(/(^|[^:\\])\/\/.*$/gm, "$1");
     const lines = noBlock.split("\n");
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i].replace(/(^|[^:\\])\/\/.*$/, "$1");
       for (const re of callPatterns) {
         for (const m of line.matchAll(re)) {
-          let key;
-          try {
-            key = JSON.parse(`"${m[1]}"`);
-          } catch {
-            continue;
-          }
-          stats.jsCalls++;
-          if (canonicalKeys.has(key) || Object.hasOwn(legacyAliases, key)) {
-            continue;
-          }
-          const knownId = `${rel}:${key}`;
-          if (KNOWN_PHASE3_MISSING_CALLS.has(knownId)) {
-            warnings.push(`[待第三阶段补齐] ${rel}:${i + 1}: "${key}"`);
-          } else {
-            errors.push(`[JS 未定义 Key] ${rel}:${i + 1}: "${key}"`);
-          }
+          validateJsKey(rel, i + 1, m[1]);
         }
+      }
+    }
+    for (const re of ternaryCallPatterns) {
+      for (const m of stripped.matchAll(re)) {
+        const lineNumber = stripped.slice(0, m.index).split("\n").length;
+        validateJsKey(rel, lineNumber, m[1]);
+        validateJsKey(rel, lineNumber, m[2]);
       }
     }
   }

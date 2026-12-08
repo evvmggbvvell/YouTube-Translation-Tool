@@ -717,10 +717,10 @@ assert(
   assert.equal(failRt.ui.status("ja"), "loaded");
   assert.equal(failRt.ui.textFor("ja", "common.action.translate"), "翻訳");
 
-  // 8. 校验 settings.html 与 panel.html 中所有显式 data-i18n* 属性均指向有效语义 Key
+  // 8. 校验 settings.html、legacy-settings.html 与 panel.html 中所有显式 data-i18n* 属性均指向有效语义 Key
   const panelHtmlSource = fs.readFileSync(root + "src/panel/panel.html", "utf8");
   const explicitKeys = new Set();
-  for (const html of [settingsHtml, panelHtmlSource]) {
+  for (const html of [settingsHtml, legacyHtml, panelHtmlSource]) {
     for (const match of html.matchAll(/data-i18n(?:-(?:title|aria-label|placeholder))?="([^"]+)"/g)) {
       explicitKeys.add(match[1].trim());
     }
@@ -732,6 +732,156 @@ assert(
       assert(value && value !== key, `invalid explicit binding ${key} for ${lang}`);
     }
   }
+
+  // 9. Phase 3A (I18N-06): 设置页（含帮助/关于/隐私）、旧版设置页与播放器面板四语文案全覆盖、零静态中文残留
+  const phase3AKeys = [
+    "settings.pageTitle",
+    "settings.nav.sidebarLabel",
+    "settings.nav.primaryLabel",
+    "settings.general.buttonPosition",
+    "settings.translation.globalDefaults",
+    "settings.engine.draftTranslationModel",
+    "settings.engine.liveChatReceiveModel",
+    "settings.content.titleToggleSyncHint",
+    "settings.liveChat.autoScanInterval",
+    "settings.diagnostics.basicLogs",
+    "settings.diagnostics.targetYoutubeTab",
+    "settings.diagnostics.logsOutputLabel",
+    "settings.diagnostics.couldNotReadTabList",
+    "settings.help.offlineNotice",
+    "settings.help.quickStart",
+    "settings.help.quickStartStep2",
+    "settings.help.quickStartStep3",
+    "settings.help.deepseekSetup",
+    "settings.help.geminiSetup",
+    "settings.help.chromeLocalSetup",
+    "settings.help.subtitleTranslationBody",
+    "settings.help.pageTranslationBody",
+    "settings.help.commentsCommunity",
+    "settings.help.commentsCommunityBody",
+    "settings.help.liveChatTranslation",
+    "settings.help.liveChatTranslationBody",
+    "settings.help.faq",
+    "settings.help.faqBody",
+    "settings.about.currentVersion",
+    "settings.about.changelog",
+    "settings.about.changelogItem1",
+    "settings.about.changelogItem2",
+    "settings.about.changelogItem3",
+    "settings.about.changelogItem4",
+    "settings.about.privacyHeading",
+    "settings.about.privacyBody",
+    "settings.legacy.pageTitle",
+    "settings.legacy.titleMasterDisabledNotice",
+    "settings.legacy.composerDisabledNotice",
+    "panel.pageTitle",
+    "panel.noVideoDetected"
+  ];
+  for (const key of phase3AKeys) {
+    for (const lang of localeCodes) {
+      const val = tFor(lang, key);
+      assert(typeof val === "string" && val.trim().length > 0 && val !== key, `missing ${lang} translation for ${key}`);
+    }
+  }
+  const hasHan = /[\u4e00-\u9fff]/;
+  for (const [name, html] of [
+    ["settings.html", settingsHtml],
+    ["legacy-settings.html", legacyHtml],
+    ["panel.html", panelHtmlSource]
+  ]) {
+    const cleanedHtml =
+      name === "legacy-settings.html"
+        ? html.replace(/<div id="previewCaptions"[\s\S]*?<\/div>\s*<\/div>/, "</div>")
+        : html;
+    for (const match of cleanedHtml.matchAll(/<([a-zA-Z0-9-]+)([^>]*)>/g)) {
+      const attrs = match[2];
+      for (const attr of ["aria-label", "title", "placeholder"]) {
+        const val = attrs.match(new RegExp(`(?:^|\\s)${attr}="([^"]*)"`))?.[1];
+        if (val && hasHan.test(val)) {
+          assert(
+            attrs.includes("data-i18n-" + attr + "="),
+            `${name} has unbound ${attr}="${val}"`
+          );
+        }
+      }
+    }
+    const stack = [];
+    const tagRe = /(<!--[\s\S]*?-->|<\/?[a-zA-Z][^>]*>)/g;
+    let lastIndex = 0;
+    let tokMatch;
+    while ((tokMatch = tagRe.exec(cleanedHtml)) !== null) {
+      const textChunk = cleanedHtml.slice(lastIndex, tokMatch.index).replace(/\s+/g, " ").trim();
+      if (textChunk && hasHan.test(textChunk)) {
+        const top = stack[stack.length - 1];
+        assert(top && top.hasI18n, `${name} has unbound Chinese text "${textChunk}"`);
+      }
+      const tok = tokMatch[0];
+      if (tok.startsWith("</")) {
+        stack.pop();
+      } else if (!tok.startsWith("<!--") && !tok.endsWith("/>") && !/^<(?:meta|link|img|input|hr|br|!doctype)/i.test(tok)) {
+        const tag = tok.match(/^<([a-zA-Z0-9-]+)/)?.[1]?.toLowerCase() || "";
+        stack.push({ tag, hasI18n: /\bdata-i18n=/.test(tok) });
+      }
+      lastIndex = tagRe.lastIndex;
+    }
+  }
+  assert(
+    /<p id="keyHint"[^>]*data-i18n="panel\.apiKeyIsMissing"[\s\S]*?<button id="openSettings"[^>]*data-i18n="panel\.openExtensionSettings"/.test(
+      panelHtmlSource
+    )
+  );
+  const keyHintTextNode = { nodeType: 3, data: "尚未配置 API Key。" };
+  const openSettingsTextNode = { nodeType: 3, data: "打开扩展设置" };
+  const openSettingsBtn = {
+    nodeType: 1,
+    tagName: "BUTTON",
+    childNodes: [openSettingsTextNode],
+    children: [],
+    attrs: { "data-i18n": "panel.openExtensionSettings" },
+    getAttribute(name) {
+      return this.attrs[name] ?? null;
+    },
+    setAttribute(name, value) {
+      this.attrs[name] = value;
+    }
+  };
+  openSettingsTextNode.parentElement = openSettingsBtn;
+  const keyHintEl = {
+    nodeType: 1,
+    tagName: "P",
+    childNodes: [keyHintTextNode, openSettingsBtn],
+    children: [openSettingsBtn],
+    attrs: { "data-i18n": "panel.apiKeyIsMissing" },
+    getAttribute(name) {
+      return this.attrs[name] ?? null;
+    },
+    setAttribute(name, value) {
+      this.attrs[name] = value;
+    }
+  };
+  keyHintTextNode.parentElement = keyHintEl;
+  openSettingsBtn.parentElement = keyHintEl;
+  const keyHintRoot = {
+    __nodes: [keyHintTextNode, openSettingsTextNode],
+    querySelectorAll(selector) {
+      const list = [keyHintEl, openSettingsBtn];
+      return selector === "[data-i18n]" ? list : [];
+    }
+  };
+  rt.ui.bind(keyHintRoot);
+  for (const lang of ["en", "ja", "ko", "zh-CN"]) {
+    rt.triggerStorage(lang);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(keyHintTextNode.data, tFor(lang, "panel.apiKeyIsMissing"));
+    assert.equal(openSettingsTextNode.data, tFor(lang, "panel.openExtensionSettings"));
+    assert.equal(keyHintEl.children[0], openSettingsBtn);
+  }
+  assert(!/locale\.text\([^)]*(?:"已配置"|"未配置"|无法读取标签页列表)/.test(settings));
+  assert(!/locale\.text\([^)]*(?:"已配置"|"未配置")/.test(legacyJs));
+  assert(!panel.includes('t("当前页面未检测到视频")'));
+  const aboutHtml = settingsHtml.split('id="section-about"')[1].split("</section>")[0];
+  assert.equal(aboutHtml.split("YouTube Translation Tool").length, 2);
+  assert(!settingsHtml.includes(">Language</span>"));
   console.log("UI source tests passed");
 })().catch((error) => {
   console.error(error);
