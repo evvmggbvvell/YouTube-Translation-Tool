@@ -837,16 +837,6 @@ html:has(.settings-page) {
   flex-wrap: wrap;
 }
 
-.settings-page .btn-cache-clear {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.settings-page .btn-cache-clear:hover:not(:disabled) {
-  background: var(--accent);
-  filter: brightness(0.9);
-}
-
 .cache-progress {
   width: 100%;
   height: 6px;

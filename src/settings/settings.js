@@ -164,10 +164,8 @@
   const cacheUsage = document.getElementById("cacheUsage");
   const clearAllCache = document.getElementById("clearAllTranslationCache");
   const ordinaryCacheUsage = document.getElementById("ordinaryCacheUsage");
-  const clearCache = document.getElementById("clearTranslationCache");
   const externalFilesUsage = document.getElementById("externalFilesUsage");
   const externalCacheUsage = document.getElementById("externalCacheUsage");
-  const clearExternalCache = document.getElementById("clearExternalTranslationCache");
   const deleteAllExternal = document.getElementById("deleteAllExternalSubtitles");
 
   const subtitleMount = document.getElementById("subtitleMount");
@@ -569,7 +567,7 @@
       if (clearingCache) {
         return;
       }
-      const actions = [clearAllCache, clearCache, clearExternalCache, deleteAllExternal];
+      const actions = [clearAllCache, deleteAllExternal];
       clearingCache = true;
       usageRevision += 1;
       for (const action of actions) {
@@ -616,30 +614,6 @@
       description:
         "将清空普通译文、外部字幕译文及早期字幕缓存。原始字幕、视频关联、校准、字体、凭据和偏好均保留。",
       confirm: "清空全部翻译缓存"
-    }
-  );
-  bindCacheCleanup(
-    clearCache,
-    "clearOrdinaryCacheFeedback",
-    YTT.Messages.TRANSLATION_CACHE_CLEAR,
-    "已清空普通译文。",
-    "清空缓存失败",
-    {
-      title: "清空普通译文？",
-      description: "将删除普通翻译缓存。再次翻译时需重新生成译文。外部字幕译文缓存保留。",
-      confirm: "清空普通译文"
-    }
-  );
-  bindCacheCleanup(
-    clearExternalCache,
-    "clearExternalFeedback",
-    YTT.Messages.EXTERNAL_SUBTITLE_CLEAR_CACHE,
-    "已清除外部字幕译文。",
-    "清除外部字幕译文失败。",
-    {
-      title: "清空外部字幕译文缓存？",
-      description: "将删除外部字幕译文，保留原始字幕文件、视频关联和时间轴校准。",
-      confirm: "清除外部译文"
     }
   );
   bindCacheCleanup(
@@ -1738,8 +1712,6 @@
       ...cacheControls,
       ...cacheStrategies,
       clearAllCache,
-      clearCache,
-      clearExternalCache,
       deleteAllExternal
     ]
       .filter(Boolean)

@@ -143,12 +143,6 @@ export async function testCacheManagementPhase5({
     await until(() => read(`!${open}.open`));
     assert.equal(await read("fixture.all"), 0);
     assert.deepEqual(await cache(), withBoth);
-    await confirm("clearTranslationCache");
-    assert.deepEqual(await cache(), { ordinaryBytes: 0, externalBytes: withBoth.externalBytes });
-    await work("seedOrdinary()");
-    await confirm("clearExternalTranslationCache");
-    assert.deepEqual(await cache(), { ordinaryBytes: withBoth.ordinaryBytes, externalBytes: 0 });
-    await work("seedExternal()");
     await work(`(async () => {
       const old = "ystTranslation:legacy-fixture";
       await chrome.storage.local.set({ [old]: "old", [YTT.Constants.CACHE_INDEX_KEY]: [{ key: old }] });

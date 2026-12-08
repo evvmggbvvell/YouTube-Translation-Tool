@@ -324,7 +324,9 @@ assert(
 assert(
   settingsHtml.includes('id="externalFilesUsage"') &&
     settingsHtml.includes('id="externalCacheUsage"') &&
-    settingsHtml.includes('id="clearExternalTranslationCache"') &&
+    settingsHtml.includes('id="clearAllTranslationCache"') &&
+    !settingsHtml.includes('id="clearTranslationCache"') &&
+    !settingsHtml.includes('id="clearExternalTranslationCache"') &&
     settingsHtml.includes('id="deleteAllExternalSubtitles"')
 );
 const controlsJs = fs.readFileSync(root + "src/content/youtube-player-controls.js", "utf8");
