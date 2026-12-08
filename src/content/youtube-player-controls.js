@@ -378,7 +378,10 @@
     return player && player.querySelector(".ytp-subtitles-button");
   }
   function externalCaptionLabel() {
-    return YTT.UILanguage?.textFor(uiLanguage, "外部字幕") || "外部字幕";
+    return (
+      YTT.UILanguage?.textFor(uiLanguage, "externalSubtitles.library.externalSubtitles") ||
+      "外部字幕"
+    );
   }
   function createExternalCaptionSvg(visible) {
     var ns = "http://www.w3.org/2000/svg",
@@ -784,7 +787,9 @@
     document.dispatchEvent(new CustomEvent("yst-toggle-settings-panel"));
   }
   function buttonLabel() {
-    return YTT.UILanguage?.textFor(uiLanguage, "字幕翻译") || "字幕翻译";
+    return (
+      YTT.UILanguage?.textFor(uiLanguage, "player.controls.subtitleTranslation") || "字幕翻译"
+    );
   }
   function setUILanguage(value) {
     uiLanguage = value;

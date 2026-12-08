@@ -120,7 +120,7 @@
     },
     {
       provider: constants.PROVIDERS.CHROME_LOCAL,
-      labelKey: "本地翻译",
+      labelKey: "liveChat.receive.onDevice",
       localizeLabel: true
     }
   ];
@@ -148,7 +148,7 @@
   for (const entry of constants.modelsForProvider(constants.PROVIDERS.GEMINI)) {
     commentComposerModel.add(new Option(entry.displayName, entry.id));
   }
-  commentComposerModel.add(new Option("跟随全局设置", constants.FOLLOW_GLOBAL_MODEL_ID));
+  commentComposerModel.add(new Option("settings.label.useGlobalSetting", constants.FOLLOW_GLOBAL_MODEL_ID));
   commentComposerModel.add(new Option("Chrome 本地翻译", constants.CHROME_LOCAL_MODEL_ID));
   for (const interval of constants.LIVE_CHAT_AUTO_INTERVALS) {
     liveChatAutoInterval.add(new Option("", String(interval)));
@@ -165,17 +165,17 @@
   for (const entry of constants.modelsForProvider(constants.PROVIDERS.GEMINI)) {
     liveChatReceiveModel.add(new Option(entry.displayName, entry.id));
   }
-  liveChatReceiveModel.add(new Option("跟随全局设置", constants.FOLLOW_GLOBAL_MODEL_ID));
+  liveChatReceiveModel.add(new Option("settings.label.useGlobalSetting", constants.FOLLOW_GLOBAL_MODEL_ID));
   function renderLiveChatEngine() {
     const effective = constants.liveChatEffectiveModel(liveChatReceiveModel.value, model.value);
     const message =
       effective === constants.DEEPSEEK_MODEL_ID
-        ? "实时聊天翻译可能产生较多 API 请求及费用。"
+        ? "settings.label.liveTranslationCanGenerateMany"
         : constants.modelProvider(effective) === constants.PROVIDERS.GEMINI
-          ? "Gemini 翻译会将必要文本发送至 Google 服务器处理，并按您的 API 账户产生费用。"
+          ? "settings.provider.geminiSendsRequiredTextGoogle"
           : effective === constants.CHROME_LOCAL_MODEL_ID
-            ? "在设备端翻译，不消耗云端 API 额度。"
-            : "全局选择的引擎尚未接入，直播接收翻译不可用。";
+            ? "settings.label.translatesDeviceWithoutUsingCloud"
+            : "settings.liveChat.theGlobalEngineUnavailableLive";
     liveChatReceiveDescription.textContent = locale.text(message);
   }
 
@@ -255,23 +255,23 @@
     cacheProgressFill.style.width = `${percentage}%`;
     cacheProgress.setAttribute("aria-hidden", String(!available));
     cacheProgress.setAttribute("aria-valuenow", percentage.toFixed(1));
-    cachePercent.textContent = available ? locale.text("已使用 {0}%", percentage.toFixed(1)) : "";
+    cachePercent.textContent = available ? locale.text("settings.label.used", percentage.toFixed(1)) : "";
     cacheRemaining.textContent = available
-      ? locale.text("剩余 {0} MB", Math.max(0, max - used).toFixed(2))
+      ? locale.text("settings.cache.mbRemaining", Math.max(0, max - used).toFixed(2))
       : "";
     const types = [
-      ["cacheTitles", "标题"],
-      ["cacheComments", "评论"],
-      ["cacheSubtitles", "字幕"],
-      [null, "社区帖子"]
+      ["cacheTitles", "channel.titles"],
+      ["cacheComments", "composer.comments"],
+      ["cacheSubtitles", "externalSubtitles.library.subtitles"],
+      [null, "settings.content.communityPosts"]
     ]
       .filter(([id]) => !id || document.getElementById(id).checked)
       .map(([, label]) => locale.text(label));
     cacheTypes.textContent =
       document.getElementById("cacheEnabled").checked && types.length
-        ? types.join(locale.text("、"))
-        : locale.text("无");
-    const message = available ? `${used.toFixed(2)} / ${max} MB` : locale.text("无法读取缓存用量");
+        ? types.join(locale.text("common.separator.list"))
+        : locale.text("common.value.none");
+    const message = available ? `${used.toFixed(2)} / ${max} MB` : locale.text("settings.cache.cacheUsageUnavailable");
     if (cacheUsage.textContent !== message) {
       cacheUsage.textContent = message;
     }
@@ -294,7 +294,7 @@
   }
 
   clearCache.addEventListener("click", async () => {
-    if (!window.confirm(locale.text("确定清空所有翻译缓存吗？"))) {
+    if (!window.confirm(locale.text("settings.cache.clearAllTranslationCache"))) {
       return;
     }
     clearingCache = true;
@@ -310,7 +310,7 @@
       renderUsage();
       showError("");
     } catch (error) {
-      showError("清空缓存失败");
+      showError("settings.cache.couldNotClearTheCache");
     } finally {
       clearingCache = false;
       clearCache.disabled = false;
@@ -321,7 +321,7 @@
   function renderModel() {
     var supported = constants.isGlobalEngineSelectable(model.value);
     modelStatus.hidden = supported;
-    modelStatus.textContent = locale.text("此引擎暂未接入，请选择 DeepSeek 或 Chrome 本地翻译。");
+    modelStatus.textContent = locale.text("settings.provider.thisEngineNotAvailableYet");
   }
 
   function renderGeminiKey() {
@@ -350,22 +350,22 @@
     const codes = YTT.Messages;
     switch (code) {
       case codes.EMPTY_API_KEY:
-        return "请先配置 Gemini API Key";
+        return "settings.provider.configureGeminiApiKeyFirst";
       case codes.INVALID_API_KEY:
-        return "Gemini API Key 无效或权限不足";
+        return "settings.provider.invalidGeminiApiKeyInsufficient";
       case codes.MODEL_UNAVAILABLE:
-        return "模型不存在或暂不可用";
+        return "settings.engine.modelDoesNotExistUnavailable";
       case codes.RATE_LIMITED:
       case codes.GEMINI_QUOTA_EXCEEDED:
-        return "请求受限或配额不足";
+        return "settings.label.rateLimitedOrQuotaExceeded";
       case codes.SERVICE_UNAVAILABLE:
-        return "云端服务暂不可用";
+        return "subtitle.cloudServiceUnavailable";
       case codes.REQUEST_TIMEOUT:
-        return "请求超时";
+        return "subtitle.requestTimedOut";
       case codes.NETWORK_ERROR:
-        return "网络请求失败";
+        return "settings.label.networkRequestFailed";
       default:
-        return "连接测试失败";
+        return "settings.provider.connectionTestFailed";
     }
   }
 
@@ -383,11 +383,11 @@
     if (revision === geminiKeyRevision) {
       if (result?.ok) {
         geminiConfigured = result.configured;
-        if (geminiKeyMessage === "API Key 状态读取失败") {
+        if (geminiKeyMessage === "settings.provider.couldNotReadApiKey") {
           geminiKeyMessage = "";
         }
       } else {
-        geminiKeyMessage = "API Key 状态读取失败";
+        geminiKeyMessage = "settings.provider.couldNotReadApiKey";
       }
       renderGeminiKey();
     }
@@ -419,7 +419,7 @@
     if (result?.ok) {
       geminiConfigured = result.configured;
     } else {
-      geminiKeyMessage = remove ? "API Key 删除失败" : "API Key 保存失败";
+      geminiKeyMessage = remove ? "settings.provider.couldNotDeleteApiKey" : "settings.provider.couldNotSaveApiKey";
     }
     geminiKeyBusy = false;
     renderGeminiKey();
@@ -444,7 +444,7 @@
     if (result?.ok) {
       geminiTestStatus = {
         ok: true,
-        message: includeGenerationTest ? "生成测试通过" : "已连接（模型可访问）"
+        message: includeGenerationTest ? "settings.provider.generationTestPassed" : "settings.engine.connectedModelAccessible"
       };
     } else {
       geminiTestStatus = {
@@ -476,11 +476,11 @@
     if (revision === keyRevision) {
       if (result?.ok) {
         configured = result.configured;
-        if (keyMessage === "API Key 状态读取失败") {
+        if (keyMessage === "settings.provider.couldNotReadApiKey") {
           keyMessage = "";
         }
       } else {
-        keyMessage = "API Key 状态读取失败";
+        keyMessage = "settings.provider.couldNotReadApiKey";
       }
       renderKey();
     }
@@ -504,14 +504,14 @@
     if (result?.ok) {
       configured = result.configured;
     } else {
-      keyMessage = remove ? "API Key 删除失败" : "API Key 保存失败";
+      keyMessage = remove ? "settings.provider.couldNotDeleteApiKey" : "settings.provider.couldNotSaveApiKey";
     }
     keyBusy = false;
     renderKey();
   }
 
   const languagePacksError = document.getElementById("chromeLanguagePacksError");
-  const languagePacksErrorText = "当前 Chrome 无法打开本地语言包管理页面。";
+  const languagePacksErrorText = "settings.engine.thisVersionChromeCouldnT";
   document.getElementById("openChromeLanguagePacks").addEventListener("click", async function () {
     languagePacksError.hidden = true;
     try {
@@ -531,7 +531,7 @@
     uiLanguage.value = language;
     for (const option of liveChatAutoInterval.options) {
       const seconds = new Intl.NumberFormat(language).format(Number(option.value) / 1000);
-      option.textContent = locale.text("{seconds} 秒").replace("{seconds}", seconds);
+      option.textContent = locale.text("settings.liveChat.intervalSeconds").replace("{seconds}", seconds);
     }
     for (const group of model.querySelectorAll("optgroup")) {
       if (group.dataset.localizeLabel === "1") {
@@ -541,30 +541,30 @@
     for (const select of [model, commentComposerModel, liveChatReceiveModel]) {
       for (const option of select.options) {
         if (option.value === constants.CHROME_LOCAL_MODEL_ID) {
-          option.textContent = locale.text("Chrome 本地翻译");
+          option.textContent = locale.text("subtitle.chromeOnDevice");
         }
         if (option.value === constants.FOLLOW_GLOBAL_MODEL_ID) {
-          option.textContent = locale.text("跟随全局设置");
+          option.textContent = locale.text("settings.label.useGlobalSetting");
         }
         const def = constants.getModelDefinition(option.dataset?.modelId);
         if (def && select === model && def.id !== constants.CHROME_LOCAL_MODEL_ID) {
           option.textContent = constants.isGlobalEngineSelectable(def.id)
             ? def.displayName
-            : def.displayName + " (" + locale.text("暂不可用") + ")";
+            : def.displayName + " (" + locale.text("liveChat.receive.unavailable") + ")";
         }
       }
     }
-    geminiKeyInput.placeholder = locale.text("请输入 API Key");
-    saveGeminiKey.textContent = locale.text("保存");
-    deleteGeminiKey.textContent = locale.text("删除");
-    getGeminiApiKeyLink.textContent = locale.text("获取 API Key ↗");
-    testGeminiConnection.textContent = locale.text("检查连接");
-    testGeminiGeneration.textContent = locale.text("测试生成");
+    geminiKeyInput.placeholder = locale.text("settings.apiKey.placeholder");
+    saveGeminiKey.textContent = locale.text("common.action.save");
+    deleteGeminiKey.textContent = locale.text("common.action.delete");
+    getGeminiApiKeyLink.textContent = locale.text("settings.provider.getApiKey");
+    testGeminiConnection.textContent = locale.text("composer.checkConnection");
+    testGeminiGeneration.textContent = locale.text("settings.provider.testGeneration");
     geminiTestHint.textContent = locale.text(
-      "测试连接仅检查凭据与模型可访问性；点击「测试生成」会发送极短文本并可能产生少量 API 费用。"
+      "settings.provider.checkConnectionOnlyVerifiesCredentials"
     );
     geminiPrivacyHint.textContent = locale.text(
-      "Gemini 翻译会将必要文本发送至 Google 服务器处理，并按您的 API 账户产生费用。"
+      "settings.provider.geminiSendsRequiredTextGoogle"
     );
     renderKey();
     renderGeminiKey();
@@ -575,7 +575,7 @@
       languagePacksError.textContent = locale.text(languagePacksErrorText);
     }
     if (switchToNewSettings) {
-      switchToNewSettings.textContent = locale.text("返回新版设置");
+      switchToNewSettings.textContent = locale.text("settings.label.backToNewSettings");
     }
     renderUsage();
   });
@@ -588,7 +588,7 @@
       }
     } catch {
       if (revision === resetRevision) {
-        showError("设置保存失败");
+        showError("subtitle.couldNotSaveSettings");
       }
     }
   }
@@ -597,7 +597,7 @@
     if (Object.hasOwn(constants.DEFAULT_CACHE_SETTINGS, name)) {
       return chrome.storage.local.set({ [name]: value }).then(
         () => showError(""),
-        () => showError("设置保存失败")
+        () => showError("subtitle.couldNotSaveSettings")
       );
     }
     return savePreferences({ [name]: value }, revision);
@@ -646,7 +646,7 @@
           }
         } catch (error) {
           if (current === revision && generation === resetRevision) {
-            showError("设置保存失败");
+            showError("subtitle.couldNotSaveSettings");
           }
         }
         if (current !== revision || generation !== resetRevision) {
@@ -661,7 +661,7 @@
         } catch (error) {
           if (current === revision && generation === resetRevision) {
             pendingDisplays.delete(name);
-            showError("设置读取失败");
+            showError("subtitle.couldNotLoadSettings");
           }
         }
       });
@@ -883,7 +883,7 @@
     try {
       await loadPanel();
     } catch (error) {
-      showError("设置读取失败");
+      showError("subtitle.couldNotLoadSettings");
     }
     await locale.initialize();
     var changes = {};
@@ -895,7 +895,7 @@
         if (updates[writes.revisionKey]) {
           resetRevision = updates[writes.revisionKey].newValue;
           pendingDisplays.clear();
-          void refreshStoredSettings().catch(() => showError("设置读取失败"));
+          void refreshStoredSettings().catch(() => showError("subtitle.couldNotLoadSettings"));
         }
         if (changes) {
           for (const setting of Object.keys(defaults)) {
@@ -945,6 +945,6 @@
   }
 
   initialize().catch(function () {
-    showError("设置读取失败");
+    showError("subtitle.couldNotLoadSettings");
   });
 })();

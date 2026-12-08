@@ -29,14 +29,14 @@
   };
 
   const NAV_TITLES = {
-    general: "通用",
-    translation: "翻译服务",
-    subtitles: "字幕",
-    content: "内容翻译",
-    data: "数据与管理",
-    help: "帮助",
-    about: "关于",
-    "developer-tools": "开发者工具"
+    general: "settings.label.general",
+    translation: "subtitle.translationServices",
+    subtitles: "externalSubtitles.library.subtitles",
+    content: "settings.label.contentTranslation",
+    data: "settings.label.dataManagement",
+    help: "settings.general.help",
+    about: "settings.general.about",
+    "developer-tools": "settings.diagnostics.developerTools"
   };
 
   const SUBPAGE_PARENTS = {
@@ -63,9 +63,9 @@
   const settingsWideLayout = document.getElementById("settingsWideLayout");
   const settingsApp = document.querySelector(".settings-app");
   const UI_THEME_LABELS = {
-    system: "跟随系统",
-    light: "浅色模式",
-    dark: "深色模式"
+    system: "settings.theme.system",
+    light: "settings.theme.light",
+    dark: "settings.theme.dark"
   };
   let currentUiTheme = defaults.uiTheme;
 
@@ -84,7 +84,7 @@
         await refreshStoredSettings();
       }
     } catch {
-      showError("设置读取失败");
+      showError("subtitle.couldNotLoadSettings");
     } finally {
       uiThemeSelect.disabled = false;
     }
@@ -104,7 +104,7 @@
         await refreshStoredSettings();
       }
     } catch {
-      showError("设置读取失败");
+      showError("subtitle.couldNotLoadSettings");
     } finally {
       settingsWideLayout.disabled = false;
     }
@@ -261,7 +261,7 @@
       }
     }
     subpageBack.hidden = !Object.hasOwn(SUBPAGE_PARENTS, viewId);
-    pageTitle.textContent = locale.text(NAV_TITLES[viewId] || "通用");
+    pageTitle.textContent = locale.text(NAV_TITLES[viewId] || "settings.label.general");
     navMenuCurrent.textContent = locale.text(NAV_TITLES[parentNav]);
     if (compactNavigation.matches) {
       navMenu.open = false;
@@ -301,7 +301,7 @@
   const providerGroups = [
     { provider: constants.PROVIDERS.DEEPSEEK, labelKey: "DeepSeek", localizeLabel: false },
     { provider: constants.PROVIDERS.GEMINI, labelKey: "Google Gemini", localizeLabel: false },
-    { provider: constants.PROVIDERS.CHROME_LOCAL, labelKey: "本地翻译", localizeLabel: true }
+    { provider: constants.PROVIDERS.CHROME_LOCAL, labelKey: "liveChat.receive.onDevice", localizeLabel: true }
   ];
 
   for (const groupSpec of providerGroups) {
@@ -333,7 +333,7 @@
   for (const entry of constants.modelsForProvider(constants.PROVIDERS.GEMINI)) {
     commentComposerModel.add(new Option(entry.displayName, entry.id));
   }
-  commentComposerModel.add(new Option("跟随全局设置", constants.FOLLOW_GLOBAL_MODEL_ID));
+  commentComposerModel.add(new Option("settings.label.useGlobalSetting", constants.FOLLOW_GLOBAL_MODEL_ID));
   commentComposerModel.add(new Option("Chrome 本地翻译", constants.CHROME_LOCAL_MODEL_ID));
 
   liveChatReceiveModel.add(new Option("Chrome 本地翻译", constants.CHROME_LOCAL_MODEL_ID));
@@ -346,7 +346,7 @@
   for (const entry of constants.modelsForProvider(constants.PROVIDERS.GEMINI)) {
     liveChatReceiveModel.add(new Option(entry.displayName, entry.id));
   }
-  liveChatReceiveModel.add(new Option("跟随全局设置", constants.FOLLOW_GLOBAL_MODEL_ID));
+  liveChatReceiveModel.add(new Option("settings.label.useGlobalSetting", constants.FOLLOW_GLOBAL_MODEL_ID));
 
   for (const interval of constants.LIVE_CHAT_AUTO_INTERVALS) {
     liveChatAutoInterval.add(new Option("", String(interval)));
@@ -362,12 +362,12 @@
     const effective = constants.liveChatEffectiveModel(liveChatReceiveModel.value, model.value);
     const message =
       effective === constants.DEEPSEEK_MODEL_ID
-        ? "实时聊天翻译可能产生较多 API 请求及费用。"
+        ? "settings.label.liveTranslationCanGenerateMany"
         : constants.modelProvider(effective) === constants.PROVIDERS.GEMINI
-          ? "Gemini 翻译会将必要文本发送至 Google 服务器处理，并按您的 API 账户产生费用。"
+          ? "settings.provider.geminiSendsRequiredTextGoogle"
           : effective === constants.CHROME_LOCAL_MODEL_ID
-            ? "在设备端翻译，不消耗云端 API 额度。"
-            : "全局选择的引擎尚未接入，直播接收翻译不可用。";
+            ? "settings.label.translatesDeviceWithoutUsingCloud"
+            : "settings.liveChat.theGlobalEngineUnavailableLive";
     const localized = locale.text(message);
     const isLocal = effective === constants.CHROME_LOCAL_MODEL_ID;
     liveChatReceiveDescription.textContent = localized;
@@ -443,10 +443,10 @@
       if (!result?.ok) {
         throw new Error("Reset failed");
       }
-      resetPositionStatusText = "悬浮按钮位置已重置";
+      resetPositionStatusText = "settings.reset.floatingButtonPositionReset";
       resetButtonPositionStatus.classList.remove("is-error");
     } catch {
-      resetPositionStatusText = "悬浮按钮位置重置失败";
+      resetPositionStatusText = "settings.reset.failedResetFloatingButtonPosition";
       resetButtonPositionStatus.classList.add("is-error");
     } finally {
       resetButtonPositionStatus.textContent = locale.text(resetPositionStatusText);
@@ -483,51 +483,51 @@
       ? roundedUnits(total) - ordinaryUnits
       : roundedUnits(externalBytes);
     const loading = usageData === undefined;
-    const unknown = locale.text(loading ? "读取中…" : "无法读取");
+    const unknown = locale.text(loading ? "common.status.loadingEllipsis" : "common.status.unavailable");
     const report = (units, available) => (available ? `${displayMB(units)} MB` : unknown);
     ordinaryCacheUsage.textContent = locale.text(
-      "普通译文：{0}",
+      "settings.label.regularTranslations",
       report(ordinaryUnits, hasOrdinary)
     );
     externalCacheUsage.textContent = locale.text(
-      "外部字幕译文：{0}",
+      "externalSubtitles.externalSubtitleTranslations",
       report(externalUnits, hasExternal)
     );
     cacheProgress.hidden = !complete;
     cacheProgressFill.style.width = `${progress}%`;
     cacheProgress.setAttribute("aria-hidden", String(!complete));
     cacheProgress.setAttribute("aria-valuenow", progress.toFixed(1));
-    cachePercent.textContent = complete ? locale.text("已使用 {0}%", usedPercent.toFixed(1)) : "";
+    cachePercent.textContent = complete ? locale.text("settings.label.used", usedPercent.toFixed(1)) : "";
     cacheRemaining.textContent = complete
-      ? locale.text("剩余 {0} MB", Math.max(0, (maxBytes - total) / unit).toFixed(2))
+      ? locale.text("settings.cache.mbRemaining", Math.max(0, (maxBytes - total) / unit).toFixed(2))
       : hasCapacity
-        ? locale.text("最大容量 {0} MB", maxBytes / unit)
+        ? locale.text("settings.cache.limitMb", maxBytes / unit)
         : "";
     const usageMessage = complete
       ? `${displayMB(roundedUnits(total))} / ${maxBytes / unit} MB`
       : loading
-        ? locale.text("正在读取缓存用量…")
+        ? locale.text("settings.cache.loadingCacheUsage")
         : legacyPending === true
-          ? locale.text("仍有历史字幕缓存待迁移，总用量暂无法确认。")
+          ? locale.text("settings.cache.olderSubtitleCacheAwaitingMigration")
           : hasOrdinary || hasExternal
-            ? locale.text("部分统计不可用，总用量暂无法确认。")
-            : locale.text("无法读取缓存用量");
+            ? locale.text("settings.label.someFiguresUnavailableTotalUsage")
+            : locale.text("settings.cache.cacheUsageUnavailable");
     if (cacheUsage.textContent !== usageMessage) {
       cacheUsage.textContent = usageMessage;
     }
     externalFilesUsage.textContent = files
-      ? locale.text("{0} 个文件，{1} 个视频关联", files.fileCount, files.bindingCount)
+      ? locale.text("settings.label.filesVideoLinks", files.fileCount, files.bindingCount)
       : unknown;
     const types = [
-      ["cacheTitles", "视频、播放列表及章节标题与频道名称"],
-      ["cacheComments", "评论与回复"],
-      ["cacheSubtitles", "视频字幕与外部字幕译文"],
-      [null, "视频简介、播放列表简介、频道说明与社区帖子"]
+      ["cacheTitles", "settings.label.videoPlaylistChapterTitlesChannel"],
+      ["cacheComments", "settings.content.commentsAndReplies"],
+      ["cacheSubtitles", "externalSubtitles.videoCaptionsExternalSubtitleTranslations"],
+      [null, "settings.content.videoPlaylistDescriptionsChannelDescriptions"]
     ]
       .filter(([id]) => !id || document.getElementById(id).checked)
       .map(([, label]) => locale.text(label));
     const activeTypes = cacheEnabled.checked && types.length;
-    cacheTypes.textContent = activeTypes ? types.join(locale.text("、")) : locale.text("无");
+    cacheTypes.textContent = activeTypes ? types.join(locale.text("common.separator.list")) : locale.text("common.value.none");
   }
 
   function stopUsagePolling() {
@@ -612,13 +612,13 @@
         const result = await sendCacheMessage(type).catch(() => null);
         let message = failure;
         if (result === cacheRequestTimeout) {
-          message = "清理超时，无法确认实际结果。";
+          message = "settings.label.cleanupTimedOutOutcomeUnconfirmed";
         } else if (result?.ok) {
           message = success;
         } else if (result?.ordinary === true) {
-          message = "已清空当前译文，但早期字幕缓存清理失败。";
+          message = "settings.cache.currentTranslationsClearedOlderSubtitle";
         } else if (result?.legacy === true) {
-          message = "已清空早期字幕缓存，但当前译文清理失败。";
+          message = "settings.cache.theOlderSubtitleCacheCleared";
         }
         feedback.dataset.message = message;
         feedback.classList.toggle("is-error", message !== success);
@@ -640,31 +640,31 @@
     clearAllCache,
     "clearAllCacheFeedback",
     YTT.Messages.TRANSLATION_CACHE_CLEAR_ALL,
-    "已清空全部翻译缓存。",
-    "清空全部翻译缓存失败。",
+    "settings.cache.allTranslationCachesCleared",
+    "settings.cache.couldNotClearAllTranslation",
     {
-      title: "清空全部翻译缓存？",
+      title: "settings.cache.clearAllTranslationCaches",
       description:
-        "将清空普通译文、外部字幕译文及早期字幕缓存。原始字幕、视频关联、校准、字体、凭据和偏好均保留。",
-      confirm: "清空全部翻译缓存"
+        "settings.provider.clearsRegularTranslationsExternalSubtitle",
+      confirm: "settings.cache.clearAllTranslations"
     }
   );
   bindCacheCleanup(
     deleteAllExternal,
     "deleteExternalFeedback",
     YTT.Messages.EXTERNAL_SUBTITLE_DELETE_ALL,
-    "已删除所有外部字幕文件。",
+    "externalSubtitles.allExternalSubtitleFilesDeleted",
     "externalSubtitles.deleteAllFailed",
     {
-      title: "删除全部外部字幕？",
-      description: "将永久删除全部外部字幕文件、视频关联、时间轴校准及对应译文。",
-      confirm: "删除所有外部字幕"
+      title: "externalSubtitles.deleteAllExternalSubtitles",
+      description: "externalSubtitles.thisPermanentlyDeletesAllExternal",
+      confirm: "settings.label.deleteAllExternalFiles"
     }
   );
 
   function renderReservedModelLabel(option) {
     const name = constants.TRANSLATION_MODELS[option.value];
-    option.textContent = name + " (" + locale.text("暂不可用") + ")";
+    option.textContent = name + " (" + locale.text("liveChat.receive.unavailable") + ")";
   }
 
   function selectGlobalModel(storedId) {
@@ -683,7 +683,7 @@
   function renderModel() {
     const supported = constants.isGlobalEngineSelectable(model.value);
     modelStatus.hidden = supported;
-    modelStatus.textContent = locale.text("当前保存的模型不可用，请选择可用的翻译模型。");
+    modelStatus.textContent = locale.text("settings.engine.theSavedModelUnavailableChoose");
   }
 
   function renderComposerPromptAvailability() {
@@ -693,7 +693,7 @@
     const local = engine === constants.CHROME_LOCAL_MODEL_ID;
     composerCustomPromptLocalHint.hidden = !local;
     composerCustomPromptLocalHint.textContent = locale.text(
-      "当前使用 Chrome 本地翻译，不支持自定义指令。"
+      "settings.content.chromeLocalTranslationActiveDoes"
     );
     if (local) {
       composerCustomPromptInput.setAttribute("aria-describedby", composerCustomPromptLocalHint.id);
@@ -706,22 +706,22 @@
     const codes = YTT.Messages;
     switch (code) {
       case codes.EMPTY_API_KEY:
-        return isGemini ? "请先配置 Gemini API Key" : "尚未配置 API Key";
+        return isGemini ? "settings.provider.configureGeminiApiKeyFirst" : "subtitle.apiKeyIsMissing";
       case codes.INVALID_API_KEY:
-        return isGemini ? "Gemini API Key 无效或权限不足" : "API Key 无效";
+        return isGemini ? "settings.provider.invalidGeminiApiKeyInsufficient" : "composer.invalidApiKey";
       case codes.MODEL_UNAVAILABLE:
-        return "模型不存在或暂不可用";
+        return "settings.engine.modelDoesNotExistUnavailable";
       case codes.RATE_LIMITED:
       case codes.GEMINI_QUOTA_EXCEEDED:
-        return "请求受限或配额不足";
+        return "settings.label.rateLimitedOrQuotaExceeded";
       case codes.SERVICE_UNAVAILABLE:
-        return "云端服务暂不可用";
+        return "subtitle.cloudServiceUnavailable";
       case codes.REQUEST_TIMEOUT:
-        return "请求超时";
+        return "subtitle.requestTimedOut";
       case codes.NETWORK_ERROR:
-        return "网络请求失败";
+        return "settings.label.networkRequestFailed";
       default:
-        return "连接测试失败";
+        return "settings.provider.connectionTestFailed";
     }
   }
 
@@ -761,11 +761,11 @@
     if (revision === geminiKeyRevision) {
       if (result?.ok) {
         geminiConfigured = result.configured;
-        if (geminiKeyMessage === "API Key 状态读取失败") {
+        if (geminiKeyMessage === "settings.provider.couldNotReadApiKey") {
           geminiKeyMessage = "";
         }
       } else {
-        geminiKeyMessage = "API Key 状态读取失败";
+        geminiKeyMessage = "settings.provider.couldNotReadApiKey";
       }
       renderGeminiKey();
     }
@@ -794,7 +794,7 @@
     if (result?.ok) {
       geminiConfigured = result.configured;
     } else {
-      geminiKeyMessage = remove ? "API Key 删除失败" : "API Key 保存失败";
+      geminiKeyMessage = remove ? "settings.provider.couldNotDeleteApiKey" : "settings.provider.couldNotSaveApiKey";
     }
     geminiKeyBusy = false;
     renderGeminiKey();
@@ -817,7 +817,7 @@
       .catch(() => null);
     geminiTestBusy = false;
     geminiTestStatus = result?.ok
-      ? { ok: true, message: includeGenerationTest ? "生成测试通过" : "已连接（模型可访问）" }
+      ? { ok: true, message: includeGenerationTest ? "settings.provider.generationTestPassed" : "settings.engine.connectedModelAccessible" }
       : { ok: false, message: testErrorMessage(result?.code, true) };
     renderGeminiKey();
   }
@@ -853,11 +853,11 @@
     if (revision === keyRevision) {
       if (result?.ok) {
         configured = result.configured;
-        if (keyMessage === "API Key 状态读取失败") {
+        if (keyMessage === "settings.provider.couldNotReadApiKey") {
           keyMessage = "";
         }
       } else {
-        keyMessage = "API Key 状态读取失败";
+        keyMessage = "settings.provider.couldNotReadApiKey";
       }
       renderKey();
     }
@@ -882,7 +882,7 @@
     if (result?.ok) {
       configured = result.configured;
     } else {
-      keyMessage = remove ? "API Key 删除失败" : "API Key 保存失败";
+      keyMessage = remove ? "settings.provider.couldNotDeleteApiKey" : "settings.provider.couldNotSaveApiKey";
     }
     keyBusy = false;
     renderKey();
@@ -900,7 +900,7 @@
       .catch(() => null);
     deepseekTestBusy = false;
     deepseekTestStatus = result?.ok
-      ? { ok: true, message: "已连接（模型可访问）" }
+      ? { ok: true, message: "settings.engine.connectedModelAccessible" }
       : { ok: false, message: testErrorMessage(result?.code, false) };
     renderKey();
   }
@@ -910,7 +910,7 @@
     try {
       const tabs = await chrome.tabs.query({ url: "https://www.youtube.com/*" });
       if (!tabs.length) {
-        diagnosticTabSelect.add(new Option(locale.text("未检测到 YouTube 标签页"), ""));
+        diagnosticTabSelect.add(new Option(locale.text("settings.diagnostics.noYoutubeTabDetected"), ""));
         diagnosticLogsOutput.textContent = "";
         diagnosticLogsStatus.textContent = "";
         return;
@@ -935,15 +935,15 @@
       .sendMessage({ type: YTT.Messages.GET_DIAGNOSTIC_LOGS, tabId })
       .catch(() => null);
     if (!result?.ok) {
-      diagnosticLogsStatus.textContent = locale.text("无法读取诊断日志");
+      diagnosticLogsStatus.textContent = locale.text("settings.diagnostics.couldNotReadDiagnosticLogs");
       diagnosticLogsStatus.classList.add("is-error");
       return;
     }
     diagnosticLogsStatus.classList.remove("is-error");
     const logs = Array.isArray(result.logs) ? result.logs : [];
     diagnosticLogsStatus.textContent = logs.length
-      ? locale.text("共 {0} 条日志", String(logs.length))
-      : locale.text("暂无诊断日志");
+      ? locale.text("settings.diagnostics.logEntries", String(logs.length))
+      : locale.text("settings.diagnostics.noDiagnosticLogs");
     diagnosticLogsOutput.textContent = logs.map((entry) => JSON.stringify(entry)).join("\n");
   }
 
@@ -959,16 +959,16 @@
       .catch(() => null);
     if (result?.ok) {
       diagnosticLogsOutput.textContent = "";
-      diagnosticLogsStatus.textContent = locale.text("日志已清空");
+      diagnosticLogsStatus.textContent = locale.text("settings.cache.logsCleared");
       diagnosticLogsStatus.classList.remove("is-error");
     } else {
-      diagnosticLogsStatus.textContent = locale.text("清空日志失败");
+      diagnosticLogsStatus.textContent = locale.text("settings.cache.failedToClearLogs");
       diagnosticLogsStatus.classList.add("is-error");
     }
   });
 
   const languagePacksError = document.getElementById("chromeLanguagePacksError");
-  const languagePacksErrorText = "当前 Chrome 无法打开本地语言包管理页面。";
+  const languagePacksErrorText = "settings.engine.thisVersionChromeCouldnT";
   document.getElementById("openChromeLanguagePacks").addEventListener("click", async function () {
     languagePacksError.hidden = true;
     try {
@@ -1070,10 +1070,10 @@
   bindDangerousAction(
     openReset,
     {
-      title: "恢复默认设置？",
-      description: "翻译设置、字幕样式及其他个性化偏好将恢复为默认值。",
-      preserved: "API Key、翻译缓存、缓存管理设置及已导入的数据将保留。",
-      confirm: "恢复默认设置"
+      title: "settings.reset.restoreDefaultSettings",
+      description: "settings.reset.translationSettingsSubtitleStylesOther",
+      preserved: "settings.provider.apiKeysTranslationCachesCache",
+      confirm: "settings.reset.action"
     },
     async () => {
       try {
@@ -1082,15 +1082,15 @@
         });
         await refreshStoredSettings();
         const message = result?.ok
-          ? "已恢复默认设置"
+          ? "settings.reset.defaultSettingsRestored"
           : ({
-              failed: "恢复设置失败，请重试。",
-              partial: "部分设置未能恢复，请重试。"
-            }[result?.outcome] ?? "无法确认恢复结果，请重试。");
+              failed: "settings.reset.couldNotRestoreSettingsTry",
+              partial: "settings.reset.someSettingsCouldNotRestored"
+            }[result?.outcome] ?? "settings.reset.couldNotConfirmRestoreTry");
         showError(message);
       } catch {
         await refreshStoredSettings().catch(() => {});
-        showError("无法确认恢复结果，请重试。");
+        showError("settings.reset.couldNotConfirmRestoreTry");
       } finally {
         feedback.scrollIntoView({ block: "nearest" });
       }
@@ -1099,7 +1099,7 @@
 
   function showError(message) {
     settingsError = message;
-    feedback.classList.toggle("is-error", message !== "已恢复默认设置");
+    feedback.classList.toggle("is-error", message !== "settings.reset.defaultSettingsRestored");
     feedback.textContent = locale.text(settingsError);
   }
 
@@ -1108,14 +1108,14 @@
     for (const option of uiThemeSelect.options) {
       option.textContent = locale.text(UI_THEME_LABELS[option.value]);
     }
-    pageTitle.textContent = locale.text(NAV_TITLES[activeView] || "通用");
+    pageTitle.textContent = locale.text(NAV_TITLES[activeView] || "settings.label.general");
     navMenuCurrent.textContent = locale.text(NAV_TITLES[SUBPAGE_PARENTS[activeView] || activeView]);
     for (const button of navButtons) {
       button.title = locale.text(NAV_TITLES[button.dataset.nav]);
     }
     for (const option of liveChatAutoInterval.options) {
       const seconds = new Intl.NumberFormat(language).format(Number(option.value) / 1000);
-      option.textContent = locale.text("{seconds} 秒").replace("{seconds}", seconds);
+      option.textContent = locale.text("settings.liveChat.intervalSeconds").replace("{seconds}", seconds);
     }
     for (const group of model.querySelectorAll("optgroup")) {
       if (group.dataset.localizeLabel === "1") {
@@ -1125,10 +1125,10 @@
     for (const select of [model, commentComposerModel, liveChatReceiveModel]) {
       for (const option of select.options) {
         if (option.value === constants.CHROME_LOCAL_MODEL_ID) {
-          option.textContent = locale.text("Chrome 本地翻译");
+          option.textContent = locale.text("subtitle.chromeOnDevice");
         }
         if (option.value === constants.FOLLOW_GLOBAL_MODEL_ID) {
-          option.textContent = locale.text("跟随全局设置");
+          option.textContent = locale.text("settings.label.useGlobalSetting");
         }
         if (option.hasAttribute("data-legacy-model")) {
           renderReservedModelLabel(option);
@@ -1137,19 +1137,19 @@
         if (def && select === model && def.id !== constants.CHROME_LOCAL_MODEL_ID) {
           option.textContent = constants.isGlobalEngineSelectable(def.id)
             ? def.displayName
-            : def.displayName + " (" + locale.text("暂不可用") + ")";
+            : def.displayName + " (" + locale.text("liveChat.receive.unavailable") + ")";
         }
       }
     }
-    apiKey.placeholder = locale.text("请输入 API Key");
-    geminiKeyInput.placeholder = locale.text("请输入 API Key");
-    saveGeminiKey.textContent = locale.text("保存");
-    deleteGeminiKey.textContent = locale.text("删除");
-    getGeminiApiKeyLink.textContent = locale.text("获取 API Key ↗");
-    testGeminiConnection.textContent = locale.text("检查连接");
-    testGeminiGeneration.textContent = locale.text("测试生成");
+    apiKey.placeholder = locale.text("settings.apiKey.placeholder");
+    geminiKeyInput.placeholder = locale.text("settings.apiKey.placeholder");
+    saveGeminiKey.textContent = locale.text("common.action.save");
+    deleteGeminiKey.textContent = locale.text("common.action.delete");
+    getGeminiApiKeyLink.textContent = locale.text("settings.provider.getApiKey");
+    testGeminiConnection.textContent = locale.text("composer.checkConnection");
+    testGeminiGeneration.textContent = locale.text("settings.provider.testGeneration");
     geminiPrivacyHint.textContent = locale.text(
-      "Gemini 翻译会将必要文本发送至 Google 服务器处理，并按您的 API 账户产生费用。"
+      "settings.provider.geminiSendsRequiredTextGoogle"
     );
     renderKey();
     renderGeminiKey();
@@ -1175,7 +1175,7 @@
       return result.ok;
     } catch {
       if (revision === resetRevision) {
-        showError("设置保存失败");
+        showError("subtitle.couldNotSaveSettings");
       }
       return false;
     }
@@ -1185,7 +1185,7 @@
     if (Object.hasOwn(constants.DEFAULT_CACHE_SETTINGS, name)) {
       return chrome.storage.local.set({ [name]: value }).then(
         () => showError(""),
-        () => showError("设置保存失败")
+        () => showError("subtitle.couldNotSaveSettings")
       );
     }
     return savePreferences({ [name]: value }, revision);
@@ -1300,7 +1300,7 @@
         .catch(() => {
           edit.promise = undefined;
           if (composerPromptEdit === edit) {
-            showError("设置保存失败");
+            showError("subtitle.couldNotSaveSettings");
             return false;
           }
           return true;
@@ -1370,7 +1370,7 @@
           }
         } catch {
           if (current === revision && generation === resetRevision) {
-            showError("设置保存失败");
+            showError("subtitle.couldNotSaveSettings");
           }
         }
         if (current !== revision || generation !== resetRevision) {
@@ -1385,7 +1385,7 @@
         } catch {
           if (current === revision && generation === resetRevision) {
             pendingDisplays.delete(name);
-            showError("设置读取失败");
+            showError("subtitle.couldNotLoadSettings");
           }
         }
       });
@@ -1403,9 +1403,9 @@
   bindDangerousAction(
     deleteKey,
     {
-      title: "删除 DeepSeek API Key？",
-      description: "需要重新配置 API Key 才能继续使用 DeepSeek 翻译。",
-      confirm: "删除"
+      title: "settings.provider.deleteDeepseekApiKey",
+      description: "settings.provider.configureApiKeyAgainResume",
+      confirm: "common.action.delete"
     },
     () => changeKey(true)
   );
@@ -1422,9 +1422,9 @@
   bindDangerousAction(
     deleteGeminiKey,
     {
-      title: "删除 Gemini API Key？",
-      description: "需要重新配置 API Key 才能继续使用 Gemini 翻译。",
-      confirm: "删除"
+      title: "settings.provider.deleteGeminiApiKey",
+      description: "settings.provider.configureApiKeyAgainResumeGeminiTranslation",
+      confirm: "common.action.delete"
     },
     () => changeGeminiKey(true)
   );
@@ -1607,10 +1607,10 @@
     openDangerousAction(
       trigger,
       {
-        title: "删除此字体？",
-        description: "将删除「{0}」。若字幕正在使用此字体，将恢复默认字体。",
+        title: "settings.subtitle.deleteThisFont",
+        description: "settings.reset.thisWillDeleteSubtitlesUsing",
         values: [name],
-        confirm: "删除"
+        confirm: "common.action.delete"
       },
       remove,
       focusFallback
@@ -1653,9 +1653,9 @@
     const appearancePreview = YTT.SubtitleAppearancePreview.mount(preview);
     appearanceContent.append(preview, appearanceOptions);
     subtitleMount.append(
-      createSubtitleGroup("基本设置", core),
-      createSubtitleGroup("字幕位置", copySlot(position, "content"), copyReset(position)),
-      createSubtitleGroup("字幕外观", appearanceContent, copyReset(appearance))
+      createSubtitleGroup("settings.label.basicSettings", core),
+      createSubtitleGroup("subtitle.subtitlePosition", copySlot(position, "content"), copyReset(position)),
+      createSubtitleGroup("settings.subtitle.appearance", appearanceContent, copyReset(appearance))
     );
     subtitlePanelHandle = YTT.initializeSubtitlePanel({
       root: subtitleMount,
@@ -1697,7 +1697,7 @@
     try {
       await loadPanel();
     } catch {
-      showError("设置读取失败");
+      showError("subtitle.couldNotLoadSettings");
     }
     await locale.initialize();
     let changes = {};
@@ -1710,7 +1710,7 @@
           resetRevision = updates[writes.revisionKey].newValue;
           composerPromptEdit = undefined;
           pendingDisplays.clear();
-          void refreshStoredSettings().catch(() => showError("设置读取失败"));
+          void refreshStoredSettings().catch(() => showError("subtitle.couldNotLoadSettings"));
         }
         if (changes) {
           for (const setting of Object.keys(defaults)) {
@@ -1790,6 +1790,6 @@
   }
 
   initialize().catch(() => {
-    showError("设置读取失败");
+    showError("subtitle.couldNotLoadSettings");
   });
 })();

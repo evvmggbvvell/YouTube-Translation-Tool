@@ -4,22 +4,8 @@
   var DEFAULT_LOCALE = YTT.Constants.DEFAULT_UI_LANGUAGE;
   var FALLBACK_LOCALE = "en";
 
-  // 单向新旧键兼容映射：旧中文展示文案 -> 稳定语义 Key（译文唯一真源位于 src/locales/*.json）。
-  var legacyAliases = Object.freeze({
-    翻译: "common.action.translate",
-    取消: "common.action.cancel",
-    保存: "common.action.save",
-    界面语言: "settings.general.interfaceLanguage",
-    界面主题: "settings.general.interfaceTheme",
-    字幕外观: "settings.subtitle.appearance",
-    管理字体: "settings.subtitle.manageFonts",
-    清除缓存: "settings.cache.clear",
-    恢复默认设置: "settings.reset.action",
-    字幕翻译设置: "panel.subtitle.settingsLabel",
-    "仅提前翻译当前播放位置后 90 秒": "panel.subtitle.tokenSavingHint",
-    "请输入 API Key": "settings.apiKey.placeholder",
-    "已翻译 {0} / {1}": "panel.status.translatedProgress"
-  });
+  // 单向新旧键兼容映射（2B-3 全量语义 Key 迁移完成后已清空；保留结构以备必要过渡兼容）。
+  var legacyAliases = Object.freeze({});
 
   // 最小内置语义 Key 兜底：仅在语言资源尚未就绪或加载失败时使用，防止向用户暴露内部语义 Key 或显示空白。
   var SEMANTIC_FALLBACKS = Object.freeze({

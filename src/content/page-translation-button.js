@@ -342,13 +342,13 @@
   }
 
   const watchDescriptionLabels = {
-    done: "视频简介翻译完成",
-    existing: "视频简介已翻译",
-    unchanged: "视频简介无需翻译",
-    partial: "简介预览已翻译",
-    waiting: "展开简介后自动翻译",
-    unpresentable: "暂时无法显示简介译文",
-    error: "视频简介翻译失败"
+    done: "description.videoDescriptionTranslated",
+    existing: "description.videoDescriptionAlreadyTranslated",
+    unchanged: "description.videoDescriptionNeedsNoTranslation",
+    partial: "description.descriptionPreviewTranslated",
+    waiting: "description.expandDescriptionTranslate",
+    unpresentable: "description.descriptionTranslationTemporarilyUnavailableDisplay",
+    error: "description.couldNotTranslateVideoDescription"
   };
 
   function watchDescriptionFeedback(outcome, click) {
@@ -524,7 +524,7 @@
     } else if (description.value === "done") {
       messages.push(`${descLabel}翻译完成`);
     } else if (description.value === "waiting") {
-      messages.push(isShorts ? "展开说明后自动翻译" : "展开简介后自动翻译");
+      messages.push(isShorts ? "展开说明后自动翻译" : "description.expandDescriptionTranslate");
     } else if (description.value === "existing") {
       if (!isShorts || comments.value === "panel-closed") {
         messages.push(`${descLabel}已翻译`);

@@ -249,28 +249,28 @@ YTT.initializeSubtitlePanel = function ({
         return null;
       });
   var labels = {
-    IDLE: "已检测到 YouTube 视频",
-    WAITING_FOR_PLAYER: "正在等待播放器",
-    WAITING_FOR_CAPTIONS: "正在读取字幕",
-    CAPTIONS_READY: "字幕已准备",
-    TRANSLATING: "翻译中",
-    ACTIVE: "翻译完成",
-    RETRYING: "正在重试",
-    STOPPED: "翻译已停止",
-    ERROR: "翻译失败"
+    IDLE: "panel.youtubeVideoDetected",
+    WAITING_FOR_PLAYER: "panel.waitingForThePlayer",
+    WAITING_FOR_CAPTIONS: "panel.readingSubtitles",
+    CAPTIONS_READY: "panel.subtitlesReady",
+    TRANSLATING: "common.status.translating",
+    ACTIVE: "common.status.translationComplete",
+    RETRYING: "common.status.retrying",
+    STOPPED: "common.status.translationStopped",
+    ERROR: "common.status.translationFailed"
   };
   var errors = {
-    EMPTY_API_KEY: "尚未配置 API Key",
-    INVALID_API_KEY: "API Key 无效",
-    RATE_LIMITED: "请求过于频繁",
-    NETWORK_ERROR: "网络不可用",
-    TRANSLATION_TIMEOUT: "请求超时",
-    SERVICE_UNAVAILABLE: "云端服务暂不可用",
-    TRANSLATION_INCOMPLETE: "部分字幕翻译失败，可重新翻译",
-    YOUTUBE_CAPTIONS_DISABLED: "等待开启 YouTube 字幕",
-    PLAYER_NOT_READY: "无法连接 YouTube 播放器",
-    MODEL_UNAVAILABLE: "暂未接入",
-    STALE_SESSION: "字幕会话已变化，请重新导出"
+    EMPTY_API_KEY: "subtitle.apiKeyIsMissing",
+    INVALID_API_KEY: "composer.invalidApiKey",
+    RATE_LIMITED: "liveChat.receive.tooManyRequests",
+    NETWORK_ERROR: "composer.networkUnavailable",
+    TRANSLATION_TIMEOUT: "subtitle.requestTimedOut",
+    SERVICE_UNAVAILABLE: "subtitle.cloudServiceUnavailable",
+    TRANSLATION_INCOMPLETE: "panel.someSubtitlesFailedTranslateYou",
+    YOUTUBE_CAPTIONS_DISABLED: "panel.waitingYoutubeCaptionsEnabled",
+    PLAYER_NOT_READY: "panel.couldNotConnectYoutubePlayer",
+    MODEL_UNAVAILABLE: "subtitle.notYetAvailable",
+    STALE_SESSION: "panel.theSubtitleSessionChangedExport"
   };
 
   function showActionNotice(message, error, action) {
@@ -406,12 +406,12 @@ YTT.initializeSubtitlePanel = function ({
       appearance.box === prefs.defaults.box &&
       appearance.color === prefs.defaults.color &&
       appearance.shadow === prefs.defaults.shadow;
-    elements.styleSummary.textContent = t(isDefaultAppearance ? "默认" : "自定义");
+    elements.styleSummary.textContent = t(isDefaultAppearance ? "common.value.default" : "common.value.custom");
     var isDefaultPosition =
       appearance.positionX === prefs.defaults.positionX &&
       appearance.positionY === prefs.defaults.positionY;
     elements.positionSummary.textContent = isDefaultPosition
-      ? t("默认")
+      ? t("common.value.default")
       : formatPosition(appearance.positionX) + "%, " + formatPosition(appearance.positionY) + "%";
   }
   function renderAppearance() {
@@ -451,11 +451,11 @@ YTT.initializeSubtitlePanel = function ({
         resetRevision: generation
       });
       if (!result?.ok && !result?.stale && revision === appearanceRevision) {
-        reportSettingsError("字幕外观保存失败，请重试");
+        reportSettingsError("panel.couldNotSaveSubtitleAppearance");
       }
     } catch (error) {
       if (!signal.aborted && revision === appearanceRevision) {
-        reportSettingsError("字幕外观保存失败，请重试");
+        reportSettingsError("panel.couldNotSaveSubtitleAppearance");
       }
     } finally {
       if (!signal.aborted && revision === appearanceRevision) {
@@ -478,7 +478,7 @@ YTT.initializeSubtitlePanel = function ({
         renderAppearance();
       }
     } catch (error) {
-      reportSettingsError("设置读取失败");
+      reportSettingsError("subtitle.couldNotLoadSettings");
     }
   }
   async function refreshKeyHint() {
@@ -712,7 +712,7 @@ YTT.initializeSubtitlePanel = function ({
       return "";
     }
     if (value.online === false) {
-      return "网络不可用";
+      return "composer.networkUnavailable";
     }
     if (value.state === "ERROR" && value.code === "PLAYER_NOT_READY") {
       return errors.PLAYER_NOT_READY;
@@ -725,10 +725,10 @@ YTT.initializeSubtitlePanel = function ({
       return localError;
     }
     if (value.state === "ERROR" && value.code !== "TRANSLATION_INCOMPLETE") {
-      return errors[value.code] || (value.captionsAvailable ? "翻译失败" : "无法读取 YouTube 字幕");
+      return errors[value.code] || (value.captionsAvailable ? "common.status.translationFailed" : "panel.couldNotReadYoutubeCaptions");
     }
     if (value.cueCount > 0 && value.failedCount >= value.cueCount) {
-      return "翻译失败";
+      return "common.status.translationFailed";
     }
     if (value.failedCount > 0 || value.code === "TRANSLATION_INCOMPLETE") {
       return errors.TRANSLATION_INCOMPLETE;
@@ -738,7 +738,7 @@ YTT.initializeSubtitlePanel = function ({
 
   function statusText(value) {
     if (!value.isWatchPage) {
-      return "当前页面不是 YouTube 视频页";
+      return "panel.thisPageNotYoutubeVideo";
     }
     if (value.statusMessage) {
       return value.statusMessage;
@@ -747,37 +747,37 @@ YTT.initializeSubtitlePanel = function ({
       return labels.WAITING_FOR_PLAYER;
     }
     if (value.youtubeCaptionsEnabled !== true && value.extensionEnabled === true) {
-      return "等待开启 YouTube 字幕";
+      return "panel.waitingYoutubeCaptionsEnabled";
     }
     if (value.exportInProgress) {
-      return "正在准备完整字幕";
+      return "panel.preparingFullSubtitles";
     }
     if (
       value.translationMode === YTT.Constants.TRANSLATION_MODES.PASSTHROUGH &&
       value.captionsAvailable
     ) {
-      return "原字幕已是目标语言";
+      return "panel.originalSubtitlesAlreadyMatchTarget";
     }
     if (
       value.state !== "TRANSLATING" &&
       value.currentCoverageEndMs > 0 &&
       value.captionsAvailable
     ) {
-      return t("已准备至 {0}", YTT.Utils.formatTimeMs(value.currentCoverageEndMs));
+      return t("panel.readyUpTo", YTT.Utils.formatTimeMs(value.currentCoverageEndMs));
     }
-    return errors[value.code] || labels[value.state] || "已检测到 YouTube 视频";
+    return errors[value.code] || labels[value.state] || "panel.youtubeVideoDetected";
   }
 
   function paintStatusLine() {
     if (settingsPage) {
       return;
     }
-    var error = statusDisconnected ? "无法连接当前视频" : statusError(acceptedStatus);
+    var error = statusDisconnected ? "panel.couldNotConnectCurrentVideo" : statusError(acceptedStatus);
     var notice = actionNotice?.error || !error ? actionNotice : null;
     var message = t(
       notice?.message ||
         error ||
-        (acceptedStatus ? statusText(acceptedStatus) : "正在检测字幕状态…")
+        (acceptedStatus ? statusText(acceptedStatus) : "panel.checkingSubtitleStatus")
     );
     if (elements.pageStatus.textContent !== message) {
       elements.pageStatus.textContent = message;
@@ -899,9 +899,9 @@ YTT.initializeSubtitlePanel = function ({
       var downloaded = downloadSrt(result);
       showActionNotice(
         downloaded
-          ? "翻译字幕已导出"
+          ? "panel.translatedSubtitlesExported"
           : (result?.code !== "TRANSLATION_INCOMPLETE" && errors[result?.code]) ||
-              "导出翻译字幕失败",
+              "panel.couldNotExportTranslatedSubtitles",
         !downloaded,
         "translated-export"
       );
@@ -916,11 +916,11 @@ YTT.initializeSubtitlePanel = function ({
         .sendMessage({ type: YTT.Messages.OPEN_EXTENSION_SETTINGS })
         .then(function (response) {
           if (!response?.ok) {
-            reportSettingsError("无法打开扩展设置");
+            reportSettingsError("panel.couldNotOpenExtensionSettings");
           }
         })
         .catch(function () {
-          reportSettingsError("无法打开扩展设置");
+          reportSettingsError("panel.couldNotOpenExtensionSettings");
         });
     });
   }
@@ -1015,7 +1015,7 @@ YTT.initializeSubtitlePanel = function ({
           await refreshStatus();
         }
       } catch (error) {
-        reportSettingsError("设置保存失败");
+        reportSettingsError("subtitle.couldNotSaveSettings");
       }
     });
   });
@@ -1024,7 +1024,7 @@ YTT.initializeSubtitlePanel = function ({
       void prepareLocalSubtitleLanguagePack();
       var result = await sendToPage({ type: YTT.Messages.RETRY_CURRENT_SESSION });
       showActionNotice(
-        result?.ok ? "已开始重新翻译" : "无法重新翻译当前视频",
+        result?.ok ? "panel.retranslationStarted" : "panel.couldNotRetranslateThisVideo",
         !result?.ok,
         "retry"
       );
@@ -1035,7 +1035,7 @@ YTT.initializeSubtitlePanel = function ({
         await sendToPage({ type: YTT.Messages.EXPORT_ORIGINAL_SUBTITLES })
       );
       showActionNotice(
-        downloaded ? "原字幕已导出" : "导出原字幕失败",
+        downloaded ? "panel.originalSubtitlesExported" : "panel.couldNotExportOriginalSubtitles",
         !downloaded,
         "original-export"
       );
@@ -1219,18 +1219,18 @@ YTT.initializeSubtitlePanel = function ({
     }
     function externalErrorText(code) {
       if (code === YTT.Messages.EXTERNAL_SUBTITLE_DECODE_FAILED) {
-        return t("字幕文件解码失败，请使用 UTF-8 或 UTF-16 编码。");
+        return t("panel.failedDecodeSubtitleFileUse");
       }
       if (code === YTT.Messages.EXTERNAL_SUBTITLE_TOO_LARGE) {
-        return t("字幕文件过大（上限 2MB）。");
+        return t("panel.subtitleFileTooLarge2");
       }
       if (code === YTT.Messages.EXTERNAL_SUBTITLE_EMPTY) {
-        return t("字幕文件为空。");
+        return t("panel.subtitleFileIsEmpty");
       }
       if (code === YTT.Messages.EXTERNAL_STORAGE_QUOTA_EXCEEDED) {
-        return t("本地存储空间不足，无法保存外部字幕。");
+        return t("panel.insufficientLocalStorageSaveExternal");
       }
-      return t("字幕格式无效，仅支持 SRT 和 VTT。");
+      return t("panel.invalidSubtitleFormatOnlySrt");
     }
     function renderExternalSubtitleView() {
       if (signal.aborted) {
@@ -1288,16 +1288,16 @@ YTT.initializeSubtitlePanel = function ({
     }
     function sourceSummaryLabel() {
       if (latestStatus && latestStatus.sourceType === "external") {
-        return t("外部字幕");
+        return t("externalSubtitles.library.externalSubtitles");
       }
       if (sourceState.status === "loading") {
-        return t("读取中");
+        return t("common.status.loading");
       }
       if (sourceState.status === "error") {
-        return t("读取失败");
+        return t("common.status.loadFailed");
       }
       if (sourceState.status === "empty") {
-        return t("无字幕");
+        return t("panel.noSubtitles");
       }
       if (sourceState.selectedTrack) {
         return (
@@ -1305,7 +1305,7 @@ YTT.initializeSubtitlePanel = function ({
           YTT.Utils.languageLabel(sourceState.selectedTrack.languageCode)
         );
       }
-      return t("未选择");
+      return t("panel.notSelected");
     }
     function renderSourceTracks() {
       if (signal.aborted) {
@@ -1485,7 +1485,7 @@ YTT.initializeSubtitlePanel = function ({
         refreshStatus();
         return;
       }
-      sourceState.errorNotice = t("切换 YouTube 原生字幕轨道失败，已保留当前轨道。");
+      sourceState.errorNotice = t("panel.failedSwitchYoutubeNativeSubtitle");
       renderSourceTracks();
     }
 
@@ -1833,7 +1833,7 @@ YTT.initializeSubtitlePanel = function ({
     })
     .catch(function () {
       initialChanges = null;
-      reportSettingsError("设置读取失败");
+      reportSettingsError("subtitle.couldNotLoadSettings");
     });
   function destroy() {
     if (signal.aborted) {

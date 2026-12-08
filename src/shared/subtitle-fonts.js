@@ -14,7 +14,7 @@
   const official = Object.freeze([
     Object.freeze({
       id: "rounded",
-      label: "圆体",
+      label: "fonts.rounded",
       version: "0.990",
       size: 29833864,
       sha: "f9f73ef18b8c84ff8261b37790c95216153e950b1869460c16d73b0b20de3a8c",
@@ -25,7 +25,7 @@
     }),
     Object.freeze({
       id: "wenkai",
-      label: "文楷",
+      label: "fonts.wenkai",
       version: "1.530",
       size: 25928940,
       sha: "2d73eea94ad808999d90c0000c239a84a33b09d4bc6ab6c5b8bbf1eda8a7fc8b",

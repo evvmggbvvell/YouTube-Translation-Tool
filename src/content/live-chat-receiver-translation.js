@@ -379,11 +379,11 @@
     const { toggle, status, tooltip } = toolbar;
     const action = YTT.UILanguage.textFor(
       uiLanguage,
-      enabled ? "关闭聊天自动翻译" : "开启聊天自动翻译"
+      enabled ? "liveChat.receive.turnOffAutomaticChatTranslation" : "liveChat.receive.turnOnAutomaticChatTranslation"
     );
     const tooltipText = status.textContent ? `${action} · ${status.textContent}` : action;
     toggle.setAttribute("aria-pressed", String(enabled));
-    toggle.setAttribute("aria-label", YTT.UILanguage.textFor(uiLanguage, "聊天自动翻译"));
+    toggle.setAttribute("aria-label", YTT.UILanguage.textFor(uiLanguage, "liveChat.receive.automaticChatTranslation"));
     toggle.removeAttribute("title");
     toggle.disabled = !settingsReady;
     tooltip.setText(tooltipText);

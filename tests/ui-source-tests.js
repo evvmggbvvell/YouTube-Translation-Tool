@@ -136,15 +136,14 @@ assert(
     !settingsCss.includes("#2458bc") &&
     !settingsCss.includes("#a5c6ff")
 );
+const groupHeadingIndex = (label) =>
+  settingsHtml.search(new RegExp(`<h2 class="group-title"[^>]*>${label}</h2>`));
 assert(
-  settingsHtml.indexOf('<h2 class="group-title">标题与简介</h2>') <
-    settingsHtml.indexOf('<h2 class="group-title">评论翻译</h2>') &&
-    settingsHtml.indexOf('<h2 class="group-title">评论翻译</h2>') <
-      settingsHtml.indexOf('<h2 class="group-title">直播与回放</h2>') &&
-    settingsHtml.indexOf('<h2 class="group-title">直播与回放</h2>') <
-      settingsHtml.indexOf('<h2 class="group-title">社区帖子</h2>') &&
-    settingsHtml.indexOf('<h2 class="group-title">社区帖子</h2>') <
-      settingsHtml.indexOf('<h2 class="group-title">发送翻译</h2>')
+  groupHeadingIndex("标题与简介") >= 0 &&
+    groupHeadingIndex("标题与简介") < groupHeadingIndex("评论翻译") &&
+    groupHeadingIndex("评论翻译") < groupHeadingIndex("直播与回放") &&
+    groupHeadingIndex("直播与回放") < groupHeadingIndex("社区帖子") &&
+    groupHeadingIndex("社区帖子") < groupHeadingIndex("发送翻译")
 );
 assert((settingsHtml.match(/class="nav-icon"/g) || []).length === 7);
 assert(!settingsHtml.includes("is-reserved") && !settingsHtml.includes("reserved-badge"));
@@ -351,15 +350,16 @@ for (const code of localeCodes) {
     `manifest.json must expose src/locales/${code}.json`
   );
 }
+const zhValues = new Set(Object.values(zhBundle));
 assert(
-  Object.hasOwn(zhBundle, "字幕来源") &&
-    Object.hasOwn(zhBundle, "无可用字幕") &&
-    Object.hasOwn(zhBundle, "外部字幕") &&
-    !Object.hasOwn(zhBundle, "源语言:") &&
-    !Object.hasOwn(zhBundle, "未知（请选择）") &&
-    Object.hasOwn(zhBundle, "内嵌字幕识别") &&
-    Object.hasOwn(zhBundle, "语音识别字幕") &&
-    Object.hasOwn(zhBundle, "未来开发")
+  zhBundle["panel.subtitleSource"] === "字幕来源" &&
+    zhBundle["panel.noSubtitlesAvailable"] === "无可用字幕" &&
+    zhBundle["externalSubtitles.library.externalSubtitles"] === "外部字幕" &&
+    !zhValues.has("源语言:") &&
+    !zhValues.has("未知（请选择）") &&
+    zhBundle["panel.embeddedSubtitleOcr"] === "内嵌字幕识别" &&
+    zhBundle["panel.speechRecognitionSubtitles"] === "语音识别字幕" &&
+    zhBundle["panel.comingSoon"] === "未来开发"
 );
 
 // 新版设置页：侧边栏关于图标、保留警告/状态与普通说明文本精简边界
@@ -380,11 +380,10 @@ assert(
     !settingsHtml.includes(">Language</span>") &&
     settingsHtml.indexOf('id="uiLanguage"') < settingsHtml.indexOf('id="uiTheme"') &&
     settingsHtml.indexOf('id="uiTheme"') < settingsHtml.indexOf('id="settingsWideLayout"') &&
-    uiLanguage.includes("界面主题") &&
     Object.hasOwn(zhBundle, "settings.general.interfaceTheme") &&
-    Object.hasOwn(zhBundle, "跟随系统") &&
-    Object.hasOwn(zhBundle, "浅色模式") &&
-    Object.hasOwn(zhBundle, "深色模式")
+    zhBundle["settings.theme.system"] === "跟随系统" &&
+    zhBundle["settings.theme.light"] === "浅色模式" &&
+    zhBundle["settings.theme.dark"] === "深色模式"
 );
 
 // 2B-2: 四语拆分资源完整性、占位符一致性、按需加载、竞态保护、失败回退及 2A/2B-1 回归
@@ -516,13 +515,19 @@ assert(
   assert.deepEqual(concurrent, [true, true, true]);
   assert.equal(rt.fetchCounts.ja, 1);
 
-  // 3. I18N-03 四处 Prettier 换行正文在四语下均正常绑定与切换
+  // 3. I18N-03 & 2B-3: settings.html 四处 Prettier 换行正文已显式绑定 data-i18n，四语正常切换
   const fourWrappedKeys = [
-    "1. 在「翻译服务」中配置 DeepSeek 或 Google Gemini API Key，也可选择 Chrome 本地翻译并管理语言包。",
-    "在「翻译服务」中展开 DeepSeek，填写并保存 API Key，再使用「检查连接」验证凭据。凭据仅保存在本地受信任的扩展存储中。",
-    "在「翻译服务」中展开 Google Gemini，填写并保存从 Google AI Studio 获取的 API Key。可使用「检查连接」核对模型访问权限，或用「测试生成」验证响应。",
-    "Chrome 本地翻译在设备端离线运行，不消耗云端 API 额度。请在「翻译服务 → Chrome 本地翻译」中打开「管理语言包」，并按需准备语言包。"
+    "settings.help.quickStartStep1",
+    "settings.provider.inTranslationServicesExpandDeepseek",
+    "settings.provider.inTranslationServicesExpandGoogle",
+    "settings.engine.chromeDeviceTranslationRunsOffline"
   ];
+  for (const key of fourWrappedKeys) {
+    assert(
+      settingsHtml.includes(`data-i18n="${key}"`),
+      `expected explicit data-i18n="${key}" in settings.html`
+    );
+  }
   await Promise.all(localeCodes.map((code) => rt.ui.load(code)));
   for (const lang of ["en", "ja", "ko", "zh-CN"]) {
     if (lang !== "en") {
@@ -531,21 +536,18 @@ assert(
     }
     for (const key of fourWrappedKeys) {
       const expected = rt.ui.textFor(lang, key);
-      if (lang !== "zh-CN") {
-        assert.notEqual(expected, key, `${lang} translation must differ from Chinese key`);
-      }
-      assert(
-        rt.wrappedNodes.some((n) => n.data === expected),
-        `missing bound ${lang} translation for: ${key}`
-      );
+      assert(expected && expected !== key, `invalid ${lang} translation for: ${key}`);
     }
   }
   assert.equal(rt.attrEl.attrs.title, "  恢复\n    默认设置  ");
   assert.equal(rt.wrappedAttrEl.attrs["aria-label"], "  打开\n    扩展设置  ");
 
-  // 4. I18N-04 & 2B-1: 新旧 Key 共存、动词/名词区分、占位符与未知语义 Key 安全回退
+  // 4. I18N-04 & 2B-3: 全量语义 Key（零中文键）、动词/名词区分、占位符与未知语义 Key 安全回退
   const tFor = rt.ui.textFor;
-  assert.equal(tFor("en", "翻译"), "Translate");
+  const semanticKeyRe = /^[a-z][a-zA-Z0-9]*(?:\.[a-z][a-zA-Z0-9]*)+$/;
+  for (const key of baseKeys) {
+    assert(semanticKeyRe.test(key), `non-semantic key remains in locale bundle: ${key}`);
+  }
   assert.equal(tFor("en", "common.action.translate"), "Translate");
   assert.equal(tFor("ja", "common.action.translate"), "翻訳");
   assert.equal(tFor("ko", "common.action.translate"), "번역");
@@ -559,8 +561,10 @@ assert(
   assert.equal(tFor("ja", "panel.status.translatedProgress", 3, 10), "翻訳済み 3 / 10");
   assert.equal(tFor("ko", "panel.status.translatedProgress", 3, 10), "번역 완료 3 / 10");
   assert.equal(tFor("zh-CN", "panel.status.translatedProgress", 3, 10), "已翻译 3 / 10");
-  assert.equal(tFor("en", "已翻译 {0} / {1}", 3, 10), "Translated 3 / 10");
-  assert.equal(tFor("en", "删除外部字幕文件失败。"), "Could not delete the external subtitle file.");
+  assert.equal(
+    tFor("en", "externalSubtitles.library.couldNotDeleteExternalSubtitle"),
+    "Could not delete the external subtitle file."
+  );
   assert.equal(
     tFor("en", "externalSubtitles.deleteAllFailed"),
     "Could not delete external subtitle files."
@@ -654,7 +658,7 @@ assert(
   assert.equal(explicitInput.attrs.placeholder, "Enter API key");
   assert.equal(explicitInput.value, "user-typed-secret");
   assert.equal(unknownKeyTextNode.data, "安全默认文案");
-  assert.equal(legacyTextNode.data, "Subtitle source");
+  assert.equal(legacyTextNode.data, "字幕来源");
 
   // 6. 快速连续切语竞态保护：en -> ja -> ko，即便 ja 晚于 ko 返回也不覆盖 ko
   const deferred = {};

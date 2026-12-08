@@ -23,7 +23,7 @@
   const editorSelector = "#input[contenteditable]";
   const restricted =
     "yt-live-chat-restricted-participation-renderer, yt-live-chat-sign-in-prompt-renderer";
-  const copyInstead = "无法替换，请复制译文后手动粘贴。";
+  const copyInstead = "composer.canTReplaceDraftCopy";
   const maxChatLength = 200;
 
   function visible(node) {
@@ -601,18 +601,18 @@
         expanded = false;
       }
       expand.setAttribute("aria-expanded", String(expanded));
-      expand.textContent = label(expanded ? "收起译文" : "展开译文");
+      expand.textContent = label(expanded ? "common.action.hideTranslation" : "composer.expandTranslation");
     }
 
     function render() {
       withMutedObserver(() => {
         root.hidden = !open;
         toggle.setAttribute("aria-expanded", String(open));
-        const toggleLabel = label("聊天发送前翻译");
+        const toggleLabel = label("composer.chat.toggleLabel");
         composerTooltip.setText(toggleLabel);
         toggle.setAttribute("aria-label", toggleLabel);
         root.setAttribute("aria-label", toggleLabel);
-        select.setAttribute("aria-label", label("翻译目标语言"));
+        select.setAttribute("aria-label", label("composer.targetLanguage"));
         select.value = language.value;
         const languageName = YTT.Utils.languageLabel(select.value);
         if (langLabel.textContent !== languageName) {
@@ -626,22 +626,22 @@
           composing ||
           !readEditorText(editor).trim();
         translate.textContent = label(
-          result?.copied === false && !result.replaced ? "重新复制" : "common.action.translate"
+          result?.copied === false && !result.replaced ? "composer.retryCopy" : "common.action.translate"
         );
         translate.setAttribute("aria-busy", String(Boolean(operation)));
         replace.hidden = !result;
         replace.disabled = Boolean(operation || engineCheck) || composing;
-        replace.textContent = label(result?.replaced ? "恢复原文" : "替换");
+        replace.textContent = label(result?.replaced ? "composer.restoreOriginal" : "composer.replace");
         preview.hidden = !result || Boolean(result.replaced);
-        preview.setAttribute("aria-label", label("译文"));
+        preview.setAttribute("aria-label", label("externalSubtitles.library.translation"));
         if (previewValue.data !== (result?.translation || "")) {
           previewValue.data = result?.translation || "";
         }
         const copiedVisible = !preview.hidden && Boolean(result?.copied);
-        copied.update(copiedVisible, label("已复制"));
+        copied.update(copiedVisible, label("composer.copied"));
         copyAgain.hidden = !copiedVisible;
         copyAgain.disabled = translate.disabled;
-        copyAgain.setAttribute("aria-label", label("重新复制"));
+        copyAgain.setAttribute("aria-label", label("composer.retryCopy"));
         if (result) {
           preview.lang = result.targetLanguage;
         }
@@ -788,7 +788,7 @@
         return;
       }
       if (text.length > COMMENT_COMPOSER_TEXT_LIMIT) {
-        feedback = "聊天原文过长，请精简后重试。";
+        feedback = "composer.theDraftTooLongShorten";
         render();
         return;
       }
@@ -837,7 +837,7 @@
       if (operation === draft && valid(draft)) {
         operation = undefined;
         draft.copied = copied;
-        feedback = copied ? "" : copyFailure;
+        feedback = copied ? "" : "composer.copyFailedYouCanSelect";
         render();
       }
     }

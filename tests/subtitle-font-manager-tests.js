@@ -59,6 +59,17 @@ test("inline manager defers deletion to confirmation and reconciles the preview 
   ]) {
     env.load(file);
   }
+  const fs = require("node:fs");
+  const path = require("node:path");
+  context.fetch = async (url) => {
+    const match = String(url).match(/src\/locales\/([^/]+)\.json$/);
+    const data = JSON.parse(
+      fs.readFileSync(path.join(__dirname, "..", "src/locales", match[1] + ".json"), "utf8")
+    );
+    return { ok: true, status: 200, json: async () => data };
+  };
+  context.chrome.runtime.getURL = (rel) => "chrome-extension://ytt-test/" + rel;
+  await YTT.UILanguage.load("zh-CN");
   env.respond = async (message) => {
     assert.equal(message.type, YTT.Messages.DELETE_SUBTITLE_FONT);
     try {

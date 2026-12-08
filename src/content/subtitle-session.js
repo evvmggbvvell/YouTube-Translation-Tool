@@ -199,7 +199,7 @@
         restartReason: reason || "navigation",
         state: YTT.Constants.SESSION_STATES.IDLE,
         code: "",
-        statusMessage: reason === "track-change" ? "字幕语言已切换 · 正在重新翻译…" : "",
+        statusMessage: reason === "track-change" ? "panel.status.trackChangedRetranslating" : "",
         startedAt: Date.now(),
         lastUpdatedAt: Date.now(),
         stopped: false,
@@ -291,7 +291,7 @@
             (value.trackIdentity && identity !== value.trackIdentity) ||
             (recovered && !value.captionData)
           ) {
-            value.statusMessage = "字幕语言已切换 · 正在重新翻译…";
+            value.statusMessage = "panel.status.trackChangedRetranslating";
             log(value, "info", "subtitle-track-changed", "Subtitle track changed", "", {
               languageCode:
                 ((value.selectedTrack && value.selectedTrack.languageCode) || "") +
@@ -1084,7 +1084,7 @@
           }
         }
         if (current) {
-          current.statusMessage = "字幕语言已切换 · 正在重新翻译…";
+          current.statusMessage = "panel.status.trackChangedRetranslating";
           log(current, "info", "subtitle-track-changed", "Subtitle track changed", "", {
             languageCode:
               ((current.selectedTrack && current.selectedTrack.languageCode) || "") +

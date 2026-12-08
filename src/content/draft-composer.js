@@ -450,8 +450,8 @@
     function syncLocale() {
       const locale = getUiLanguage?.() || "zh-CN";
       const t = (key) => YTT.UILanguage?.textFor?.(locale, key) || key;
-      triggerBtn.setAttribute("aria-label", t("自定义翻译指令"));
-      textarea.placeholder = t("输入本次翻译指令...");
+      triggerBtn.setAttribute("aria-label", t("composer.customTranslationInstructions"));
+      textarea.placeholder = t("composer.enterInstructionsForThisTranslation");
     }
 
     function isInsideControl(event) {

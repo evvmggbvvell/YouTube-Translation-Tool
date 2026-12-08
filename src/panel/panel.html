@@ -24,7 +24,7 @@
                     d="M11.9,22l4.55-12h2.1L23.1,22H21l-1.07-3.05H15.08L14,22H11.9ZM4,19L2.6,17.6l5.05-5.05q-0.88-0.88-1.59-2T4.75,8h2.1q0.5,0.97 1,1.7t1.2,1.45q0.82-0.82 1.71-2.31T12.1,6H1V4H8V2h2V4h7V6H14.1q-0.53,1.8-1.58,3.7t-2.07,2.9l2.4,2.45L12.1,17.1L9.05,13.98L4,19Zm11.7-1.8h3.6l-1.8-5.1l-1.8,5.1Z"
                   ></path>
                 </svg>
-                <span class="menu-label">字幕翻译</span>
+                <span class="menu-label" data-i18n="player.controls.subtitleTranslation">字幕翻译</span>
               </span>
               <input id="enabled" type="checkbox" role="switch" />
             </label>
@@ -36,7 +36,7 @@
                     d="M3 5h8v2H3zm10 0h8v2h-8zM5 9h14v2H5zm-2 4h5v2H3zm7 0h11v2H10zm-5 4h14v2H5z"
                   ></path>
                 </svg>
-                <span class="menu-label">双语字幕</span>
+                <span class="menu-label" data-i18n="subtitle.bilingualSubtitles">双语字幕</span>
               </span>
               <input id="bilingual" type="checkbox" role="switch" />
             </label>
@@ -46,8 +46,7 @@
                   <path fill-rule="evenodd" d="M13.2 2 4 13h6.8l-.9 9L20 10.5h-7.1L14 2Z"></path>
                 </svg>
                 <span class="menu-label"
-                  ><span class="ytt-compact-label">节省 Token</span
-                  ><span class="ytt-settings-label">智能分段省流</span></span
+                  ><span class="ytt-compact-label" data-i18n="panel.saveTokens">节省 Token</span><span class="ytt-settings-label" data-i18n="subtitle.smartSegmentedStreaming">智能分段省流</span></span
                 >
               </span>
               <input
@@ -79,10 +78,10 @@
                   d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm0 2v10h16V7H4Zm4 2h3v2H8v2h3v2H8a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2Zm7 0h3v2h-3v2h3v2h-3a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2Z"
                 ></path>
               </svg>
-              <span class="menu-label">字幕来源</span>
+              <span class="menu-label" data-i18n="panel.subtitleSource">字幕来源</span>
             </span>
             <span class="menu-nav-meta">
-              <span id="sourceSummary" class="menu-summary">读取中</span>
+              <span id="sourceSummary" class="menu-summary" data-i18n="common.status.loading">读取中</span>
               <svg class="menu-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <path d="M10 7.4 14.6 12 10 16.6 8.9 15.5 12.4 12 8.9 8.5Z"></path>
               </svg>
@@ -108,10 +107,10 @@
                   d="M3 7h9.2a3 3 0 0 1 5.6 0H21v2h-3.2a3 3 0 0 1-5.6 0H3V7Zm12 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2ZM3 15h3.2a3 3 0 0 1 5.6 0H21v2h-9.2a3 3 0 0 1-5.6 0H3v-2Zm6 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"
                 ></path>
               </svg>
-              <span class="menu-label">字幕样式</span>
+              <span class="menu-label" data-i18n="subtitle.subtitleStyle">字幕样式</span>
             </span>
             <span class="menu-nav-meta">
-              <span id="styleSummary" class="menu-summary">默认</span>
+              <span id="styleSummary" class="menu-summary" data-i18n="common.value.default">默认</span>
               <svg class="menu-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <path d="M10 7.4 14.6 12 10 16.6 8.9 15.5 12.4 12 8.9 8.5Z"></path>
               </svg>
@@ -137,10 +136,10 @@
                   d="M12 2 8 6l1.4 1.4L11 5.8V11H5.8l1.6-1.6L6 8l-4 4 4 4 1.4-1.4L5.8 13H11v5.2l-1.6-1.6L8 18l4 4 4-4-1.4-1.4-1.6 1.6V13h5.2l-1.6 1.6L18 16l4-4-4-4-1.4 1.4 1.6 1.6H13V5.8l1.6 1.6L16 6Z"
                 ></path>
               </svg>
-              <span class="menu-label">字幕位置</span>
+              <span class="menu-label" data-i18n="subtitle.subtitlePosition">字幕位置</span>
             </span>
             <span class="menu-nav-meta">
-              <span id="positionSummary" class="menu-summary">默认</span>
+              <span id="positionSummary" class="menu-summary" data-i18n="common.value.default">默认</span>
               <svg class="menu-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <path d="M10 7.4 14.6 12 10 16.6 8.9 15.5 12.4 12 8.9 8.5Z"></path>
               </svg>
@@ -148,36 +147,32 @@
           </button>
         </section>
         <div class="panel-divider" data-player-only aria-hidden="true"></div>
-        <section class="status-row" aria-label="翻译进度" role="status">
+        <section class="status-row" data-i18n-aria-label="panel.translationProgress" aria-label="翻译进度" role="status">
           <span id="statusDot" class="status-dot"></span
-          ><strong id="pageStatus">正在检测字幕状态…</strong><span id="statusProgress"></span>
+          ><strong id="pageStatus" data-i18n="panel.checkingSubtitleStatus">正在检测字幕状态…</strong><span id="statusProgress"></span>
         </section>
         <p id="keyHint" class="key-hint" hidden
           >尚未配置 API Key。<button id="openSettings" class="text-button" type="button"
-            >打开扩展设置</button
-          ></p
+             data-i18n="panel.openExtensionSettings">打开扩展设置</button></p
         >
-        <section class="actions" aria-label="字幕操作">
+        <section class="actions" data-i18n-aria-label="panel.subtitleActions" aria-label="字幕操作">
           <button id="retrySession" class="primary-action" type="button" disabled
-            >重新翻译当前视频</button
-          >
+             data-i18n="panel.retranslateThisVideo">重新翻译当前视频</button>
           <div class="export-actions"
             ><button id="exportTranslated" class="secondary" type="button" disabled
-              >导出翻译字幕</button
-            ><button id="exportOriginal" class="secondary" type="button" disabled
-              >导出原字幕</button
-            ></div
+               data-i18n="panel.exportTranslatedSubtitles">导出翻译字幕</button><button id="exportOriginal" class="secondary" type="button" disabled
+               data-i18n="panel.exportOriginalSubtitles">导出原字幕</button></div
           >
         </section>
       </div>
       <div id="positionPanelView" class="panel-view" hidden>
         <div class="subpage-header" data-player-only>
-          <button id="positionBack" class="subpage-back" type="button" aria-label="返回">
+          <button id="positionBack" class="subpage-back" type="button" data-i18n-aria-label="common.action.back" aria-label="返回">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="M15 6l-6 6 6 6"></path>
             </svg>
           </button>
-          <h2 id="positionPageHeading" class="subpage-title">字幕位置</h2>
+          <h2 id="positionPageHeading" class="subpage-title" data-i18n="subtitle.subtitlePosition">字幕位置</h2>
         </div>
         <section
           id="positionSettings"
@@ -186,12 +181,11 @@
           aria-labelledby="positionPageHeading"
         >
           <div id="positionSettingsHeading" class="appearance-heading" hidden>
-            <h2 id="positionHeading">字幕位置</h2>
+            <h2 id="positionHeading" data-i18n="subtitle.subtitlePosition">字幕位置</h2>
           </div>
           <div data-ytt-shared-slot="content" class="position-settings">
             <div class="size-field"
-              ><label for="positionX">水平位置 X</label
-              ><span class="position-value"
+              ><label for="positionX" data-i18n="panel.horizontalPositionX">水平位置 X</label><span class="position-value"
                 ><input
                   id="positionXValue"
                   class="position-number"
@@ -200,13 +194,12 @@
                   max="100"
                   step="0.1"
                   value="50"
-                  aria-label="水平位置 X"
+                  data-i18n-aria-label="panel.horizontalPositionX" aria-label="水平位置 X"
                 /><span>%</span></span
               ><input id="positionX" type="range" min="0" max="100" step="0.1" value="50"
             /></div>
             <div class="size-field"
-              ><label for="positionY">垂直位置 Y</label
-              ><span class="position-value"
+              ><label for="positionY" data-i18n="panel.verticalPositionY">垂直位置 Y</label><span class="position-value"
                 ><input
                   id="positionYValue"
                   class="position-number"
@@ -215,24 +208,23 @@
                   max="100"
                   step="0.1"
                   value="93"
-                  aria-label="垂直位置 Y"
+                  data-i18n-aria-label="panel.verticalPositionY" aria-label="垂直位置 Y"
                 /><span>%</span></span
               ><input id="positionY" type="range" min="0" max="100" step="0.1" value="93"
             /></div>
           </div>
           <button id="resetPosition" data-ytt-shared-slot="reset" class="text-button" type="button"
-            >重置位置</button
-          >
+             data-i18n="subtitle.action.resetPosition">重置位置</button>
         </section>
       </div>
       <div id="stylePanelView" class="panel-view" hidden>
         <div class="subpage-header" data-player-only>
-          <button id="styleBack" class="subpage-back" type="button" aria-label="返回">
+          <button id="styleBack" class="subpage-back" type="button" data-i18n-aria-label="common.action.back" aria-label="返回">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="M15 6l-6 6 6 6"></path>
             </svg>
           </button>
-          <h2 class="subpage-title">字幕样式</h2>
+          <h2 class="subpage-title" data-i18n="subtitle.subtitleStyle">字幕样式</h2>
         </div>
         <section
           class="appearance-settings"
@@ -248,61 +240,59 @@
                 data-ytt-shared-slot="reset"
                 class="text-button"
                 type="button"
-                ><span class="ytt-compact-label">恢复默认</span
-                ><span class="ytt-settings-label">重置外观</span></button
+                ><span class="ytt-compact-label" data-i18n="subtitle.action.restoreDefaults">恢复默认</span><span class="ytt-settings-label" data-i18n="subtitle.action.resetAppearance">重置外观</span></button
               >
             </div>
             <div data-ytt-shared-slot="appearance-options" class="ytt-appearance-options">
               <fieldset class="choice-row ytt-font-choice" data-ytt-shared-slot="font-picker">
-                <legend><span>字体</span></legend>
+                <legend><span data-i18n="fonts.font">字体</span></legend>
                 <div class="segments ytt-font-segments">
                   <label><input type="radio" name="font" value="noto" /><span>Noto</span></label>
-                  <label><input type="radio" name="font" value="system" /><span>系统</span></label>
-                  <label><input type="radio" name="font" value="serif" /><span>衬线</span></label>
+                  <label><input type="radio" name="font" value="system" /><span data-i18n="fonts.system">系统</span></label>
+                  <label><input type="radio" name="font" value="serif" /><span data-i18n="fonts.serif">衬线</span></label>
                 </div>
               </fieldset>
               <div class="size-field"
-                ><label for="captionSize">字号</label
-                ><output id="sizeValue" for="captionSize">26px</output
+                ><label for="captionSize" data-i18n="panel.fontSize">字号</label><output id="sizeValue" for="captionSize">26px</output
                 ><input id="captionSize" type="range" min="16" max="38" step="1" value="26"
               /></div>
               <fieldset class="choice-row">
-                <legend>字重</legend>
+                <legend data-i18n="panel.fontWeight">字重</legend>
                 <div class="segments">
-                  <label><input type="radio" name="weight" value="400" /><span>常规</span></label>
-                  <label><input type="radio" name="weight" value="500" /><span>中等</span></label>
-                  <label><input type="radio" name="weight" value="600" /><span>半粗</span></label>
-                  <label><input type="radio" name="weight" value="700" /><span>粗体</span></label>
+                  <label><input type="radio" name="weight" value="400" /><span data-i18n="panel.regular">常规</span></label>
+                  <label><input type="radio" name="weight" value="500" /><span data-i18n="panel.medium">中等</span></label>
+                  <label><input type="radio" name="weight" value="600" /><span data-i18n="panel.semibold">半粗</span></label>
+                  <label><input type="radio" name="weight" value="700" /><span data-i18n="panel.bold">粗体</span></label>
                 </div>
               </fieldset>
               <fieldset class="choice-row">
-                <legend>黑色描边</legend>
+                <legend data-i18n="panel.blackOutline">黑色描边</legend>
                 <div class="segments">
-                  <label><input type="radio" name="outline" value="off" /><span>关闭</span></label>
-                  <label><input type="radio" name="outline" value="thin" /><span>细</span></label>
-                  <label><input type="radio" name="outline" value="medium" /><span>中</span></label>
-                  <label><input type="radio" name="outline" value="thick" /><span>粗</span></label>
+                  <label><input type="radio" name="outline" value="off" /><span data-i18n="common.state.off">关闭</span></label>
+                  <label><input type="radio" name="outline" value="thin" /><span data-i18n="subtitle.outline.thin">细</span></label>
+                  <label><input type="radio" name="outline" value="medium" /><span data-i18n="subtitle.outline.medium">中</span></label>
+                  <label><input type="radio" name="outline" value="thick" /><span data-i18n="subtitle.outline.thick">粗</span></label>
                 </div>
               </fieldset>
               <fieldset class="choice-row">
-                <legend>透明黑框</legend>
+                <legend data-i18n="panel.translucentBlackBackground">透明黑框</legend>
                 <div class="segments">
-                  <label><input type="radio" name="box" value="off" /><span>关闭</span></label>
-                  <label><input type="radio" name="box" value="light" /><span>浅</span></label>
-                  <label><input type="radio" name="box" value="medium" /><span>中</span></label>
-                  <label><input type="radio" name="box" value="dark" /><span>深</span></label>
+                  <label><input type="radio" name="box" value="off" /><span data-i18n="common.state.off">关闭</span></label>
+                  <label><input type="radio" name="box" value="light" /><span data-i18n="subtitle.background.light">浅</span></label>
+                  <label><input type="radio" name="box" value="medium" /><span data-i18n="subtitle.outline.medium">中</span></label>
+                  <label><input type="radio" name="box" value="dark" /><span data-i18n="subtitle.background.dark">深</span></label>
                 </div>
               </fieldset>
               <fieldset class="choice-row colors">
-                <legend>字幕颜色</legend>
+                <legend data-i18n="panel.subtitleColor">字幕颜色</legend>
                 <div class="segments">
-                  <label><input type="radio" name="color" value="white" /><span>白色</span></label>
-                  <label><input type="radio" name="color" value="yellow" /><span>黄色</span></label>
-                  <label><input type="radio" name="color" value="blue" /><span>浅蓝</span></label>
+                  <label><input type="radio" name="color" value="white" /><span data-i18n="panel.white">白色</span></label>
+                  <label><input type="radio" name="color" value="yellow" /><span data-i18n="panel.yellow">黄色</span></label>
+                  <label><input type="radio" name="color" value="blue" /><span data-i18n="panel.lightBlue">浅蓝</span></label>
                 </div>
               </fieldset>
               <label class="switch-row"
-                ><span>柔和文字阴影</span><input id="captionShadow" type="checkbox" role="switch"
+                ><span data-i18n="panel.softTextShadow">柔和文字阴影</span><input id="captionShadow" type="checkbox" role="switch"
               /></label>
             </div>
           </div>
@@ -310,27 +300,27 @@
       </div>
       <div id="sourcePanelView" class="panel-view source-panel-view" data-player-only hidden>
         <div class="subpage-header">
-          <button id="sourceBack" class="subpage-back" type="button" aria-label="返回">
+          <button id="sourceBack" class="subpage-back" type="button" data-i18n-aria-label="common.action.back" aria-label="返回">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="M15 6l-6 6 6 6"></path>
             </svg>
           </button>
-          <h2 id="sourcePageHeading" class="subpage-title">字幕来源</h2>
+          <h2 id="sourcePageHeading" class="subpage-title" data-i18n="panel.subtitleSource">字幕来源</h2>
         </div>
-        <section id="youtubeSourceSection" class="source-youtube-section" aria-label="YouTube 字幕">
-          <div id="youtubeTrackHeader" class="source-section-label">YouTube 字幕</div>
+        <section id="youtubeSourceSection" class="source-youtube-section" data-i18n-aria-label="panel.youtubeSubtitles" aria-label="YouTube 字幕">
+          <div id="youtubeTrackHeader" class="source-section-label" data-i18n="panel.youtubeSubtitles">YouTube 字幕</div>
           <div id="youtubeTrackList" class="source-track-list" role="radiogroup" aria-labelledby="youtubeTrackHeader"></div>
           <div id="youtubeTrackLoading" class="source-inline-row" hidden>
-            <span class="source-inline-title">YouTube 字幕</span>
-            <span class="source-inline-meta">正在读取字幕列表…</span>
+            <span class="source-inline-title" data-i18n="panel.youtubeSubtitles">YouTube 字幕</span>
+            <span class="source-inline-meta" data-i18n="panel.loadingSubtitleTracks">正在读取字幕列表…</span>
           </div>
           <div id="youtubeTrackError" class="source-inline-row" hidden>
-            <span class="source-inline-title">字幕列表读取失败</span>
-            <button id="retrySourceTracks" class="text-button" type="button">重试</button>
+            <span class="source-inline-title" data-i18n="panel.failedToLoadSubtitleTracks">字幕列表读取失败</span>
+            <button id="retrySourceTracks" class="text-button" type="button" data-i18n="common.action.retry">重试</button>
           </div>
           <div id="youtubeTrackEmpty" class="source-inline-row" hidden>
-            <span class="source-inline-title">YouTube 字幕</span>
-            <span class="source-inline-meta">无可用字幕</span>
+            <span class="source-inline-title" data-i18n="panel.youtubeSubtitles">YouTube 字幕</span>
+            <span class="source-inline-meta" data-i18n="panel.noSubtitlesAvailable">无可用字幕</span>
           </div>
           <p id="sourceActionError" class="source-action-error" hidden></p>
         </section>
@@ -347,7 +337,7 @@
                 <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path>
                 <path d="M14 3v5h5M9 13h6M9 17h4"></path>
               </svg>
-              <span class="menu-label">外部字幕</span>
+              <span class="menu-label" data-i18n="externalSubtitles.library.externalSubtitles">外部字幕</span>
             </span>
             <span class="menu-nav-meta">
               <span id="externalSourceFileBadge" class="menu-summary external-source-badge" hidden></span>
@@ -372,9 +362,9 @@
                 <rect x="3" y="5" width="18" height="14" rx="2"></rect>
                 <path d="M7 15h10M8 10h2M12 10h4"></path>
               </svg>
-              <span class="menu-label">内嵌字幕识别</span>
+              <span class="menu-label" data-i18n="panel.embeddedSubtitleOcr">内嵌字幕识别</span>
             </span>
-            <span class="source-future-tag">未来开发</span>
+            <span class="source-future-tag" data-i18n="panel.comingSoon">未来开发</span>
           </button>
           <button class="menu-row source-future-row" type="button" disabled aria-disabled="true">
             <span class="menu-row-lead">
@@ -382,41 +372,40 @@
                 <rect x="9" y="3" width="6" height="11" rx="3"></rect>
                 <path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path>
               </svg>
-              <span class="menu-label">语音识别字幕</span>
+              <span class="menu-label" data-i18n="panel.speechRecognitionSubtitles">语音识别字幕</span>
             </span>
-            <span class="source-future-tag">未来开发</span>
+            <span class="source-future-tag" data-i18n="panel.comingSoon">未来开发</span>
           </button>
         </div>
       </div>
       <div id="externalSubtitlePanelView" class="panel-view external-panel-view" data-player-only hidden>
         <div class="subpage-header">
-          <button id="externalSubtitleBack" class="subpage-back" type="button" aria-label="返回">
+          <button id="externalSubtitleBack" class="subpage-back" type="button" data-i18n-aria-label="common.action.back" aria-label="返回">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="M15 6l-6 6 6 6"></path>
             </svg>
           </button>
-          <h2 id="externalSubtitleHeading" class="subpage-title">外部字幕</h2>
+          <h2 id="externalSubtitleHeading" class="subpage-title" data-i18n="externalSubtitles.library.externalSubtitles">外部字幕</h2>
         </div>
         <input id="externalFileInput" type="file" accept=".srt,.vtt" hidden />
-        <section id="externalEmptyState" class="external-empty-state" aria-label="外部字幕">
-          <button id="chooseExternalSubtitle" class="secondary external-primary-btn" type="button">
+        <section id="externalEmptyState" class="external-empty-state" data-i18n-aria-label="externalSubtitles.library.externalSubtitles" aria-label="外部字幕">
+          <button id="chooseExternalSubtitle" class="secondary external-primary-btn" type="button" data-i18n="panel.chooseSubtitleFile">
             选择字幕文件
           </button>
-          <p class="external-format-hint">支持格式：SRT、VTT</p>
+          <p class="external-format-hint" data-i18n="panel.supportedFormatsSrtVtt">支持格式：SRT、VTT</p>
           <p id="externalPrivacyHint" class="external-format-hint external-privacy-hint"
-            >使用云端翻译模型时，待翻译的字幕文本（包括导入的本地字幕）将发送至所选翻译服务商；使用 Chrome 本地翻译时，翻译在本地完成。</p
-          >
+             data-i18n="panel.whenUsingCloudTranslationModel">使用云端翻译模型时，待翻译的字幕文本（包括导入的本地字幕）将发送至所选翻译服务商；使用 Chrome 本地翻译时，翻译在本地完成。</p>
         </section>
-        <section id="externalLoadedState" class="external-loaded-state" aria-label="外部字幕" hidden>
+        <section id="externalLoadedState" class="external-loaded-state" data-i18n-aria-label="externalSubtitles.library.externalSubtitles" aria-label="外部字幕" hidden>
           <div class="external-file-row">
             <span id="externalFileName" class="external-file-name"></span>
-            <button id="replaceExternalSubtitle" class="text-button" type="button">
+            <button id="replaceExternalSubtitle" class="text-button" type="button" data-i18n="panel.replaceSubtitleFile">
               替换字幕文件
             </button>
           </div>
           <div class="external-meta-row">
             <span class="external-meta-item"
-              ><span class="external-meta-label">字幕条数</span>
+              ><span class="external-meta-label" data-i18n="panel.subtitleCues">字幕条数</span>
               <strong id="externalCueCount">0</strong></span
             >
           </div>
@@ -425,13 +414,13 @@
             class="secondary external-primary-btn"
             type="button"
             hidden
-          >
+           data-i18n="panel.useExternalSubtitles">
             使用外部字幕
           </button>
           <div class="external-timeline-section">
             <div class="external-offset-header">
-              <span>时间轴校准</span>
-              <button id="resetExternalOffset" class="text-button" type="button">重置偏移量</button>
+              <span data-i18n="externalSubtitles.library.timelineSync">时间轴校准</span>
+              <button id="resetExternalOffset" class="text-button" type="button" data-i18n="panel.resetOffset">重置偏移量</button>
             </div>
             <div class="external-offset-center">
               <strong id="externalOffsetValue">0.0s</strong>
@@ -451,17 +440,17 @@
               </button>
             </div>
             <div class="external-footer-actions">
-              <button id="removeExternalSubtitle" class="text-button external-remove-btn" type="button">
+              <button id="removeExternalSubtitle" class="text-button external-remove-btn" type="button" data-i18n="panel.removeSubtitles">
                 移除字幕
               </button>
             </div>
           </div>
           <div id="externalConfirmBox" class="external-confirm-box" hidden>
-            <p class="external-confirm-title">确定移除当前视频的外部字幕吗？</p>
-            <p class="external-confirm-desc">将删除已保存的字幕文件、时间轴校准及对应译文缓存。</p>
+            <p class="external-confirm-title" data-i18n="panel.removeExternalSubtitlesVideo">确定移除当前视频的外部字幕吗？</p>
+            <p class="external-confirm-desc" data-i18n="panel.savedSubtitleFileTimelineOffset">将删除已保存的字幕文件、时间轴校准及对应译文缓存。</p>
             <div class="external-confirm-actions">
-              <button id="cancelRemoveExternal" class="text-button" type="button">取消</button>
-              <button id="confirmRemoveExternal" class="text-button external-remove-btn" type="button">
+              <button id="cancelRemoveExternal" class="text-button" type="button" data-i18n="common.action.cancel">取消</button>
+              <button id="confirmRemoveExternal" class="text-button external-remove-btn" type="button" data-i18n="panel.remove">
                 确定移除
               </button>
             </div>
@@ -472,10 +461,8 @@
     </main>
     <div id="partialDialog" class="dialog-backdrop" hidden>
       <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle"
-        ><h2 id="dialogTitle">当前只翻译了部分字幕</h2><p id="dialogProgress"></p
-        ><button id="exportPartial" class="secondary" type="button">导出已翻译部分</button
-        ><button id="exportFull" type="button">翻译完整字幕后导出</button
-        ><button id="cancelExport" class="text-button" type="button">取消</button></section
+        ><h2 id="dialogTitle" data-i18n="panel.subtitlesArePartiallyTranslated">当前只翻译了部分字幕</h2><p id="dialogProgress"></p
+        ><button id="exportPartial" class="secondary" type="button" data-i18n="panel.exportTranslatedPortion">导出已翻译部分</button><button id="exportFull" type="button" data-i18n="panel.translateAllSubtitlesAndExport">翻译完整字幕后导出</button><button id="cancelExport" class="text-button" type="button" data-i18n="common.action.cancel">取消</button></section
       >
     </div>
     <script src="../shared/constants.js"></script>

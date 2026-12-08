@@ -340,9 +340,9 @@
     const resultText = make("p", "ytt-comment-inline-text");
     const resultValue = document.createTextNode("");
     resultText.dir = "auto";
-    resultText.setAttribute("aria-label", "译文");
+    resultText.setAttribute("aria-label", "externalSubtitles.library.translation");
 
-    const expandToggle = button("ytt-comment-inline-toggle", "展开译文");
+    const expandToggle = button("ytt-comment-inline-toggle", "composer.expandTranslation");
     expandToggle.setAttribute("aria-expanded", "false");
     expandToggle.hidden = true;
 
@@ -467,7 +467,7 @@
     }
 
     function setCopied(visible) {
-      copied.update(visible, label("已复制"));
+      copied.update(visible, label("composer.copied"));
     }
 
     function setFeedback(message) {
@@ -480,7 +480,7 @@
       const busy = activeRequestId !== 0;
       select.disabled = !language.ready;
       translateBtn.disabled = !language.ready || busy || copying || !lastObservedText.trim();
-      const action = result?.original ? "恢复" : result ? "填入" : "common.action.translate";
+      const action = result?.original ? "composer.restore" : result ? "composer.insert" : "common.action.translate";
       const translateLabel = label("common.action.translate");
       if (result && translateLabel !== result.fallbackLabel) {
         // 用当前语言的翻译文案作宽度基准，保护操作栏各控件的位置。
@@ -494,7 +494,7 @@
         translateBtn.style.removeProperty("min-inline-size");
       }
       translateBtn.textContent = label(action);
-      translateBtn.title = label(result ? action : "翻译并自动复制");
+      translateBtn.title = label(result ? action : "composer.translateAndCopy");
       if (busy) {
         translateBtn.dataset.yttLoading = "true";
         translateBtn.setAttribute("aria-busy", "true");
@@ -521,10 +521,10 @@
         return;
       }
       if (expanded) {
-        expandToggle.textContent = "收起译文";
+        expandToggle.textContent = "common.action.hideTranslation";
         expandToggle.setAttribute("aria-expanded", "true");
       } else {
-        expandToggle.textContent = "展开译文";
+        expandToggle.textContent = "composer.expandTranslation";
         expandToggle.setAttribute("aria-expanded", "false");
       }
       expandToggle.hidden = false;
@@ -690,7 +690,7 @@
       );
       if (!succeeded) {
         if (current()) {
-          setFeedback(label("无法写入输入框，请重试或手动复制。"));
+          setFeedback(label("composer.couldNotUpdateEditorTry"));
         }
         return;
       }

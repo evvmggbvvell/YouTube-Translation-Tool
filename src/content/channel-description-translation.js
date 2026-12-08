@@ -371,12 +371,12 @@
   function render(current) {
     const text = (label) => UILanguage.textFor(settings?.uiLanguage || "zh-CN", label);
     const label = current.requestId
-      ? "翻译中…"
+      ? "common.status.translatingEllipsis"
       : current.showingTranslation
-        ? "查看原文"
+        ? "common.action.showOriginal"
         : current.translations
-          ? "查看译文"
-          : "翻译说明";
+          ? "common.action.viewTranslation"
+          : "channel.translateDescription";
     current.button.textContent = text(label);
     current.button.setAttribute("aria-disabled", String(Boolean(current.requestId)));
     current.status.textContent = current.error ? text(current.error) : "";
@@ -439,7 +439,7 @@
     } else {
       current.error =
         YTT.Utils.localTranslationError(response?.code) ||
-        (response?.code === Messages.EMPTY_API_KEY ? "请先配置 API Key" : "翻译失败，请重试");
+        (response?.code === Messages.EMPTY_API_KEY ? "channel.setUpApiKeyFirst" : "common.error.translationFailedRetry");
     }
     render(current);
   }

@@ -1684,13 +1684,13 @@
       if (expander && mount) {
         const actions = document.createElement("div");
         actions.className = "ytt-description-actions";
-        const collapse = makeButton(uiText("收起"), "ytt-description-collapse", () => {
+        const collapse = makeButton(uiText("common.action.collapse"), "ytt-description-collapse", () => {
           const currentExpander = locate(route());
           if (currentExpander === expander && expanded(expander)) {
             nativeCollapse(expander)?.click();
           }
         });
-        const toggle = makeButton(uiText("查看简介原文"), "ytt-description-toggle", () => {
+        const toggle = makeButton(uiText("description.action.showOriginal"), "ytt-description-toggle", () => {
           const activeView = activeWatchView(expander);
           if (activeView) {
             toggleWatchDisplay(activeView.videoId);
@@ -1715,11 +1715,11 @@
     if (controls.toggle.hidden === Boolean(activeView)) {
       controls.toggle.hidden = !activeView;
     }
-    const collapseLabel = uiText("收起");
+    const collapseLabel = uiText("common.action.collapse");
     if (controls.collapse.textContent !== collapseLabel) {
       controls.collapse.textContent = collapseLabel;
     }
-    const label = uiText(showTranslation ? "查看简介原文" : "显示简介译文");
+    const label = uiText(showTranslation ? "description.action.showOriginal" : "description.action.showTranslation");
     if (controls.toggle.textContent !== label) {
       controls.toggle.textContent = label;
     }
@@ -3048,7 +3048,7 @@
     if (!shortsControls || shortsControls.panel !== panel) {
       shortsControls?.toggle.remove();
       const toggle = makeButton(
-        uiText("查看原文"),
+        uiText("common.action.showOriginal"),
         "ytt-video-title-original-toggle ytt-shorts-description-toggle",
         () => {
           if (shortsView && (shortsView.title.translation || shortsView.body.translation)) {
@@ -3069,7 +3069,7 @@
       anchor.after(shortsControls.toggle);
       shortsControls.anchor = anchor;
     }
-    const label = shortsView.showTranslation ? uiText("查看原文") : uiText("显示译文");
+    const label = shortsView.showTranslation ? uiText("common.action.showOriginal") : uiText("common.action.showTranslation");
     if (shortsControls.toggle.textContent !== label) {
       shortsControls.toggle.textContent = label;
     }

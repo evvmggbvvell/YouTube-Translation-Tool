@@ -501,12 +501,12 @@
   function render(current) {
     const { button, status, requestId, expanded, translation, source, error } = current;
     const text = (label) => UILanguage.textFor(locale, label);
-    button.textContent = text(requestId ? "翻译中…" : expanded ? "收起译文" : "翻译频道");
+    button.textContent = text(requestId ? "common.status.translatingEllipsis" : expanded ? "common.action.hideTranslation" : "channel.translateChannel");
     button.disabled = Boolean(requestId);
     button.setAttribute("aria-expanded", String(expanded));
     status.textContent = expanded
       ? translation === source
-        ? text("名称无需翻译")
+        ? text("channel.theNameNeedsNoTranslation")
         : translation
       : error
         ? text(error)
@@ -553,7 +553,7 @@
     } else {
       current.error =
         YTT.Utils.localTranslationError(response?.code) ||
-        (response?.code === Messages.EMPTY_API_KEY ? "请先配置 API Key" : "翻译失败，请重试");
+        (response?.code === Messages.EMPTY_API_KEY ? "channel.setUpApiKeyFirst" : "common.error.translationFailedRetry");
     }
     render(current);
   }

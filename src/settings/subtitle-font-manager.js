@@ -10,7 +10,7 @@
     await Promise.all(locales.map((language) => YTT.UILanguage.load?.(language)));
     const names = ["Noto", "Noto Sans", "系统无衬线", "System sans-serif"];
     for (const language of locales) {
-      for (const key of ["系统", "衬线", ...fonts.official.map((entry) => entry.label)]) {
+      for (const key of ["fonts.system", "fonts.serif", ...fonts.official.map((entry) => entry.label)]) {
         names.push(YTT.UILanguage.textFor(language, key));
       }
     }
@@ -114,7 +114,7 @@
     const lifecycle = new AbortController();
     const { signal } = lifecycle;
     const region = view?.region || element("div", null, "ytt-font-manager");
-    const toggle = view?.toggle || element("button", t("管理字体"), "text-button");
+    const toggle = view?.toggle || element("button", t("settings.subtitle.manageFonts"), "text-button");
     if (!view) {
       region.id = "ytt-font-manager";
       toggle.type = "button";
@@ -148,9 +148,9 @@
     file.hidden = true;
     const heading = element("div", null, "ytt-font-manager-heading");
     const title = view ? element("h3", null, "subgroup-title") : element("span");
-    const choose = button(view ? "导入字体" : "＋ 导入", () => file.click());
+    const choose = button(view ? "fonts.importFont" : "fonts.action.importButton", () => file.click());
     const importProgress = view ? element("progress") : null;
-    choose.title = t("请选择有权使用的本地字体");
+    choose.title = t("fonts.chooseLocalFontYouHave");
     heading.append(title);
     if (importProgress) {
       heading.append(importProgress);
@@ -162,15 +162,15 @@
     region.append(officialList, heading, customList, file, message);
 
     const errorLabels = {
-      size: "字体文件必须小于或等于 64 MiB",
-      format: "字体格式不受支持或文件损坏",
-      name: "请输入有效名称（最多 80 个字符）",
-      nameTaken: "此字体名称已使用",
-      integrity: "下载文件未通过完整性检查",
-      permission: "未获得下载权限",
-      download: "下载失败，请重试",
-      capacity: "字体存储已达到 512 MiB",
-      QuotaExceededError: "本机存储空间不足"
+      size: "fonts.fontFilesMust64Mib",
+      format: "fonts.unsupportedOrDamagedFont",
+      name: "fonts.enterValidNameUp80",
+      nameTaken: "fonts.thisFontNameAlreadyUse",
+      integrity: "fonts.theDownloadedFileFailedVerification",
+      permission: "fonts.downloadPermissionWasDenied",
+      download: "fonts.downloadFailedTryAgain",
+      capacity: "fonts.the512MibFontStorage",
+      QuotaExceededError: "fonts.notEnoughLocalStorage"
     };
 
     let entries = [];
@@ -201,7 +201,7 @@
         await work(operation.controller.signal);
       } catch (error) {
         if (error.name !== "AbortError") {
-          feedback(errorLabels[error.code] || errorLabels[error.name] || "字体操作失败，请重试");
+          feedback(errorLabels[error.code] || errorLabels[error.name] || "fonts.fontOperationFailedTryAgain");
         }
       } finally {
         clearTimeout(timeout);
@@ -223,7 +223,7 @@
       };
       const saved = await store.install(entry, new Blob([bytes]), await reservedNames(), signal);
       if (saved.duplicate) {
-        feedback("此字体已安装");
+        feedback("fonts.thisFontIsAlreadyInstalled");
       }
       await fonts.announce().catch(() => {});
       await onRefresh();
@@ -263,7 +263,7 @@
         await onRefresh();
         feedback("");
       } catch {
-        feedback("字体操作失败，请重试");
+        feedback("fonts.fontOperationFailedTryAgain");
       }
     }
 
@@ -296,21 +296,21 @@
       const size = element("small", sizeLabel(entry.size));
       const actions = element("div", null, "ytt-font-manager-actions");
       if (entries.some((item) => item.id === entry.id)) {
-        actions.append(button("移除", () => remove(entry.id)));
+        actions.append(button("fonts.remove", () => remove(entry.id)));
       } else if (active?.id === entry.id) {
         progress = element("progress");
-        progress.setAttribute("aria-label", t("下载进度"));
+        progress.setAttribute("aria-label", t("fonts.downloadProgress"));
         actions.append(
           progress,
-          button("取消", () => active?.controller.abort())
+          button("common.action.cancel", () => active?.controller.abort())
         );
         updateProgress();
       } else if (entry.url) {
-        const start = button("下载", () => startDownload(entry));
+        const start = button("fonts.download", () => startDownload(entry));
         start.disabled = Boolean(active);
         actions.append(start);
       } else {
-        actions.append(element("small", t("下载尚未接通")));
+        actions.append(element("small", t("fonts.downloadUnavailable")));
       }
       row.append(name, size, actions);
       return row;
@@ -326,13 +326,13 @@
         const form = element("form");
         const input = element("input");
         input.value = editing.value;
-        input.setAttribute("aria-label", t("字体名称"));
+        input.setAttribute("aria-label", t("fonts.fontName"));
         input.addEventListener("input", () => {
           editing.value = input.value;
         });
-        const save = button("保存", () => {});
+        const save = button("common.action.save", () => {});
         save.type = "submit";
-        const cancel = button("取消", () => {
+        const cancel = button("common.action.cancel", () => {
           editing = null;
           feedback("");
           render();
@@ -347,7 +347,7 @@
             await fonts.announce().catch(() => {});
             await onRefresh();
           } catch (error) {
-            feedback(errorLabels[error.code] || "字体操作失败，请重试");
+            feedback(errorLabels[error.code] || "fonts.fontOperationFailedTryAgain");
             save.disabled = false;
           }
         });
@@ -359,7 +359,7 @@
         details.append(name);
         actions.append(
           button(
-            "重命名",
+            "fonts.rename",
             () => {
               editing = { id: entry.id, value: entry.name };
               feedback("");
@@ -369,7 +369,7 @@
             view ? undefined : "✎"
           ),
           button(
-            "删除",
+            "common.action.delete",
             (event) => {
               const removeSelected = () => remove(entry.id);
               if (confirmCustomFontRemoval) {
@@ -387,8 +387,8 @@
           )
         );
         const [renameButton, deleteButton] = actions.children;
-        renameButton.setAttribute("aria-label", t("重命名"));
-        deleteButton.setAttribute("aria-label", t("删除"));
+        renameButton.setAttribute("aria-label", t("fonts.rename"));
+        deleteButton.setAttribute("aria-label", t("common.action.delete"));
       }
       details.append(filename);
       row.append(details, actions);
@@ -396,7 +396,7 @@
     }
 
     function renderToggle() {
-      toggle.textContent = t("管理字体");
+      toggle.textContent = t("settings.subtitle.manageFonts");
     }
 
     function render() {
@@ -405,15 +405,15 @@
       }
       renderToggle();
       if (officialTitle) {
-        officialTitle.textContent = t("官方字体");
+        officialTitle.textContent = t("fonts.officialFonts");
       }
       if (importProgress) {
         importProgress.hidden = active?.id !== null;
-        importProgress.setAttribute("aria-label", t("导入进度"));
+        importProgress.setAttribute("aria-label", t("fonts.importProgress"));
       }
-      title.textContent = t("自定义字体");
-      choose.textContent = t(view ? "导入字体" : "＋ 导入");
-      choose.title = t("请选择有权使用的本地字体");
+      title.textContent = t("fonts.customFonts");
+      choose.textContent = t(view ? "fonts.importFont" : "fonts.action.importButton");
+      choose.title = t("fonts.chooseLocalFontYouHave");
       choose.disabled = Boolean(active);
       progress = null;
       officialList.replaceChildren(...fonts.official.map(officialRow));
