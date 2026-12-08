@@ -394,7 +394,7 @@
     }
 
     function renderToggle() {
-      toggle.textContent = t(view ? (region.hidden ? "展开" : "收起") : "管理字体");
+      toggle.textContent = t("管理字体");
     }
 
     function render() {

@@ -10,6 +10,8 @@
   --settings-group-gap: 26px;
   --settings-card-radius: 12px;
   --settings-card-pad-x: 18px;
+  --settings-btn-border: 1px;
+  --settings-compact-btn-pad-x: 10px;
   --settings-radius: 8px;
   --switch-width: 38px;
   --switch-height: 22px;
@@ -583,7 +585,7 @@ html:has(.settings-page) {
 .settings-page .secondary {
   min-height: 32px;
   padding: 5px 12px;
-  border: 1px solid transparent;
+  border: var(--settings-btn-border) solid transparent;
   border-radius: var(--settings-radius);
   background: var(--settings-control-bg);
   color: var(--ink);
@@ -597,7 +599,7 @@ html:has(.settings-page) {
 
 .settings-page .btn-compact {
   min-height: 26px;
-  padding: 3px 10px;
+  padding: 3px var(--settings-compact-btn-pad-x);
   font-size: 12.5px;
   font-weight: 400;
 }
@@ -1024,7 +1026,8 @@ html:has(.settings-page) {
 }
 
 .subtitle-mount .choice-row legend,
-.subtitle-mount .size-field label {
+.subtitle-mount .size-field label,
+.subtitle-mount #appearanceSettings .switch-row {
   font-size: 13px;
   font-weight: 400;
   color: var(--muted);
@@ -1043,8 +1046,6 @@ html:has(.settings-page) {
   min-height: 34px;
   padding: 2px 0;
   border-top: 0;
-  font-size: 14px;
-  font-weight: 400;
 }
 
 /* 帮助与关于 */
@@ -1298,8 +1299,34 @@ html:has(.settings-page) {
   display: inline;
 }
 
-.ytt-font-settings > .setting-row {
-  padding-inline: 0;
+.ytt-font-settings {
+  display: contents;
+}
+
+.settings-page .ytt-font-manage-link {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  margin-inline-end: calc(
+    var(--settings-compact-btn-pad-x) + var(--settings-btn-border) - var(--settings-card-pad-x)
+  );
+}
+
+.settings-page .ytt-font-manage-link:hover:not(:disabled) {
+  background: transparent;
+  color: var(--ink);
+  text-decoration: none;
 }
 
 .ytt-font-settings .ytt-font-manager {

@@ -1633,9 +1633,9 @@
       toggle: fontManagerMarkup.querySelector("#yttFontManagerToggle"),
       region: fontManagerMarkup.querySelector("#ytt-font-manager")
     };
-    appearanceOptions
-      .querySelector('[data-ytt-shared-slot="font-picker"]')
-      .after(fontManagerMarkup);
+    const fontPicker = appearanceOptions.querySelector('[data-ytt-shared-slot="font-picker"]');
+    fontPicker.querySelector("legend").append(fontManagerView.toggle);
+    fontPicker.after(fontManagerMarkup);
     const preview = document.getElementById("yttLivePreviewTemplate").content.cloneNode(true);
     const appearancePreview = YTT.SubtitleAppearancePreview.mount(preview);
     appearanceContent.append(preview, appearanceOptions);
