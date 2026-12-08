@@ -811,6 +811,27 @@
     }
     if (message.type === YTT.Messages.EXTERNAL_SUBTITLE_CHANGED) {
       var curId = getPlaybackVideoId();
+      if (message.action === "remove" && message.fileHash && message.videoId === curId) {
+        if (subtitleSession.snapshot().externalFileHash === message.fileHash) {
+          var removalRevision = navigationRevision;
+          chrome.runtime
+            .sendMessage({ type: YTT.Messages.EXTERNAL_SUBTITLE_GET, videoId: curId })
+            .then(function (result) {
+              if (
+                result?.ok &&
+                result.binding?.fileHash !== message.fileHash &&
+                removalRevision === navigationRevision &&
+                getPlaybackVideoId() === curId &&
+                subtitleSession.snapshot().externalFileHash === message.fileHash
+              ) {
+                subtitleSession.clearExternalSubtitle();
+                syncExternalButtonMode();
+              }
+            })
+            .catch(function () {});
+        }
+        return false;
+      }
       if (
         message.action === "delete-all" ||
         (message.action === "remove" && message.videoId === curId)

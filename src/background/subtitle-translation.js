@@ -243,6 +243,7 @@
           : null;
         const epoch = isExternal && extStore ? extStore.externalGeneration() : cache.generation();
         const filesEpoch = isExternal && extStore ? extStore.externalFilesGeneration() : 0;
+        const bindingEpoch = extStore?.bindingRevision(descriptor.videoId);
         const revision =
           isExternal && extStore ? extStore.externalRevision(key) : cache.revision(key);
         var settings = await getSettings();
@@ -278,7 +279,10 @@
           readEpoch ===
             (isExternal && extStore ? extStore.externalGeneration() : cache.generation()) &&
           readRevision ===
-            (isExternal && extStore ? extStore.externalRevision(key) : cache.revision(key));
+            (isExternal && extStore ? extStore.externalRevision(key) : cache.revision(key)) &&
+          (!extStore ||
+            (filesEpoch === extStore.externalFilesGeneration() &&
+              bindingEpoch === extStore.bindingRevision(descriptor.videoId)));
         const hits = new Map();
         const items = message.itemsToTranslate.map((item) => {
           const entry = stored?.translations?.[item.id];
@@ -287,7 +291,14 @@
           }
           // 字幕按轨道与 Cue 去重。缺少可信轨道身份的旧调用仍可直接翻译。
           return [
-            JSON.stringify([validDescriptor ? key : requestKey, revision, item.id, item.text]),
+            JSON.stringify([
+              validDescriptor ? key : requestKey,
+              revision,
+              filesEpoch,
+              bindingEpoch,
+              item.id,
+              item.text
+            ]),
             item
           ];
         });
@@ -335,6 +346,7 @@
                   {
                     epoch,
                     filesEpoch,
+                    bindingEpoch,
                     revision,
                     signal: playback ? AbortSignal.any([sharedSignal, signal]) : sharedSignal
                   }

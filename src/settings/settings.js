@@ -483,6 +483,7 @@
   }
 
   function stopUsagePolling() {
+    externalLibrary.setActive(false);
     clearInterval(usageTimer);
     usageTimer = undefined;
     usageQueued = false;
@@ -493,6 +494,7 @@
     if (activeView !== "data" || document.hidden || cacheEnabled.disabled) {
       stopUsagePolling();
     } else if (usageTimer === undefined) {
+      externalLibrary.setActive(true);
       usageTimer = setInterval(() => void refreshUsage(false), 5000);
       void refreshUsage();
     }
@@ -527,11 +529,11 @@
     }
   }
 
-  async function sendCacheMessage(type) {
+  async function sendCacheMessage(type, fields) {
     let timer;
     try {
       return await Promise.race([
-        chrome.runtime.sendMessage({ type }),
+        chrome.runtime.sendMessage({ type, ...fields }),
         new Promise((resolve) => {
           timer = setTimeout(() => resolve(cacheRequestTimeout), CACHE_REQUEST_TIMEOUT_MS);
         })
@@ -568,6 +570,9 @@
           message = "操作超时，无法确认外部字幕清理结果。";
         } else if (result?.ok === true) {
           message = success;
+          if (type === YTT.Messages.EXTERNAL_SUBTITLE_DELETE_ALL) {
+            void externalLibrary.refresh();
+          }
           if (result.stats) {
             renderExternalStats(result.stats);
           }
@@ -1009,6 +1014,20 @@
     const focusTarget = trigger?.isConnected ? trigger : focusFallback;
     focusTarget?.focus({ preventScroll: true });
   }
+
+  const externalLibrary = YTT.ExternalSubtitleLibrary.mount({
+    toggle: document.getElementById("externalLibraryToggle"),
+    region: document.getElementById("externalLibrary"),
+    status: document.getElementById("externalLibraryStatus"),
+    list: document.getElementById("externalLibraryList"),
+    retry: document.getElementById("externalLibraryRetry"),
+    text: (...args) => locale.text(...args),
+    request: sendCacheMessage,
+    timeout: cacheRequestTimeout,
+    confirm: openDangerousAction,
+    onDelete: () => void refreshUsage()
+  });
+  locale.onChange(externalLibrary.render);
 
   locale.onChange(renderDangerousAction);
   cancelDanger.addEventListener("click", closeDangerousAction);

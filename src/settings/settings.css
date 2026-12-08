@@ -1369,3 +1369,36 @@ html:has(.settings-page) {
     justify-content: flex-start;
   }
 }
+
+.external-library {
+  padding: 0 16px 10px;
+}
+
+.external-library-list,
+.external-library-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.external-library-list > li {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+
+.external-library-list a {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.external-library-list button {
+  flex: 0 0 auto;
+}
+
+#resetSettingsDescription {
+  overflow-wrap: anywhere;
+}

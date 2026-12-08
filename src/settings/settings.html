@@ -732,6 +732,28 @@
                     </div>
                   </div>
                   <div class="setting-row">
+                    <span class="setting-label">外部字幕资料库</span>
+                    <button
+                      id="externalLibraryToggle"
+                      class="btn-secondary"
+                      type="button"
+                      aria-expanded="false"
+                      aria-controls="externalLibrary"
+                      >查看已保存文件</button
+                    >
+                  </div>
+                  <div id="externalLibrary" class="external-library" hidden>
+                    <p id="externalLibraryStatus" class="feedback" role="status"></p>
+                    <button
+                      id="externalLibraryRetry"
+                      class="btn-secondary btn-compact"
+                      type="button"
+                      hidden
+                      >重试</button
+                    >
+                    <ul id="externalLibraryList" class="external-library-list"></ul>
+                  </div>
+                  <div class="setting-row">
                     <div class="setting-info">
                       <span class="setting-label">外部译文缓存</span>
                     </div>
@@ -975,6 +997,7 @@
     <script src="subtitle-font-manager.js"></script>
     <script src="subtitle-appearance-preview.js"></script>
     <script src="../panel/panel.js"></script>
+    <script src="external-subtitle-library.js"></script>
     <script src="settings.js"></script>
   </body>
 </html>

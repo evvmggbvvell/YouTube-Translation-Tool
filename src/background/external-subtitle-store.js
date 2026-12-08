@@ -5,6 +5,27 @@
   function createStore(dbApi) {
     const db = dbApi || YTT.TranslationCache?.externalDb;
     const recent = new Map();
+    const bindingRevisions = new Map();
+    const fileRevisions = new Map();
+    let selectionSession;
+
+    function bindingRevision(videoId) {
+      return bindingRevisions.get(videoId) ?? 0;
+    }
+
+    function reviseFile(fileHash) {
+      fileRevisions.set(fileHash, (fileRevisions.get(fileHash) ?? 0) + 1);
+    }
+
+    function selectionFor(fileHash) {
+      selectionSession ??= crypto.randomUUID();
+      return [
+        selectionSession,
+        db.externalFilesGeneration(),
+        fileRevisions.get(fileHash) ?? 0,
+        fileHash
+      ].join(":");
+    }
 
     function result(req) {
       return db.result(req);
@@ -60,33 +81,31 @@
       if (!videoId || typeof videoId !== "string") {
         return null;
       }
-      return db
-        .executeStores(["external_bindings", "external_files"], "readonly", async (tx) => {
-          const bindings = tx.objectStore("external_bindings");
-          const files = tx.objectStore("external_files");
-          const binding = await result(bindings.get(videoId));
-          if (!binding) {
-            return null;
-          }
-          const file = await result(files.get(binding.fileHash));
-          if (!file) {
-            return null;
-          }
-          return {
-            videoId: binding.videoId,
-            fileHash: binding.fileHash,
-            fileName: binding.fileName,
-            format: binding.format,
-            rawText: file.rawText,
-            bytes: file.bytes,
-            sourceLanguage: binding.sourceLanguage || "und",
-            offsetMs: Number.isInteger(binding.offsetMs) ? binding.offsetMs : 0,
-            activeSource: binding.activeSource === "youtube" ? "youtube" : "external",
-            visible: binding.visible !== false,
-            updatedAt: binding.updatedAt || 0
-          };
-        })
-        .catch(() => null);
+      return db.executeStores(["external_bindings", "external_files"], "readonly", async (tx) => {
+        const bindings = tx.objectStore("external_bindings");
+        const files = tx.objectStore("external_files");
+        const binding = await result(bindings.get(videoId));
+        if (!binding) {
+          return null;
+        }
+        const file = await result(files.get(binding.fileHash));
+        if (!file) {
+          return null;
+        }
+        return {
+          videoId: binding.videoId,
+          fileHash: binding.fileHash,
+          fileName: binding.fileName,
+          format: binding.format,
+          rawText: file.rawText,
+          bytes: file.bytes,
+          sourceLanguage: binding.sourceLanguage || "und",
+          offsetMs: Number.isInteger(binding.offsetMs) ? binding.offsetMs : 0,
+          activeSource: binding.activeSource === "youtube" ? "youtube" : "external",
+          visible: binding.visible !== false,
+          updatedAt: binding.updatedAt || 0
+        };
+      });
     }
 
     async function saveBinding(record) {
@@ -142,7 +161,18 @@
             };
             await result(bindings.put(nextBinding));
 
+            if (oldBinding?.fileHash !== record.fileHash) {
+              bindingRevisions.set(record.videoId, bindingRevision(record.videoId) + 1);
+            }
+            if (
+              oldBinding?.fileHash !== record.fileHash ||
+              oldBinding.fileName !== nextBinding.fileName
+            ) {
+              reviseFile(record.fileHash);
+            }
+
             if (oldBinding && oldBinding.fileHash && oldBinding.fileHash !== record.fileHash) {
+              reviseFile(oldBinding.fileHash);
               const freed = await deleteVideoFileEntries(
                 entries,
                 record.videoId,
@@ -222,6 +252,8 @@
             return { ok: true, removed: false };
           }
           await result(bindings.delete(videoId));
+          reviseFile(current.fileHash);
+          bindingRevisions.set(videoId, bindingRevision(videoId) + 1);
           const meta = (await result(metadata.get("usage"))) || { bytes: 0, clock: 0 };
           const freed = await deleteVideoFileEntries(entries, videoId, current.fileHash);
           meta.bytes = Math.max(0, meta.bytes - freed);
@@ -231,6 +263,61 @@
             await result(files.delete(current.fileHash));
           }
           return { ok: true, removed: true, fileHash: current.fileHash };
+        }
+      );
+    }
+
+    function listFiles() {
+      return db.executeStores(["external_files", "external_bindings"], "readonly", async (tx) => {
+        const hashes = await result(tx.objectStore("external_files").getAllKeys());
+        const files = new Map(
+          hashes.map((fileHash) => [
+            fileHash,
+            {
+              fileHash,
+              selection: selectionFor(fileHash),
+              bindings: []
+            }
+          ])
+        );
+        for (const { videoId, fileHash, fileName } of await result(
+          tx.objectStore("external_bindings").getAll()
+        )) {
+          files.get(fileHash)?.bindings.push({ videoId, fileName });
+        }
+        return { ok: true, files: [...files.values()] };
+      });
+    }
+
+    function deleteFile(fileHash, selection) {
+      return db.executeStores(
+        ["external_files", "external_bindings", "external_entries", "external_metadata"],
+        "readwrite",
+        async (tx) => {
+          const files = tx.objectStore("external_files");
+          if (selection !== selectionFor(fileHash) || !(await result(files.getKey(fileHash)))) {
+            return { ok: false, stale: true };
+          }
+          const bindings = tx.objectStore("external_bindings");
+          const entries = tx.objectStore("external_entries");
+          const metadata = tx.objectStore("external_metadata");
+          const videoIds = await result(bindings.index("fileHash").getAllKeys(fileHash));
+          const keys = await result(entries.index("fileHash").getAllKeys(fileHash));
+          const meta = (await result(metadata.get("usage"))) || { bytes: 0, clock: 0 };
+          for (const videoId of videoIds) {
+            await result(bindings.delete(videoId));
+            bindingRevisions.set(videoId, bindingRevision(videoId) + 1);
+          }
+          for (const key of keys) {
+            const entry = await result(entries.get(key));
+            await result(entries.delete(key));
+            meta.bytes = Math.max(0, meta.bytes - (entry?.bytes || 0));
+            recent.delete(key);
+          }
+          await result(files.delete(fileHash));
+          reviseFile(fileHash);
+          await result(metadata.put(meta, "usage"));
+          return { ok: true, videoIds };
         }
       );
     }
@@ -267,6 +354,7 @@
       update,
       epoch,
       filesEpoch,
+      bindingEpoch,
       revision,
       signal
     }) {
@@ -280,6 +368,7 @@
       const isCurrent = () =>
         epoch === db.externalGeneration() &&
         filesEpoch === db.externalFilesGeneration() &&
+        bindingEpoch === bindingRevision(videoId) &&
         revision === db.externalRevision(key);
       if (!isCurrent()) {
         return false;
@@ -374,6 +463,8 @@
       db.bumpExternalFilesGeneration();
       db.bumpExternalGeneration();
       db.clearExternalRevisions();
+      bindingRevisions.clear();
+      fileRevisions.clear();
       return db.executeStores(
         ["external_bindings", "external_files", "external_entries", "external_metadata"],
         "readwrite",
@@ -427,6 +518,8 @@
       saveBinding,
       updateBinding,
       removeBinding,
+      listFiles,
+      deleteFile,
       readTranslations,
       writeTranslations,
       removeTranslationKey,
@@ -435,6 +528,7 @@
       getStats,
       externalGeneration: () => db.externalGeneration(),
       externalFilesGeneration: () => db.externalFilesGeneration(),
+      bindingRevision,
       externalRevision: (key) => db.externalRevision(key)
     });
   }

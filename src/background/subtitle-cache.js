@@ -249,7 +249,7 @@ YTT.SubtitleCache = (() => {
       translations,
       captionData,
       prefs,
-      { epoch, filesEpoch, revision, signal, legacy = false }
+      { epoch, filesEpoch, bindingEpoch, revision, signal, legacy = false }
     ) {
       const safe = {};
       for (const [id, value] of Object.entries(translations || {}).slice(0, legacy ? 50000 : 15)) {
@@ -266,6 +266,7 @@ YTT.SubtitleCache = (() => {
               fileHash: descriptor.fileHash,
               epoch,
               filesEpoch,
+              bindingEpoch,
               revision,
               signal,
               update: (entry) => ({
@@ -311,23 +312,28 @@ YTT.SubtitleCache = (() => {
         return { ok: false, code: YTT.Messages.CACHE_WRITE_FAILED };
       }
       const cache = YTT.TranslationCache;
+      const external = descriptor.sourceType === "external";
+      const store = external ? getExternalStore() : null;
+      const epoch = store ? store.externalGeneration() : cache.generation();
+      const filesEpoch = store?.externalFilesGeneration();
+      const bindingEpoch = store?.bindingRevision(descriptor.videoId);
+      const revision = store ? store.externalRevision(key) : cache.revision(key);
       const prefs = await cache.settings();
       if (!prefs.enabled || !prefs.subtitle) {
         return { ok: true, captionCached: false };
       }
-      if (descriptor.sourceType === "external") {
-        const store = getExternalStore();
-        if (!store) {
+      if (external) {
+        if (!store || (context && !(await context.verify()))) {
           return { ok: false, code: YTT.Messages.CACHE_WRITE_FAILED };
         }
         return mergeSubtitleEntry(descriptor, key, translations, null, prefs, {
-          epoch: store.externalGeneration(),
-          filesEpoch: store.externalFilesGeneration(),
-          revision: store.externalRevision(key)
+          epoch,
+          filesEpoch,
+          bindingEpoch,
+          revision,
+          signal: context?.signal
         });
       }
-      const epoch = cache.generation();
-      const revision = cache.revision(key);
       await migrateSubtitleCache(prefs);
       if (context && !(await context.verify())) {
         return { ok: false, code: YTT.Messages.TRANSLATION_REQUEST_ABORTED };

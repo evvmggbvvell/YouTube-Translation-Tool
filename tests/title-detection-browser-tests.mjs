@@ -1,3 +1,4 @@
+import { testExternalSubtitleLibrary } from "./external-subtitle-library-browser-tests.mjs";
 import { testResetSettings } from "./reset-settings-browser-tests.mjs";
 import { testPhase4FontManagement, testSubtitleFonts } from "./subtitle-fonts-browser-tests.mjs";
 import { testDebugContext } from "./debug-context-browser-tests.mjs";
@@ -99,6 +100,7 @@ async function launchChrome() {
           arg === "--settings-2f-only" ||
           arg === "--shared-subtitle-settings-only" ||
           arg === "--subtitle-phase4-only" ||
+          arg === "--external-subtitle-library-only" ||
           arg === "--settings-select-only"
       )
         ? [
@@ -1913,7 +1915,12 @@ async function main() {
               (url.pathname === "/watch"
                 ? url.searchParams.has("list")
                   ? playbackPlaylist
-                  : playback
+                  : process.argv.includes("--external-subtitle-library-only")
+                    ? playback.replace(
+                        '<div id="primary">',
+                        '<div id="primary"><div id="movie_player" style="width:800px;height:450px"><video muted></video><div class="ytp-chrome-bottom"><div class="ytp-right-controls"><button class="ytp-subtitles-button ytp-button" aria-pressed="false">CC</button><button class="ytp-settings-button"></button></div></div></div>'
+                      )
+                    : playback
                 : home)
           )
         ).toString("base64")
@@ -1922,6 +1929,21 @@ async function main() {
     );
   };
   await command("Fetch.enable", { patterns: [{ urlPattern: youtube + "/*" }] }, page);
+  if (process.argv.includes("--external-subtitle-library-only")) {
+    await testExternalSubtitleLibrary({
+      origin,
+      youtube,
+      watch,
+      page,
+      worker,
+      command,
+      attach,
+      evaluate,
+      until,
+      extensionWorld
+    });
+    return;
+  }
   if (process.argv.includes("--settings-select-only")) {
     const { targetId } = await command("Target.createTarget", {
       url: origin + "/src/settings/settings.html"

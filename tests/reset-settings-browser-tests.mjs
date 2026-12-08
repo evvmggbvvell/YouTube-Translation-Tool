@@ -79,6 +79,7 @@ export async function testResetSettings({
       key: externalKey, videoId: externalVideo, fileHash,
       update: () => ({ translations: { "cue-000001": "External translation" } }),
       epoch: external.externalGeneration(), filesEpoch: external.externalFilesGeneration(),
+      bindingEpoch: external.bindingRevision(externalVideo),
       revision: external.externalRevision(externalKey)
     })) {
       throw Error("Could not seed imported subtitle");

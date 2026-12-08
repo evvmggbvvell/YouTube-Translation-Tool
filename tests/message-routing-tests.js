@@ -1884,3 +1884,20 @@ test("only a fresh install initializes the interface language and preserves save
     Object.assign(values, old);
   }
 });
+
+test("the external subtitle library accepts only the new top-level settings page and strict fields", async () => {
+  const list = { type: "EXTERNAL_SUBTITLE_LIST_FILES" };
+  const remove = {
+    type: "EXTERNAL_SUBTITLE_DELETE_FILE",
+    fileHash: "fixture",
+    selection: "fixture"
+  };
+  for (const sender of [page, legacySettings, { ...settings, frameId: 1 }]) {
+    await ignored(list, sender);
+    await ignored(remove, sender);
+  }
+  await ignored({ ...list, videoId: "fixture0001" }, settings);
+  await ignored({ ...remove, videoId: "fixture0001" }, settings);
+  await ignored({ ...remove, fileHash: {} }, settings);
+  await ignored({ ...remove, selection: [] }, settings);
+});

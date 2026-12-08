@@ -104,11 +104,13 @@ function createMemoryIndexedDB() {
       if (range.type === "bound") {
         return compareKeys(k, range.lower) >= 0 && compareKeys(k, range.upper) <= 0;
       }
-      return true;
+      return compareKeys(k, range) === 0;
     }
     return {
       get: (key) => makeReq(() => store.records.get(keyTuple(key))),
+      getKey: (key) => makeReq(() => (store.records.has(keyTuple(key)) ? key : undefined)),
       getAll: () => makeReq(() => Array.from(store.records.values())),
+      getAllKeys: () => makeReq(() => Array.from(store.records.keys(), JSON.parse)),
       count: () => makeReq(() => store.records.size),
       put: (val, explicitKey) =>
         makeReq(() => {
@@ -389,6 +391,7 @@ test("IndexedDB v1->v2 upgrade preserves legacy data and isolates A/B/C domains 
     fileHash: sharedHash,
     epoch: store.externalGeneration(),
     filesEpoch: store.externalFilesGeneration(),
+    bindingEpoch: store.bindingRevision("vidA"),
     revision: store.externalRevision("ytt-ext-sub:v1:vidA:" + sharedHash),
     update: () => ({ translations: { "cue-000001": "你好A" } })
   });
@@ -398,6 +401,7 @@ test("IndexedDB v1->v2 upgrade preserves legacy data and isolates A/B/C domains 
     fileHash: sharedHash,
     epoch: store.externalGeneration(),
     filesEpoch: store.externalFilesGeneration(),
+    bindingEpoch: store.bindingRevision("vidB"),
     revision: store.externalRevision("ytt-ext-sub:v1:vidB:" + sharedHash),
     update: () => ({ translations: { "cue-000001": "你好B" } })
   });
@@ -410,6 +414,7 @@ test("IndexedDB v1->v2 upgrade preserves legacy data and isolates A/B/C domains 
   // 移除 vidA：必删 vidA binding 与 vidA 专属译文，但保留 sharedHash 文件与 vidB
   const staleEpoch = store.externalGeneration();
   const staleFilesEpoch = store.externalFilesGeneration();
+  const staleBinding = store.bindingRevision("vidA");
   const staleRev = store.externalRevision("ytt-ext-sub:v1:vidA:" + sharedHash);
   await store.removeBinding("vidA");
   assert.equal(await store.getBinding("vidA"), null);
@@ -424,6 +429,7 @@ test("IndexedDB v1->v2 upgrade preserves legacy data and isolates A/B/C domains 
     fileHash: sharedHash,
     epoch: staleEpoch,
     filesEpoch: staleFilesEpoch,
+    bindingEpoch: staleBinding,
     revision: staleRev,
     update: () => ({ translations: { "cue-000001": "复活" } })
   });
@@ -523,4 +529,58 @@ test("SubtitleTranslation translates external subtitles with DeepSeek and Gemini
   const keyError = await handler(makeMsg("gemini-3.1-flash-lite", "vidExt03"), { tab: { id: 1 } });
   assert.equal(keyError.ok, false);
   assert.equal(keyError.code, context.YTT.Messages.EMPTY_API_KEY);
+});
+
+test("library deletes only the confirmed file and rejects stale selection and in-flight writes", async () => {
+  const { context } = createEnv();
+  const store = context.YTT.ExternalSubtitleStore.createStore();
+  const save = (videoId, fileHash, fileName, offsetMs) =>
+    store.saveBinding({
+      videoId,
+      fileHash,
+      fileName,
+      offsetMs,
+      format: "srt",
+      rawText: "fixture"
+    });
+  const record = (videoId, fileHash, key) => ({
+    key,
+    videoId,
+    fileHash,
+    epoch: store.externalGeneration(),
+    filesEpoch: store.externalFilesGeneration(),
+    bindingEpoch: store.bindingRevision(videoId),
+    revision: store.externalRevision(key),
+    update: () => ({ translations: { "cue-000001": "fixture translation" } })
+  });
+  await save("fixture0001", "shared", "<first>.srt", 30);
+  await save("fixture0003", "other", "other.srt", 90);
+  const selection = async () =>
+    (await store.listFiles()).files.find(({ fileHash }) => fileHash === "shared");
+  const first = await selection();
+  assert.equal(first.bindings[0].fileName, "<first>.srt");
+  assert.equal("rawText" in first, false);
+  assert.equal((await store.deleteFile("other", first.selection)).stale, true);
+  await save("fixture0002", "shared", "alias.srt", -40);
+  assert.equal((await store.deleteFile("shared", first.selection)).stale, true);
+  assert.equal((await store.getBinding("fixture0002")).offsetMs, -40);
+
+  const other = record("fixture0003", "other", "other-cached");
+  const pending = record("fixture0001", "shared", "never-written");
+  await store.writeTranslations(other);
+  await store.writeTranslations(record("fixture0002", "shared", "shared-cached"));
+  const confirmed = await selection();
+  const result = await store.deleteFile("shared", confirmed.selection);
+  assert.equal(result.ok, true);
+  assert.deepEqual([...result.videoIds].sort(), ["fixture0001", "fixture0002"]);
+  assert.equal(await store.getBinding("fixture0001"), null);
+  assert.equal(await store.getBinding("fixture0002"), null);
+  assert.equal(await store.readTranslations("shared-cached"), null);
+  assert.equal((await store.getBinding("fixture0003")).offsetMs, 90);
+  assert.ok(await store.readTranslations("other-cached"));
+  assert.equal(await store.writeTranslations(other), true);
+  await save("fixture0001", "shared", "<first>.srt", 30);
+  assert.equal(await store.writeTranslations(pending), false);
+  assert.equal(await store.writeTranslations(record("fixture0001", "shared", "new")), true);
+  assert.equal((await store.deleteFile("shared", confirmed.selection)).stale, true);
 });

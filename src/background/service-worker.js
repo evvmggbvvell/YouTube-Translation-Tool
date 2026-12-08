@@ -1619,6 +1619,34 @@ function settingsRequest(message, sender) {
       return translationCacheStatus();
     case codes.TRANSLATION_CACHE_CLEAR:
       return clearTranslationCache();
+    case codes.EXTERNAL_SUBTITLE_LIST_FILES:
+      return sender.url === chrome.runtime.getURL(settingsPath) && hasOnlyFields(message, ["type"])
+        ? externalSubtitleStore.listFiles()
+        : null;
+    case codes.EXTERNAL_SUBTITLE_DELETE_FILE:
+      return sender.url === chrome.runtime.getURL(settingsPath) &&
+        hasOnlyFields(message, ["type", "fileHash", "selection"]) &&
+        typeof message.fileHash === "string" &&
+        message.fileHash.length > 0 &&
+        message.fileHash.length <= 256 &&
+        typeof message.selection === "string" &&
+        message.selection.length <= 360
+        ? externalSubtitleStore
+            .deleteFile(message.fileHash, message.selection)
+            .then(async (deleted) => {
+              if (deleted.ok) {
+                await notifyYouTubeTabs(
+                  deleted.videoIds.map((videoId) => ({
+                    type: codes.EXTERNAL_SUBTITLE_CHANGED,
+                    action: "remove",
+                    videoId,
+                    fileHash: message.fileHash
+                  }))
+                );
+              }
+              return deleted;
+            })
+        : null;
     case codes.EXTERNAL_SUBTITLE_STATS:
       return hasOnlyFields(message, ["type"])
         ? externalSubtitleStore.getStats().then((stats) => ({ ok: true, stats }))

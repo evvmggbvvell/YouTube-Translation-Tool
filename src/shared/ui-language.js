@@ -53,6 +53,66 @@
       "すべての外部字幕ファイル、動画との関連付け、タイミング調整、翻訳を完全に削除します。",
       "모든 외부 자막 파일, 동영상 연결, 타이밍 조정 및 해당 번역이 영구 삭제됩니다."
     ],
+    外部字幕资料库: ["External subtitle library", "外部字幕ライブラリ", "외부 자막 라이브러리"],
+    查看已保存文件: ["View saved files", "保存済みファイルを表示", "저장한 파일 보기"],
+    "暂无外部字幕文件。": [
+      "No external subtitle files yet.",
+      "外部字幕ファイルはありません。",
+      "외부 자막 파일이 없습니다."
+    ],
+    "无法读取外部字幕资料库。": [
+      "Could not load the external subtitle library.",
+      "外部字幕ライブラリを読み込めませんでした。",
+      "외부 자막 라이브러리를 불러오지 못했습니다."
+    ],
+    "正在读取外部字幕资料库…": [
+      "Loading the external subtitle library…",
+      "外部字幕ライブラリを読み込み中…",
+      "외부 자막 라이브러리를 불러오는 중…"
+    ],
+    未命名外部字幕: ["Unnamed external subtitle", "名前のない外部字幕", "이름 없는 외부 자막"],
+    "打开视频 {0}": ["Open video {0}", "動画 {0} を開く", "동영상 {0} 열기"],
+    无视频关联: ["No linked videos", "関連付けられた動画なし", "연결된 동영상 없음"],
+    "删除外部字幕文件 {0}": [
+      "Delete external subtitle file {0}",
+      "外部字幕ファイル {0} を削除",
+      "외부 자막 파일 {0} 삭제"
+    ],
+    "删除外部字幕文件？": [
+      "Delete external subtitle file?",
+      "外部字幕ファイルを削除しますか？",
+      "외부 자막 파일을 삭제할까요?"
+    ],
+    "将永久删除「{0}」、关联视频（{1}）的时间轴校准及对应译文，并解除这些关联。此操作无法撤销。": [
+      "This permanently deletes “{0}”, its timing adjustments and translations for linked videos ({1}), and removes those links. This cannot be undone.",
+      "「{0}」、関連動画（{1}）のタイミング調整と翻訳を完全に削除し、関連付けを解除します。この操作は元に戻せません。",
+      "‘{0}’, 연결된 동영상({1})의 타이밍 조정 및 번역을 영구 삭제하고 연결을 해제합니다. 이 작업은 되돌릴 수 없습니다."
+    ],
+    "将永久删除「{0}」及其对应译文。此操作无法撤销。": [
+      "This permanently deletes “{0}” and its translations. This cannot be undone.",
+      "「{0}」と対応する翻訳を完全に削除します。この操作は元に戻せません。",
+      "‘{0}’ 및 해당 번역을 영구 삭제합니다. 이 작업은 되돌릴 수 없습니다."
+    ],
+    "删除超时，无法确认结果。": [
+      "Deletion timed out. The outcome is unconfirmed.",
+      "削除がタイムアウトしたため、結果を確認できません。",
+      "삭제 시간이 초과되어 결과를 확인할 수 없습니다."
+    ],
+    "已删除外部字幕文件。": [
+      "External subtitle file deleted.",
+      "外部字幕ファイルを削除しました。",
+      "외부 자막 파일을 삭제했습니다."
+    ],
+    "外部字幕资料库已更新，请重新确认删除。": [
+      "The library changed. Review the file and confirm deletion again.",
+      "ライブラリが更新されました。ファイルを確認して削除をやり直してください。",
+      "라이브러리가 변경되었습니다. 파일을 확인하고 삭제를 다시 진행하세요."
+    ],
+    "删除外部字幕文件失败。": [
+      "Could not delete the external subtitle file.",
+      "外部字幕ファイルを削除できませんでした。",
+      "외부 자막 파일을 삭제하지 못했습니다."
+    ],
     "删除此字体？": ["Delete this font?", "このフォントを削除しますか？", "이 글꼴을 삭제할까요?"],
     "将删除「{0}」。若字幕正在使用此字体，将恢复默认字体。": [
       "This will delete “{0}”. Subtitles using this font will switch to the default font.",
