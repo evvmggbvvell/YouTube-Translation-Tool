@@ -480,8 +480,8 @@
       const busy = activeRequestId !== 0;
       select.disabled = !language.ready;
       translateBtn.disabled = !language.ready || busy || copying || !lastObservedText.trim();
-      const action = result?.original ? "恢复" : result ? "填入" : "翻译";
-      const translateLabel = label("翻译");
+      const action = result?.original ? "恢复" : result ? "填入" : "common.action.translate";
+      const translateLabel = label("common.action.translate");
       if (result && translateLabel !== result.fallbackLabel) {
         // 用当前语言的翻译文案作宽度基准，保护操作栏各控件的位置。
         translateBtn.style.removeProperty("min-inline-size");

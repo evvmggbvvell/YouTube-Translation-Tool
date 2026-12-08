@@ -892,7 +892,7 @@ YTT.initializeSubtitlePanel = function ({
         clearActionNotice();
       }
       partialProgress = [result.translatedCount, result.cueCount];
-      elements.dialogProgress.textContent = t("已翻译 {0} / {1}", ...partialProgress);
+      elements.dialogProgress.textContent = t("panel.status.translatedProgress", ...partialProgress);
       elements.partialDialog.hidden = false;
       elements.exportPartial.focus();
     } else {
@@ -1060,7 +1060,7 @@ YTT.initializeSubtitlePanel = function ({
     paintStatusLine();
     renderSummaries();
     if (partialProgress && elements.dialogProgress) {
-      elements.dialogProgress.textContent = t("已翻译 {0} / {1}", ...partialProgress);
+      elements.dialogProgress.textContent = t("panel.status.translatedProgress", ...partialProgress);
     }
   });
   listen(window, "keydown", function (event) {

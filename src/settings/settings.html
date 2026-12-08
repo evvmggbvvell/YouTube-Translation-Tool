@@ -131,7 +131,12 @@
                         <circle cx="12" cy="12" r="9"></circle>
                         <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path>
                       </svg>
-                      <label class="setting-label" for="uiLanguage">界面语言</label>
+                      <label
+                        class="setting-label"
+                        for="uiLanguage"
+                        data-i18n="settings.general.interfaceLanguage"
+                        >界面语言</label
+                      >
                     </div>
                     <div class="setting-control">
                       <select id="uiLanguage" disabled></select>
@@ -139,7 +144,12 @@
                   </div>
                   <div class="setting-row">
                     <div class="setting-info">
-                      <label class="setting-label" for="uiTheme">界面主题</label>
+                      <label
+                        class="setting-label"
+                        for="uiTheme"
+                        data-i18n="settings.general.interfaceTheme"
+                        >界面主题</label
+                      >
                     </div>
                     <div class="setting-control">
                       <select id="uiTheme" disabled></select>
@@ -331,10 +341,19 @@
                         spellcheck="false"
                         maxlength="256"
                         aria-describedby="keyStatus"
+                        data-i18n-placeholder="settings.apiKey.placeholder"
                         placeholder="请输入 API Key"
                         disabled
                       />
-                      <button id="saveApiKey" class="btn-secondary" type="button" disabled>保存</button>
+                      <button
+                        id="saveApiKey"
+                        class="btn-secondary"
+                        type="button"
+                        data-i18n="common.action.save"
+                        disabled
+                      >
+                        保存
+                      </button>
                       <button id="deleteApiKey" class="btn-secondary" type="button" disabled>删除</button>
                       <button id="testDeepSeekConnection" class="btn-secondary" type="button" disabled>检查连接</button>
                     </div>
@@ -417,7 +436,12 @@
               </div>
             </template>
             <template id="yttFontManagerTemplate">
-              <button id="yttFontManagerToggle" class="ytt-font-manage-link" type="button">
+              <button
+                id="yttFontManagerToggle"
+                class="ytt-font-manage-link"
+                type="button"
+                data-i18n="settings.subtitle.manageFonts"
+              >
                 管理字体
               </button>
               <div class="ytt-font-settings">
@@ -694,6 +718,7 @@
                       id="clearAllTranslationCache"
                       class="btn-secondary"
                       type="button"
+                      data-i18n="settings.cache.clear"
                       disabled
                     >
                       清除缓存
@@ -814,7 +839,12 @@
                     <h2 class="setting-label" id="resetSettingsTitle">恢复默认设置</h2>
                   </div>
                   <div class="setting-control">
-                    <button id="openResetSettings" class="btn-secondary" type="button" disabled
+                    <button
+                      id="openResetSettings"
+                      class="btn-secondary"
+                      type="button"
+                      data-i18n="settings.reset.action"
+                      disabled
                       >恢复默认设置</button
                     >
                   </div>
@@ -973,7 +1003,15 @@
       <p id="resetSettingsDescription"></p>
       <p id="resetSettingsPreserved" hidden></p>
       <div class="reset-settings-actions">
-        <button id="cancelResetSettings" class="btn-secondary" type="button" autofocus>取消</button>
+        <button
+          id="cancelResetSettings"
+          class="btn-secondary"
+          type="button"
+          data-i18n="common.action.cancel"
+          autofocus
+        >
+          取消
+        </button>
         <button id="confirmResetSettings" class="btn-secondary" type="button"></button>
       </div>
     </dialog>

@@ -625,7 +625,7 @@
           composing ||
           !readEditorText(editor).trim();
         translate.textContent = label(
-          result?.copied === false && !result.replaced ? "重新复制" : "翻译"
+          result?.copied === false && !result.replaced ? "重新复制" : "common.action.translate"
         );
         translate.setAttribute("aria-busy", String(Boolean(operation)));
         replace.hidden = !result;

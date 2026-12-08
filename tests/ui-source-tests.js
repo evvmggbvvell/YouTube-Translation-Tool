@@ -641,6 +641,21 @@ assert(
       assert(typeof value === "string" && value.trim().length > 0, `empty ${lang} for ${key}`);
     }
   }
+  // 5. 校验 settings.html 与 panel.html 中所有显式 data-i18n* 属性均指向有效语义 Key
+  const panelHtmlSource = fs.readFileSync(root + "src/panel/panel.html", "utf8");
+  const explicitKeys = new Set();
+  for (const html of [settingsHtml, panelHtmlSource]) {
+    for (const match of html.matchAll(/data-i18n(?:-(?:title|aria-label|placeholder))?="([^"]+)"/g)) {
+      explicitKeys.add(match[1].trim());
+    }
+  }
+  assert(explicitKeys.size >= 8, "expected pilot explicit data-i18n* bindings in HTML");
+  for (const key of explicitKeys) {
+    for (const lang of ["zh-CN", "en", "ja", "ko"]) {
+      const value = tFor(lang, key);
+      assert(value && value !== key, `invalid explicit binding ${key} for ${lang}`);
+    }
+  }
   console.log("UI source tests passed");
 })().catch((error) => {
   console.error(error);
