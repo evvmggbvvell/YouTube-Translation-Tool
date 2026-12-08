@@ -65,6 +65,10 @@ const {
   FOLLOW_GLOBAL_MODEL_ID,
   LEGACY_RESERVED_MODEL_IDS,
   MODEL_REGISTRY,
+  DEFAULT_UI_THEME,
+  UI_THEMES,
+  DEFAULT_SETTINGS_UI_PREFERENCES,
+  uiTheme,
   composerModelSelection,
   liveChatEffectiveModel,
   resolveComposerEngine
@@ -82,6 +86,14 @@ for (const id of LEGACY_RESERVED_MODEL_IDS) {
   assert.equal(resolveComposerEngine(id, "deepseek-flash"), CHROME_LOCAL_MODEL_ID);
   assert.equal(liveChatEffectiveModel(id, "deepseek-flash"), CHROME_LOCAL_MODEL_ID);
 }
+assert.equal(DEFAULT_UI_THEME, "system");
+assert.equal(DEFAULT_SETTINGS_UI_PREFERENCES.uiTheme, "system");
+assert.deepEqual(UI_THEMES, ["system", "light", "dark"]);
+assert.equal(uiTheme("light"), "light");
+assert.equal(uiTheme("dark"), "dark");
+assert.equal(uiTheme("system"), "system");
+assert.equal(uiTheme(undefined), "system");
+assert.equal(uiTheme("invalid"), "system");
 for (const id of [null, undefined, "", "unknown", "constructor", ["gemini"], {}, 3]) {
   assert.equal(normalizeSettings({ modelId: id }).modelId, CHROME_LOCAL_MODEL_ID);
   assert.equal(resolveComposerEngine(FOLLOW_GLOBAL_MODEL_ID, id), CHROME_LOCAL_MODEL_ID);

@@ -1,5 +1,7 @@
 # 当前状态
 
+2026-12-08 · 新版设置通用页优化：移除「界面语言」下方英文副标签 `Language` 及 `.language-icon` 双行跨度，并在「界面语言」与「宽屏布局」之间新增「界面主题」（`uiTheme`：`system` / `light` / `dark`，默认 `system`，仅作用于独立扩展设置页 `settings.html` 与 `legacy-settings.html`），支持即时切换、持久化、跨设置页同步、系统深浅色响应及恢复默认设置，详见[归档计划](plans/archive/settings-ui-theme.md)。`bash scripts/verify-fast.sh` 全量通过；静音 Chrome `--settings-2b-only` 中 2B 通用设置段（无 `Language`、三态切换、系统主题变化、重载持久化、跨页存储同步与重置）通过（后续 2D 既有清理按钮断言因前一轮合并清理入口已移除而停止）。
+
 2026-12-08 · 新版设置第五阶段已收尾。[归档计划](plans/archive/settings-external-subtitle-cache-phase-5.md) 记录 5A–5D 的实现、独立提交和隔离验证。整体回归增加全部清理的双仓库回滚与两类旧代次写入隔离。第四阶段人工验收结果沿用，浏览器预览与字体管理原有未覆盖范围保留。
 
 2026-12-08 · 新版设置 5C。数据与管理展示一个总量及两类译文明细，独立显示原始字幕数量和视频关联。支持全部与分类译文清理，单独反馈统计失败、旧 local 部分清理和超时。快速门禁和获授权的静音 Chrome `--cache-management-phase5-only` 通过，覆盖真实 IDB 清理范围、隐私数据与导入资产保留、确认和轮询、恢复默认、四语和代表性深浅色/紧凑宽屏组合。

@@ -20,6 +20,7 @@
     ...constants.DEFAULT_TITLE_SETTINGS,
     ...constants.DEFAULT_DESCRIPTION_SETTINGS,
     ...constants.DEFAULT_CACHE_SETTINGS,
+    uiTheme: constants.DEFAULT_SETTINGS_UI_PREFERENCES.uiTheme,
     ...writes.revisionDefaults
   };
   var uiLanguage = document.getElementById("uiLanguage");
@@ -805,6 +806,10 @@
         control.checked = value !== false;
       }
     }
+    if (changes.uiTheme) {
+      currentUiTheme = constants.uiTheme(changes.uiTheme.newValue);
+      applyTheme();
+    }
     renderUsage();
   }
 
@@ -847,9 +852,18 @@
     });
   }
 
+  var currentUiTheme = defaults.uiTheme;
   var theme = matchMedia("(prefers-color-scheme: dark)");
   function applyTheme() {
-    document.documentElement.dataset.theme = theme.matches ? "dark" : "light";
+    var resolved =
+      currentUiTheme === "dark"
+        ? "dark"
+        : currentUiTheme === "light"
+          ? "light"
+          : theme.matches
+            ? "dark"
+            : "light";
+    document.documentElement.dataset.theme = resolved;
   }
   theme.addEventListener("change", applyTheme);
   applyTheme();

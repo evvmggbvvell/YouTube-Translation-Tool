@@ -16,6 +16,7 @@
     ...constants.DEFAULT_COMMENT_COMPOSER_SETTINGS,
     ...constants.DEFAULT_CHAT_COMPOSER_SETTINGS,
     settingsWideLayout: constants.DEFAULT_SETTINGS_UI_PREFERENCES.settingsWideLayout,
+    uiTheme: constants.DEFAULT_SETTINGS_UI_PREFERENCES.uiTheme,
     ...constants.DEFAULT_BUTTON_SETTINGS,
     ...constants.DEFAULT_YOUTUBE_INTERFACE_SETTINGS,
     ...constants.DEFAULT_COMMENT_SETTINGS,
@@ -58,8 +59,36 @@
   const feedback = document.getElementById("settingsFeedback");
 
   const uiLanguage = document.getElementById("uiLanguage");
+  const uiThemeSelect = document.getElementById("uiTheme");
   const settingsWideLayout = document.getElementById("settingsWideLayout");
   const settingsApp = document.querySelector(".settings-app");
+  const UI_THEME_LABELS = {
+    system: "跟随系统",
+    light: "浅色模式",
+    dark: "深色模式"
+  };
+  let currentUiTheme = defaults.uiTheme;
+
+  function renderUiTheme(value) {
+    currentUiTheme = constants.uiTheme(value);
+    uiThemeSelect.value = currentUiTheme;
+    applyTheme();
+  }
+
+  uiThemeSelect.addEventListener("change", async () => {
+    const next = constants.uiTheme(uiThemeSelect.value);
+    renderUiTheme(next);
+    uiThemeSelect.disabled = true;
+    try {
+      if (!(await savePreferences({ uiTheme: next }))) {
+        await refreshStoredSettings();
+      }
+    } catch {
+      showError("设置读取失败");
+    } finally {
+      uiThemeSelect.disabled = false;
+    }
+  });
 
   function renderSettingsLayout(wide) {
     settingsWideLayout.checked = wide === true;
@@ -263,6 +292,10 @@
 
   Object.entries(locale.languages).forEach(function ([code, label]) {
     uiLanguage.add(new Option(label, code));
+  });
+
+  constants.UI_THEMES.forEach(function (mode) {
+    uiThemeSelect.add(new Option(locale.text(UI_THEME_LABELS[mode]), mode));
   });
 
   const providerGroups = [
@@ -1072,6 +1105,9 @@
 
   locale.onChange(function (language) {
     uiLanguage.value = language;
+    for (const option of uiThemeSelect.options) {
+      option.textContent = locale.text(UI_THEME_LABELS[option.value]);
+    }
     pageTitle.textContent = locale.text(NAV_TITLES[activeView] || "通用");
     navMenuCurrent.textContent = locale.text(NAV_TITLES[SUBPAGE_PARENTS[activeView] || activeView]);
     for (const button of navButtons) {
@@ -1396,6 +1432,9 @@
   testGeminiGeneration.addEventListener("click", () => runGeminiTest(true));
 
   function renderSettings(changes) {
+    if (changes.uiTheme) {
+      renderUiTheme(changes.uiTheme.newValue);
+    }
     if (changes.settingsWideLayout) {
       renderSettingsLayout(changes.settingsWideLayout.newValue);
     }
@@ -1630,7 +1669,15 @@
 
   const theme = matchMedia("(prefers-color-scheme: dark)");
   function applyTheme() {
-    document.documentElement.dataset.theme = theme.matches ? "dark" : "light";
+    const resolved =
+      currentUiTheme === "dark"
+        ? "dark"
+        : currentUiTheme === "light"
+          ? "light"
+          : theme.matches
+            ? "dark"
+            : "light";
+    document.documentElement.dataset.theme = resolved;
   }
   theme.addEventListener("change", applyTheme);
   applyTheme();
@@ -1688,6 +1735,7 @@
     changes = null;
     [
       uiLanguage,
+      uiThemeSelect,
       settingsWideLayout,
       model,
       commentComposerModel,

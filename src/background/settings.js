@@ -79,6 +79,7 @@
       developerMode: c.DEFAULT_SETTINGS_UI_PREFERENCES.developerMode,
       settingsPageWidth: c.DEFAULT_SETTINGS_UI_PREFERENCES.settingsPageWidth,
       settingsWideLayout: c.DEFAULT_SETTINGS_UI_PREFERENCES.settingsWideLayout,
+      uiTheme: c.DEFAULT_SETTINGS_UI_PREFERENCES.uiTheme,
       [appearance.key]: appearance.normalize(),
       titleTranslateEnabled: c.DEFAULT_TITLE_SETTINGS.titleTranslateEnabled,
       titleTranslateMain: c.DEFAULT_TITLE_SETTINGS.titleTranslateMain,

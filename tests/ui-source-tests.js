@@ -360,6 +360,13 @@ assert(
   settingsHtml.includes('id="geminiPrivacyHint"') &&
     !/id="geminiPrivacyHint"[^>]*\bhidden\b/.test(settingsHtml) &&
     settingsHtml.includes('id="cacheTypes"') &&
-    !/id="cacheTypes"[^>]*\bhidden\b/.test(settingsHtml)
+    !/id="cacheTypes"[^>]*\bhidden\b/.test(settingsHtml) &&
+    !settingsHtml.includes(">Language</span>") &&
+    settingsHtml.indexOf('id="uiLanguage"') < settingsHtml.indexOf('id="uiTheme"') &&
+    settingsHtml.indexOf('id="uiTheme"') < settingsHtml.indexOf('id="settingsWideLayout"') &&
+    uiLanguage.includes("界面主题") &&
+    uiLanguage.includes("跟随系统") &&
+    uiLanguage.includes("浅色模式") &&
+    uiLanguage.includes("深色模式")
 );
 console.log("UI source tests passed");

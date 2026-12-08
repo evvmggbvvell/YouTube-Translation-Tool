@@ -449,10 +449,6 @@ html:has(.settings-page) {
   align-items: center;
 }
 
-.language-icon {
-  grid-row: span 2;
-}
-
 .setting-label {
   font-size: 14px;
   font-weight: 400;

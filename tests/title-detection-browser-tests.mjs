@@ -2463,8 +2463,8 @@ async function main() {
       })()`);
       await until(() => pageRead(`document.documentElement.lang === "${language}"`));
       assert.equal(
-        await pageRead('document.querySelector(".language-setting [lang=en]").textContent'),
-        "Language"
+        await pageRead('document.querySelector(".language-setting [lang=en]")'),
+        null
       );
       await size(width);
       let wide = await geometry();
@@ -2499,6 +2499,36 @@ async function main() {
       )
     );
     assert.equal(await pageRead("document.documentElement.lang"), "ko");
+    const setUiTheme = async (mode) => {
+      await until(() => pageRead('!document.getElementById("uiTheme").disabled'));
+      await pageRead(`(() => {
+        const select = document.getElementById("uiTheme");
+        select.value = "${mode}";
+        select.dispatchEvent(new Event("change"));
+        return true;
+      })()`);
+      await until(() => pageRead('!document.getElementById("uiTheme").disabled'));
+    };
+    assert.equal(await pageRead('document.getElementById("uiTheme").value'), "system");
+    await setUiTheme("light");
+    await command("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] }, session);
+    assert.equal(await pageRead("document.documentElement.dataset.theme"), "light");
+    await command("Page.reload", {}, session);
+    await until(() => pageRead('document.getElementById("uiTheme")?.disabled === false'));
+    assert.deepEqual(await pageRead('[document.getElementById("uiTheme").value, document.documentElement.dataset.theme]'), ["light", "light"]);
+    await setUiTheme("dark");
+    await command("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, session);
+    assert.equal(await pageRead("document.documentElement.dataset.theme"), "dark");
+    await setUiTheme("system");
+    assert.equal(await pageRead("document.documentElement.dataset.theme"), "light");
+    await command("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] }, session);
+    await until(() => pageRead('document.documentElement.dataset.theme === "dark"'));
+    await command("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, session);
+    await until(() => pageRead('document.documentElement.dataset.theme === "light"'));
+    await work('chrome.storage.local.set({ uiTheme: "dark" })');
+    await until(() => pageRead('document.getElementById("uiTheme").value === "dark" && document.documentElement.dataset.theme === "dark"'));
+    await work('chrome.storage.local.set({ uiTheme: "system" })');
+    await until(() => pageRead('document.getElementById("uiTheme").value === "system" && document.documentElement.dataset.theme === "light"'));
     await command("Emulation.setPageScaleFactor", { pageScaleFactor: 1.25 }, session);
     assert.equal(await pageRead("visualViewport.scale"), 1.25);
     await click('[data-nav="translation"]');

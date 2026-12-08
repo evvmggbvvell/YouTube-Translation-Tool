@@ -264,6 +264,13 @@
     ERROR: "ERROR"
   });
 
+  const UI_THEMES = Object.freeze(["system", "light", "dark"]);
+  const DEFAULT_UI_THEME = "system";
+
+  function uiTheme(value) {
+    return UI_THEMES.includes(value) ? value : DEFAULT_UI_THEME;
+  }
+
   YTT.Constants = Object.freeze({
     DEEPSEEK_MODEL_ID,
     GEMINI_3_1_FLASH_LITE_MODEL_ID,
@@ -296,6 +303,9 @@
     DEEPSEEK_MODEL_SHORT_NAME: "V4.1 Flash",
     DEFAULT_UI_LANGUAGE: "zh-CN",
     UI_LANGUAGES: Object.freeze({ "zh-CN": "简体中文", en: "English", ja: "日本語", ko: "한국어" }),
+    DEFAULT_UI_THEME,
+    UI_THEMES,
+    uiTheme,
     DEFAULT_BUTTON_SETTINGS: Object.freeze({
       autoDimPageTranslationButton: false
     }),
@@ -303,7 +313,8 @@
       advancedMode: false,
       developerMode: false,
       settingsPageWidth: 1000,
-      settingsWideLayout: false
+      settingsWideLayout: false,
+      uiTheme: DEFAULT_UI_THEME
     }),
     DEFAULT_YOUTUBE_INTERFACE_SETTINGS: Object.freeze({
       hideYouTubeHomeShorts: false,

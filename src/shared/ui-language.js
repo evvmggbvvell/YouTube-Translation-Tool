@@ -815,6 +815,10 @@
       "YouTube 기본 번역 버튼 숨기기"
     ],
     界面语言: ["UI language", "表示言語", "인터페이스 언어"],
+    界面主题: ["Interface theme", "外観テーマ", "인터페이스 테마"],
+    跟随系统: ["Follow system", "システムに合わせる", "시스템 설정 따르기"],
+    浅色模式: ["Light mode", "ライトモード", "라이트 모드"],
+    深色模式: ["Dark mode", "ダークモード", "다크 모드"],
     翻译模型: ["Translation model", "翻訳モデル", "번역 모델"],
     自动翻译间隔: ["Auto-translation interval", "自動翻訳の間隔", "자동 번역 간격"],
     "{seconds} 秒": ["{seconds} s", "{seconds} 秒", "{seconds}초"],
