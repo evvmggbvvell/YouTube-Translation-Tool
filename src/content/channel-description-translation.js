@@ -1057,7 +1057,10 @@
       } else {
         settingsRead = null;
       }
-      if (currentSearchRoute()) {
+      if (
+        currentSearchRoute() &&
+        (message.translationIdentityChanged === true || Boolean(message.resetRevision))
+      ) {
         clearSearch();
         scheduleSearch();
       }

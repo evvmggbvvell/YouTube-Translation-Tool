@@ -194,3 +194,172 @@ test("search channel description previews use isolated cache keys, support looku
   assert.equal(sample.calls.length, 3);
   assert.equal(sample.hits.size, 2);
 });
+
+test("search channel description keeps translations on uiLanguage-only SETTINGS_UPDATED and invalidates on identity change", async () => {
+  const sent = [];
+  let onMessage = null;
+  let rafId = 0;
+  const rafQueue = new Map();
+  const channelId = "UC" + "c".repeat(22);
+
+  const textNode = { nodeType: 3, data: "Official channel bio text" };
+  const body = {
+    nodeType: 1,
+    isConnected: true,
+    childNodes: [textNode],
+    textContent: textNode.data,
+    closest: () => null,
+    contains: (node) => node === textNode,
+    checkVisibility: () => true,
+    getBoundingClientRect: () => ({ width: 200, height: 20 }),
+    querySelector: () => null,
+    querySelectorAll: () => []
+  };
+  const anchor = {
+    getAttribute: (name) => (name === "href" ? "/channel/" + channelId : null)
+  };
+  const card = {
+    nodeType: 1,
+    isConnected: true,
+    className: "",
+    matches: (sel) => sel === "ytd-channel-renderer",
+    closest: () => null,
+    querySelector: (sel) => {
+      if (sel.includes("#description")) {
+        return body;
+      }
+      if (sel.includes("a#main-link")) {
+        return anchor;
+      }
+      return null;
+    },
+    querySelectorAll: (sel) => (sel.includes("a[href*='/channel/UC']") ? [anchor] : [])
+  };
+  textNode.parentElement = body;
+
+  const searchRoot = {
+    querySelectorAll: (sel) => (sel === "ytd-channel-renderer" ? [card] : [])
+  };
+  const doc = {
+    documentElement: { nodeType: 1 },
+    querySelectorAll: (sel) => (sel.includes("ytd-search") ? [searchRoot] : []),
+    createTreeWalker: () => {
+      let yielded = false;
+      const walker = {
+        currentNode: null,
+        nextNode: () => {
+          if (yielded) {
+            return null;
+          }
+          yielded = true;
+          walker.currentNode = textNode;
+          return textNode;
+        }
+      };
+      return walker;
+    }
+  };
+  const registered = new Map();
+  const context = vm.createContext({
+    crypto,
+    URL,
+    URLSearchParams,
+    Node: { ELEMENT_NODE: 1, TEXT_NODE: 3 },
+    NodeFilter: { SHOW_TEXT: 4 },
+    MutationObserver: class {
+      observe() {}
+      disconnect() {}
+    },
+    ResizeObserver: class {
+      observe() {}
+      disconnect() {}
+    },
+    location: {
+      href: "https://www.youtube.com/results?search_query=ytt",
+      origin: "https://www.youtube.com"
+    },
+    document: doc,
+    getComputedStyle: () => ({ display: "block", visibility: "visible" }),
+    requestAnimationFrame: (fn) => {
+      const id = ++rafId;
+      rafQueue.set(id, fn);
+      return id;
+    },
+    cancelAnimationFrame: (id) => rafQueue.delete(id),
+    chrome: {
+      runtime: {
+        id: "ytt-test",
+        sendMessage: async (message) => {
+          sent.push(message);
+          if (message.type === "TRANSLATE_CHANNEL_DESCRIPTION" && !message.lookupOnly) {
+            return { ok: true, translations: ["官方频道简介译文"] };
+          }
+          return { ok: true, translations: null };
+        },
+        onMessage: {
+          addListener: (listener) => {
+            onMessage = listener;
+          }
+        }
+      }
+    },
+    YTT: {
+      SearchCardToggle: {
+        getShowOriginal: () => false,
+        register: (owner, kind, api) => registered.set(owner + ":" + kind, api),
+        unregister: (owner, kind) => registered.delete(owner + ":" + kind)
+      }
+    }
+  });
+  context.window = context;
+  context.window.addEventListener = () => {};
+  for (const path of [
+    "shared/constants.js",
+    "shared/messages.js",
+    "shared/utils.js",
+    "shared/ui-language.js",
+    "content/channel-description-translation.js"
+  ]) {
+    vm.runInContext(readFileSync(join(__dirname, "..", "src", path), "utf8"), context);
+  }
+  const flushRaf = async () => {
+    for (const [id, fn] of [...rafQueue]) {
+      rafQueue.delete(id);
+      fn();
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+
+  await flushRaf();
+  sent.length = 0;
+
+  const translated = await context.YTT.ChannelDescriptionTranslation.translateSearchLoaded();
+  assert.equal(translated.applied, 1);
+  assert.equal(textNode.data, "官方频道简介译文");
+  assert.equal(sent.filter((m) => m.type === "TRANSLATE_CHANNEL_DESCRIPTION").length, 1);
+
+  // 仅切换界面语言：保留搜索页译文且零取消、零新增请求
+  sent.length = 0;
+  onMessage(
+    {
+      type: "SETTINGS_UPDATED",
+      credentialsChanged: false,
+      translationIdentityChanged: false
+    },
+    { id: "ytt-test" }
+  );
+  await flushRaf();
+  assert.equal(textNode.data, "官方频道简介译文");
+  assert.equal(sent.length, 0);
+
+  // 切换翻译目标语言或模型（translationIdentityChanged: true）：原有失效恢复生效
+  onMessage(
+    {
+      type: "SETTINGS_UPDATED",
+      credentialsChanged: false,
+      translationIdentityChanged: true
+    },
+    { id: "ytt-test" }
+  );
+  assert.equal(textNode.data, "Official channel bio text");
+});
