@@ -1177,6 +1177,7 @@
     if (suspended || revision !== settingsRevision || !isCurrentLiveContext()) {
       return;
     }
+    YTT.UILanguage?.setLocale?.(response.uiLanguage);
     applySettings(response);
   }
 

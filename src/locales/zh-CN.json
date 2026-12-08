@@ -508,5 +508,11 @@
   "settings.legacy.titleMasterDisabledNotice": "标题翻译总开关已在新版设置中关闭，开启下方任一开关即可恢复。",
   "settings.legacy.composerDisabledNotice": "发送前翻译已在新版设置中关闭。",
   "panel.pageTitle": "YTT.PlayerPanel · YTT 字幕控制面板",
-  "panel.noVideoDetected": "当前页面未检测到视频"
+  "panel.noVideoDetected": "当前页面未检测到视频",
+  "localTranslation.error.busy": "Chrome 本地翻译繁忙，请稍后重试。",
+  "localTranslation.error.unavailable": "当前页面的 Chrome 本地翻译不可用。",
+  "localTranslation.error.pairUnavailable": "Chrome 不支持此语言对。",
+  "localTranslation.error.languageUndetermined": "无法可靠识别原文语言。",
+  "localTranslation.error.packRequired": "Chrome 本地模型尚未就绪，请在扩展设置中打开「管理语言包」。",
+  "localTranslation.error.packDownloading": "Chrome 正在准备本地模型，请稍后重试。"
 }

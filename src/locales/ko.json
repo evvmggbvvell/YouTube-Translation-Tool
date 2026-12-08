@@ -508,5 +508,11 @@
   "settings.legacy.titleMasterDisabledNotice": "제목 번역 전체 스위치가 새 설정에서 꺼져 있습니다. 아래 스위치 중 하나를 켜면 다시 활성화됩니다.",
   "settings.legacy.composerDisabledNotice": "작성 번역이 새 설정에서 꺼져 있습니다.",
   "panel.pageTitle": "YTT.PlayerPanel · YTT 자막 제어",
-  "panel.noVideoDetected": "현재 페이지에서 동영상을 감지하지 못했습니다"
+  "panel.noVideoDetected": "현재 페이지에서 동영상을 감지하지 못했습니다",
+  "localTranslation.error.busy": "Chrome 로컬 번역이 사용 중입니다. 잠시 후 다시 시도하세요.",
+  "localTranslation.error.unavailable": "현재 페이지에서는 Chrome 로컬 번역을 사용할 수 없습니다.",
+  "localTranslation.error.pairUnavailable": "Chrome에서 이 언어 조합을 지원하지 않습니다.",
+  "localTranslation.error.languageUndetermined": "원문 언어를 정확히 감지할 수 없습니다.",
+  "localTranslation.error.packRequired": "Chrome 로컬 모델이 아직 준비되지 않았습니다. 확장 프로그램 설정에서 ‘언어 팩 관리’를 열어 주세요.",
+  "localTranslation.error.packDownloading": "Chrome에서 로컬 모델을 준비 중입니다. 잠시 후 다시 시도하세요."
 }

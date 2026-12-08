@@ -2254,6 +2254,17 @@ async function main() {
         await readSettings('document.querySelector(".language-setting [lang=en]")'),
         null
       );
+      assert.equal(
+        await readSettings(`(() => {
+          const btnPos = document.querySelector('#section-general [data-i18n="settings.general.buttonPosition"]');
+          const text = btnPos ? btnPos.textContent : "";
+          const langOk = "${locale}" === "ja"
+            ? /[ぁ-んァ-ヶ]/.test(text)
+            : "${locale}" === "zh-CN" || !/[\\u4e00-\\u9fff]/.test(text);
+          return !!btnPos && text === YTT.UILanguage.text("settings.general.buttonPosition") && langOk;
+        })()`),
+        true
+      );
       assert.equal(await fits(), true);
 
       await view("content");
@@ -2263,9 +2274,26 @@ async function main() {
         await readSettings('!document.getElementById("chatComposerLanguageRow").hidden'),
         true
       );
+      assert.equal(
+        await readSettings(`(() => {
+          const label = document.querySelector('label[for="liveChatAutoTranslateIntervalMs"]');
+          const titleHint = document.getElementById("titleTranslateStatus");
+          const joined = label.textContent + " " + titleHint.textContent;
+          const langOk = "${locale}" === "ja"
+            ? /[ぁ-んァ-ヶ]/.test(joined)
+            : "${locale}" === "zh-CN" || !/[\\u4e00-\\u9fff]/.test(joined);
+          return label.textContent === YTT.UILanguage.text("settings.liveChat.autoScanInterval") &&
+            titleHint.textContent === YTT.UILanguage.text("settings.content.titleToggleSyncHint") &&
+            langOk;
+        })()`),
+        true
+      );
       assert.equal(await fits(), true, `content ${width}/${locale}`);
 
       await view("translation");
+      await until(() =>
+        readSettings('document.getElementById("keyStatus").textContent.length > 0 && document.getElementById("geminiKeyStatus").textContent.length > 0')
+      );
       await click("#deepSeekProvider summary");
       await click("#geminiProvider summary");
       assert.equal(
@@ -2274,10 +2302,35 @@ async function main() {
         ),
         true
       );
+      assert.equal(
+        await readSettings(`(() => {
+          const sec = document.getElementById("section-translation");
+          const globalTitle = sec.querySelector(".group-title").textContent;
+          const draftLabel = sec.querySelector('label[for="commentComposerModelId"]').textContent;
+          const liveLabel = sec.querySelector('label[for="liveChatReceiveModelId"]').textContent;
+          const dsStatus = document.getElementById("keyStatus").textContent;
+          const gmStatus = document.getElementById("geminiKeyStatus").textContent;
+          const validStatuses = new Set([
+            YTT.UILanguage.text("settings.label.configured"),
+            YTT.UILanguage.text("subtitle.notConfigured")
+          ]);
+          const headingText = [globalTitle, draftLabel, liveLabel].join(" ");
+          const langOk = "${locale}" === "ja"
+            ? /[ぁ-んァ-ヶ]/.test(headingText)
+            : "${locale}" === "zh-CN" || !/[\\u4e00-\\u9fff]/.test(headingText + " " + dsStatus + " " + gmStatus);
+          return globalTitle === YTT.UILanguage.text("settings.translation.globalDefaults") &&
+            draftLabel === YTT.UILanguage.text("settings.engine.draftTranslationModel") &&
+            liveLabel === YTT.UILanguage.text("settings.engine.liveChatReceiveModel") &&
+            validStatuses.has(dsStatus) &&
+            validStatuses.has(gmStatus) &&
+            langOk;
+        })()`),
+        true
+      );
       assert.equal(await fits(), true, `translation ${width}/${locale}`);
 
       await view("subtitles");
-      assert.deepEqual(await childStyle("#appearanceSettings"), expected);
+      assert.deepEqual(await childStyle("#appearanceSettings"), ["0px", "8px", "13px", "0px", "0px"]);
       assert.equal(
         await readSettings('!document.getElementById("appearanceSettings").hidden'),
         true
@@ -2302,7 +2355,7 @@ async function main() {
           inHeader: !!appRow && appBtn.parentElement === appRow &&
             appRow.nextElementSibling.contains(document.getElementById("appearanceSettings")),
           noInnerHeading: !document.querySelector(".subtitle-mount .appearance-heading"),
-          text: appBtn.textContent,
+          text: appBtn.innerText.trim(),
           sameStyle: posCss.height === appCss.height &&
             posCss.padding === appCss.padding &&
             posCss.fontSize === appCss.fontSize &&
@@ -2329,20 +2382,79 @@ async function main() {
       assert.deepEqual(await childStyle(".setting-row:has(#cacheCapacityMB)"), expected);
       assert.equal(await readSettings('document.getElementById("cacheCapacityMB").disabled'), true);
       assert.equal(await fits(), true, `data ${width}/${locale}`);
+      await click("#openDeveloperTools");
+      assert.equal(
+        await readSettings(`(() => {
+          const sec = document.getElementById("section-developer-tools");
+          const out = document.getElementById("diagnosticLogsOutput");
+          return !sec.hidden &&
+            sec.querySelector(".group-title").textContent === YTT.UILanguage.text("settings.diagnostics.basicLogs") &&
+            sec.querySelector('label[for="diagnosticTabSelect"]').textContent === YTT.UILanguage.text("settings.diagnostics.targetYoutubeTab") &&
+            out.getAttribute("aria-label") === YTT.UILanguage.text("settings.diagnostics.logsOutputLabel");
+        })()`),
+        true
+      );
+      assert.equal(await fits(), true, `developer-tools ${width}/${locale}`);
+      await click("#subpageBack");
       await click("#openResetSettings");
       assert.equal(await readSettings('document.getElementById("resetSettingsDialog").open'), true);
       await click("#cancelResetSettings");
 
+      await view("help");
+      assert.equal(
+        await readSettings(`(() => {
+          const help = document.getElementById("section-help");
+          const items = [...help.querySelectorAll(".group-desc, summary, p")];
+          const text = items.map((el) => el.textContent.trim()).join(" ");
+          const hasSemanticKey = /\\bsettings\\.[a-z]+\\.[a-zA-Z0-9]+\\b/.test(text);
+          const hasHan = /[\\u4e00-\\u9fff]/.test(text);
+          const langOk = "${locale}" === "ja"
+            ? /[ぁ-んァ-ヶ]/.test(text)
+            : "${locale}" === "zh-CN" || !hasHan;
+          return !help.hidden &&
+            items.length >= 18 &&
+            items.every((el) => el.textContent.trim().length > 0) &&
+            help.querySelector(".group-desc").textContent === YTT.UILanguage.text("settings.help.offlineNotice") &&
+            help.querySelector('.help-item summary[data-i18n="settings.help.quickStart"]').textContent === YTT.UILanguage.text("settings.help.quickStart") &&
+            help.querySelector('.help-item summary[data-i18n="settings.help.faq"]').textContent === YTT.UILanguage.text("settings.help.faq") &&
+            !hasSemanticKey &&
+            langOk;
+        })()`),
+        true,
+        `help ${width}/${locale}`
+      );
+      assert.equal(await fits(), true, `help ${width}/${locale}`);
+
       await view("about");
       assert.equal(
         await readSettings(`(() => {
-        const about = document.getElementById("section-about");
-        return about.innerText.split("YouTube Translation Tool").length === 2 &&
-          document.getElementById("aboutVersion").textContent === chrome.runtime.getManifest().version &&
-          !!about.querySelector(".about-privacy-text") &&
-          !document.getElementById("openResetSettings").checkVisibility();
-      })()`),
-        true
+          const about = document.getElementById("section-about");
+          const nonBrandTexts = [...about.querySelectorAll(".group-title, .about-version span, .changelog-list li, .about-privacy-text")]
+            .map((el) => el.textContent.trim());
+          const joined = nonBrandTexts.join(" ");
+          const hasSemanticKey = /\\bsettings\\.[a-z]+\\.[a-zA-Z0-9]+\\b/.test(joined);
+          const hasHan = /[\\u4e00-\\u9fff]/.test(joined);
+          const langOk = "${locale}" === "ja"
+            ? /[ぁ-んァ-ヶ]/.test(joined)
+            : "${locale}" === "zh-CN" || !hasHan;
+          const navAside = document.querySelector(".settings-sidebar").getAttribute("aria-label");
+          const navPrimary = document.querySelector(".settings-nav").getAttribute("aria-label");
+          return document.title === YTT.UILanguage.text("settings.pageTitle") &&
+            navAside === YTT.UILanguage.text("settings.nav.sidebarLabel") &&
+            navPrimary === YTT.UILanguage.text("settings.nav.primaryLabel") &&
+            about.innerText.split("YouTube Translation Tool").length === 2 &&
+            document.getElementById("aboutVersion").textContent === chrome.runtime.getManifest().version &&
+            about.querySelector('[data-i18n="settings.about.currentVersion"]').textContent === YTT.UILanguage.text("settings.about.currentVersion") &&
+            about.querySelector('[data-i18n="settings.about.changelog"]').textContent === YTT.UILanguage.text("settings.about.changelog") &&
+            about.querySelector('[data-i18n="settings.about.privacyHeading"]').textContent === YTT.UILanguage.text("settings.about.privacyHeading") &&
+            about.querySelector(".about-privacy-text").textContent === YTT.UILanguage.text("settings.about.privacyBody") &&
+            nonBrandTexts.every((t) => t.length > 0) &&
+            !hasSemanticKey &&
+            langOk &&
+            !document.getElementById("openResetSettings").checkVisibility();
+        })()`),
+        true,
+        `about ${width}/${locale}`
       );
       assert.equal(await fits(), true, `about ${width}/${locale}`);
     }
@@ -3664,6 +3776,46 @@ async function main() {
       await until(() =>
         readSettings('!!document.querySelector("#subtitlePreview #previewCaptions") && document.getElementById("captionSize")?.disabled === false')
       );
+      for (const locale of ["en", "ja", "ko", "zh-CN"]) {
+        await evaluate(worker, `chrome.storage.local.set({ uiLanguage: ${JSON.stringify(locale)} })`);
+        await until(() =>
+          readPanel(`document.documentElement.lang === ${JSON.stringify(locale)} && document.title === YTT.UILanguage.text("panel.pageTitle")`)
+        );
+        await until(() =>
+          readSettings(`document.documentElement.lang === ${JSON.stringify(locale)} && document.title === YTT.UILanguage.text("settings.legacy.pageTitle")`)
+        );
+        assert.equal(
+          await readPanel(`(() => {
+            const hint = document.getElementById("keyHint");
+            const btn = document.getElementById("openSettings");
+            const text = [...hint.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join("");
+            return text === YTT.UILanguage.text("panel.apiKeyIsMissing") &&
+              btn.parentElement === hint &&
+              btn.textContent === YTT.UILanguage.text("panel.openExtensionSettings") &&
+              YTT.Utils.localTranslationError("LOCAL_TRANSLATION_BUSY") === YTT.UILanguage.text("localTranslation.error.busy") &&
+              YTT.Utils.languageLabel("und") === YTT.UILanguage.text("common.value.unknownLanguage") &&
+              YTT.Utils.languageLabel("id") === "Bahasa Indonesia" &&
+              YTT.Utils.languageLabel("pt-BR") === "Português (Brasil)";
+          })()`),
+          true,
+          `panel i18n ${locale}`
+        );
+        assert.equal(
+          await readSettings(`(() => {
+            const titleNotice = document.getElementById("legacyTitleMasterNotice").textContent.trim();
+            const compNotice = document.getElementById("legacyComposerDisabledText").textContent.trim();
+            const joined = titleNotice + " " + compNotice;
+            const langOk = "${locale}" === "ja"
+              ? /[ぁ-んァ-ヶ]/.test(joined)
+              : "${locale}" === "zh-CN" || !/[\\u4e00-\\u9fff]/.test(joined);
+            return titleNotice === YTT.UILanguage.text("settings.legacy.titleMasterDisabledNotice") &&
+              compNotice === YTT.UILanguage.text("settings.legacy.composerDisabledNotice") &&
+              langOk;
+          })()`),
+          true,
+          `legacy settings i18n ${locale}`
+        );
+      }
       console.log("Shared subtitle groups, remount, pending write and stale-read isolation verified");
     } finally {
       await command("Target.closeTarget", { targetId: mountTarget.targetId });

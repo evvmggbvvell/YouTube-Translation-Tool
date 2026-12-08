@@ -681,7 +681,7 @@
             summary.failed++;
           }
         } else {
-          const localError = YTT.Utils.localTranslationError(response?.code);
+          const localError = YTT.Utils.localTranslationError(response?.code, uiLanguage);
           if (localError) {
             summary.error = localError;
           }
@@ -975,7 +975,7 @@
         ? "unchanged"
         : "applied";
     }
-    return lookup ? undefined : YTT.Utils.localTranslationError(reply?.code) || "failed";
+    return lookup ? undefined : YTT.Utils.localTranslationError(reply?.code, uiLanguage) || "failed";
   }
 
   function reconcilePlaylistDescriptions() {
@@ -2462,7 +2462,7 @@
           setWaiting(null, "full-request-finished-without-result");
         }
         reconcile(false);
-        const outcome = YTT.Utils.localTranslationError(result?.code) || "error";
+        const outcome = YTT.Utils.localTranslationError(result?.code, uiLanguage) || "error";
         if (deferred) {
           intent?.onSettled?.(outcome);
         }
@@ -3185,7 +3185,7 @@
         return "unchanged";
       }
       if (!lookup) {
-        return YTT.Utils.localTranslationError(result?.code) || "error";
+        return YTT.Utils.localTranslationError(result?.code, uiLanguage) || "error";
       }
     } finally {
       if (current.title.job === job) {
@@ -3231,7 +3231,7 @@
         return "done";
       }
       if (!lookup) {
-        return YTT.Utils.localTranslationError(result?.code) || "error";
+        return YTT.Utils.localTranslationError(result?.code, uiLanguage) || "error";
       }
     } finally {
       if (current.body.job === job) {

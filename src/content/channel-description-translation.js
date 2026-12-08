@@ -438,7 +438,7 @@
       apply(current);
     } else {
       current.error =
-        YTT.Utils.localTranslationError(response?.code) ||
+        YTT.Utils.localTranslationError(response?.code, settings?.uiLanguage) ||
         (response?.code === Messages.EMPTY_API_KEY ? "channel.setUpApiKeyFirst" : "common.error.translationFailedRetry");
     }
     render(current);
@@ -972,7 +972,7 @@
           summary.failed++;
         }
       } else {
-        const localError = Utils.localTranslationError(response?.code);
+        const localError = Utils.localTranslationError(response?.code, settings?.uiLanguage);
         if (localError) {
           summary.error = localError;
         }

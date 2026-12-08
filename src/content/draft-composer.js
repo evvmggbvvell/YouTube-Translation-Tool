@@ -14,8 +14,8 @@
     [codes.TRANSLATION_OUTPUT_TRUNCATED]: "译文超出长度限制，请分段翻译。"
   };
 
-  function errorMessage(code) {
-    return YTT.Utils.localTranslationError(code) || errors[code] || "翻译失败，请重试。";
+  function errorMessage(code, locale) {
+    return YTT.Utils.localTranslationError(code, locale) || errors[code] || "翻译失败，请重试。";
   }
 
   const BLOCK_TAGS = new Set([

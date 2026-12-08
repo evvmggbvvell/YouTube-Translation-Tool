@@ -882,6 +882,112 @@ assert(
   const aboutHtml = settingsHtml.split('id="section-about"')[1].split("</section>")[0];
   assert.equal(aboutHtml.split("YouTube Translation Tool").length, 2);
   assert(!settingsHtml.includes(">Language</span>"));
+
+  // 10. Phase 3A (I18N-05 & I18N-14): 共享本地翻译错误提示四语、语言名称与安全回退
+  const utilsSource = fs.readFileSync(root + "src/shared/utils.js", "utf8");
+  const constantsSource = fs.readFileSync(root + "src/shared/constants.js", "utf8");
+  vm.runInNewContext(utilsSource, rt.sandbox);
+  const localCodes = [
+    ["LOCAL_TRANSLATION_BUSY", "localTranslation.error.busy"],
+    ["LOCAL_TRANSLATION_UNAVAILABLE", "localTranslation.error.unavailable"],
+    ["LOCAL_LANGUAGE_PAIR_UNAVAILABLE", "localTranslation.error.pairUnavailable"],
+    ["LOCAL_LANGUAGE_UNDETERMINED", "localTranslation.error.languageUndetermined"],
+    ["LOCAL_LANGUAGE_PACK_REQUIRED", "localTranslation.error.packRequired"],
+    ["LOCAL_LANGUAGE_PACK_DOWNLOADING", "localTranslation.error.packDownloading"]
+  ];
+  for (const [code, key] of localCodes) {
+    for (const lang of localeCodes) {
+      assert.equal(rt.sandbox.YTT.Utils.localTranslationError(code, lang), tFor(lang, key));
+    }
+  }
+  rt.sandbox.document.documentElement.lang = "en";
+  const initialLangAttr = rt.sandbox.document.documentElement.lang;
+  for (const lang of ["ja", "ko", "zh-CN", "en"]) {
+    assert.equal(rt.ui.setLocale(lang), lang);
+    assert.equal(rt.sandbox.document.documentElement.lang, initialLangAttr);
+    for (const [code, key] of localCodes) {
+      assert.equal(rt.sandbox.YTT.Utils.localTranslationError(code), tFor(lang, key));
+    }
+  }
+  assert.equal(rt.sandbox.YTT.Utils.localTranslationError(""), "");
+  assert.equal(rt.sandbox.YTT.Utils.localTranslationError(undefined), "");
+  assert.equal(rt.sandbox.YTT.Utils.localTranslationError("UNKNOWN_CODE"), "");
+  assert.equal(rt.sandbox.YTT.Utils.localTranslationError("NETWORK_ERROR"), "");
+
+  // 未加载语言包、加载失败及无 YTT.UILanguage（如 Service Worker）时的安全回退
+  const swOnlySandbox = { globalThis: null };
+  swOnlySandbox.globalThis = swOnlySandbox;
+  vm.runInNewContext(constantsSource, swOnlySandbox);
+  vm.runInNewContext(utilsSource, swOnlySandbox);
+  for (const [code, key] of localCodes) {
+    const msg = swOnlySandbox.YTT.Utils.localTranslationError(code);
+    assert(msg && !msg.includes(key) && !/[\u4e00-\u9fff]/.test(msg), `unsafe SW fallback for ${code}: ${msg}`);
+  }
+  assert.equal(swOnlySandbox.YTT.Utils.languageLabel("und"), "Unknown language");
+  assert.equal(swOnlySandbox.YTT.Utils.languageLabel(""), "Unknown language");
+  assert.equal(swOnlySandbox.YTT.Utils.languageLabel("id"), "Bahasa Indonesia");
+  assert.equal(swOnlySandbox.YTT.Utils.languageLabel("pt-BR"), "Português (Brasil)");
+  assert.equal(swOnlySandbox.YTT.Utils.languageLabel("xx"), "xx");
+
+  // UILanguage 已加载但未加载任何语言包或目标语言加载失败时的回退
+  const unloadedRt = createRuntime({
+    initialLanguage: "ko",
+    fetchHandler: () => Promise.reject(new Error("offline"))
+  });
+  vm.runInNewContext(utilsSource, unloadedRt.sandbox);
+  for (const [code, key] of localCodes) {
+    const pre = unloadedRt.sandbox.YTT.Utils.localTranslationError(code);
+    assert(pre && !pre.includes(key) && !/[\u4e00-\u9fff]/.test(pre));
+  }
+  await unloadedRt.ui.initialize();
+  assert.equal(unloadedRt.ui.status("ko"), "error");
+  assert.equal(unloadedRt.sandbox.YTT.Utils.localTranslationError("LOCAL_TRANSLATION_BUSY"), tFor("en", "localTranslation.error.busy"));
+  assert.equal(unloadedRt.sandbox.YTT.Utils.languageLabel("und"), "Unknown language");
+
+  // languageLabel（I18N-14）：地区变体、新增 id/vi/pt-BR、未知语言码安全回退与独立性
+  const lbl = rt.sandbox.YTT.Utils.languageLabel;
+  assert.equal(lbl("id"), "Bahasa Indonesia");
+  assert.equal(lbl("id-ID"), "Bahasa Indonesia");
+  assert.equal(lbl("vi"), "Tiếng Việt");
+  assert.equal(lbl("vi-VN"), "Tiếng Việt");
+  assert.equal(lbl("pt-BR"), "Português (Brasil)");
+  assert.equal(lbl("pt_BR"), "Português (Brasil)");
+  assert.equal(lbl("pt"), "Português");
+  assert.equal(lbl("pt-PT"), "Português");
+  assert.equal(lbl("zh-CN"), "简体中文");
+  assert.equal(lbl("zh-Hans-CN"), "简体中文");
+  assert.equal(lbl("zh-TW"), "繁體中文");
+  assert.equal(lbl("zh-Hant-TW"), "繁體中文");
+  assert.equal(lbl("zh"), "中文");
+  for (const targetCode of rt.sandbox.YTT.Constants.TARGET_LANGUAGES) {
+    const resolved = lbl(targetCode);
+    assert(resolved && resolved !== targetCode && resolved !== "Unknown language", `missing endonym for ${targetCode}`);
+  }
+  assert.equal(lbl("xx"), "xx");
+  assert.equal(lbl("th"), "th");
+  assert.equal(lbl("toString"), "toString");
+  assert.equal(lbl("constructor"), "constructor");
+  assert.equal(lbl("xx", "Custom Track"), "Custom Track");
+  assert.equal(lbl("und", "English (auto)"), "English (auto)");
+  for (const lang of localeCodes) {
+    rt.ui.setLocale(lang);
+    assert.equal(lbl("und"), tFor(lang, "common.value.unknownLanguage"));
+    assert.equal(lbl("unknown"), tFor(lang, "common.value.unknownLanguage"));
+    assert.equal(lbl(""), tFor(lang, "common.value.unknownLanguage"));
+    assert.equal(lbl(null), tFor(lang, "common.value.unknownLanguage"));
+    assert.equal(lbl(undefined), tFor(lang, "common.value.unknownLanguage"));
+    assert.equal(lbl("und", undefined, "ja"), tFor("ja", "common.value.unknownLanguage"));
+  }
+  // 界面语言与翻译目标语言及语言包注册严格独立
+  const targetsBefore = [...rt.sandbox.YTT.Constants.TARGET_LANGUAGES];
+  const defaultTargetBefore = rt.sandbox.YTT.Constants.DEFAULT_SETTINGS.targetLanguage;
+  assert.deepEqual(Object.keys(rt.sandbox.YTT.Constants.UI_LANGUAGES), ["zh-CN", "en", "ja", "ko"]);
+  rt.ui.setLocale("ja");
+  assert.deepEqual([...rt.sandbox.YTT.Constants.TARGET_LANGUAGES], targetsBefore);
+  assert.equal(rt.sandbox.YTT.Constants.DEFAULT_SETTINGS.targetLanguage, defaultTargetBefore);
+  assert.equal(lbl("en"), "English");
+  assert.equal(lbl("id"), "Bahasa Indonesia");
+
   console.log("UI source tests passed");
 })().catch((error) => {
   console.error(error);

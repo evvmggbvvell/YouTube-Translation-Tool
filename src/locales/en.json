@@ -508,5 +508,11 @@
   "settings.legacy.titleMasterDisabledNotice": "The title translation master switch was turned off in the new settings. Turn on either switch below to re-enable it.",
   "settings.legacy.composerDisabledNotice": "Draft translation was turned off in the new settings.",
   "panel.pageTitle": "YTT.PlayerPanel · YTT Subtitle Controls",
-  "panel.noVideoDetected": "No video detected on this page"
+  "panel.noVideoDetected": "No video detected on this page",
+  "localTranslation.error.busy": "Chrome on-device translation is busy. Try again later.",
+  "localTranslation.error.unavailable": "Chrome on-device translation is unavailable on this page.",
+  "localTranslation.error.pairUnavailable": "Chrome does not support this language pair.",
+  "localTranslation.error.languageUndetermined": "Could not reliably detect the source language.",
+  "localTranslation.error.packRequired": "Chrome on-device model is not ready. Open Manage language packs in extension settings.",
+  "localTranslation.error.packDownloading": "Chrome is preparing the on-device model. Try again later."
 }

@@ -1111,7 +1111,7 @@
         return;
       }
       if (!response?.ok || !response.translation?.trim()) {
-        setFeedback(errorMessage(response?.code));
+        setFeedback(errorMessage(response?.code, uiLanguage));
         return;
       }
 

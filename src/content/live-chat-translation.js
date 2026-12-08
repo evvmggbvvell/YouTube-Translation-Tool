@@ -116,6 +116,7 @@
     async (response) => {
       if (response?.ok) {
         await YTT.UILanguage?.load?.(response.uiLanguage);
+        YTT.UILanguage?.setLocale?.(response.uiLanguage);
         uiLanguage = response.uiLanguage;
         engine ??= response.engine;
       }
@@ -821,7 +822,7 @@
         }
         if (!response?.ok || !response.translation?.trim()) {
           operation = undefined;
-          feedback = errorMessage(response?.code);
+          feedback = errorMessage(response?.code, uiLanguage);
           render();
           return;
         }

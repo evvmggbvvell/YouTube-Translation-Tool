@@ -23,7 +23,16 @@
     "settings.apiKey.placeholder": "Enter API key",
     "panel.status.translatedProgress": "Translated {0} / {1}",
     "noun.translation": "Translation",
-    "externalSubtitles.deleteAllFailed": "Could not delete external subtitle files."
+    "externalSubtitles.deleteAllFailed": "Could not delete external subtitle files.",
+    "common.value.unknownLanguage": "Unknown language",
+    "localTranslation.error.busy": "Chrome on-device translation is busy. Try again later.",
+    "localTranslation.error.unavailable": "Chrome on-device translation is unavailable on this page.",
+    "localTranslation.error.pairUnavailable": "Chrome does not support this language pair.",
+    "localTranslation.error.languageUndetermined": "Could not reliably detect the source language.",
+    "localTranslation.error.packRequired":
+      "Chrome on-device model is not ready. Open Manage language packs in extension settings.",
+    "localTranslation.error.packDownloading":
+      "Chrome is preparing the on-device model. Try again later."
   });
 
   var SEMANTIC_KEY_PATTERN = /^[a-z][a-zA-Z0-9]*(?:\.[a-z][a-zA-Z0-9]*)+$/;
@@ -378,10 +387,16 @@
     return true;
   }
 
+  function setLocale(value) {
+    language = normalizeLocale(value);
+    return language;
+  }
+
   YTT.UILanguage = Object.freeze({
     languages: languages,
     text: text,
     textFor: textFor,
+    setLocale: setLocale,
     load: load,
     isLoaded: isLoaded,
     status: status,

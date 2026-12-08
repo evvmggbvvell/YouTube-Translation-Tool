@@ -127,23 +127,46 @@
       })
     };
   }
-  function localTranslationError(code) {
-    switch (code) {
-      case "LOCAL_TRANSLATION_BUSY":
-        return "Chrome 本地翻译繁忙，请稍后重试。";
-      case "LOCAL_TRANSLATION_UNAVAILABLE":
-        return "当前页面的 Chrome 本地翻译不可用。";
-      case "LOCAL_LANGUAGE_PAIR_UNAVAILABLE":
-        return "Chrome 不支持此语言对。";
-      case "LOCAL_LANGUAGE_UNDETERMINED":
-        return "无法可靠识别原文语言。";
-      case "LOCAL_LANGUAGE_PACK_REQUIRED":
-        return "Chrome 本地模型尚未就绪，请在扩展设置中打开「管理语言包」。";
-      case "LOCAL_LANGUAGE_PACK_DOWNLOADING":
-        return "Chrome 正在准备本地模型，请稍后重试。";
-      default:
-        return "";
+  var LOCAL_TRANSLATION_ERROR_KEYS = Object.freeze({
+    LOCAL_TRANSLATION_BUSY: "localTranslation.error.busy",
+    LOCAL_TRANSLATION_UNAVAILABLE: "localTranslation.error.unavailable",
+    LOCAL_LANGUAGE_PAIR_UNAVAILABLE: "localTranslation.error.pairUnavailable",
+    LOCAL_LANGUAGE_UNDETERMINED: "localTranslation.error.languageUndetermined",
+    LOCAL_LANGUAGE_PACK_REQUIRED: "localTranslation.error.packRequired",
+    LOCAL_LANGUAGE_PACK_DOWNLOADING: "localTranslation.error.packDownloading"
+  });
+  var LOCAL_TRANSLATION_ERROR_FALLBACKS = Object.freeze({
+    LOCAL_TRANSLATION_BUSY: "Chrome on-device translation is busy. Try again later.",
+    LOCAL_TRANSLATION_UNAVAILABLE: "Chrome on-device translation is unavailable on this page.",
+    LOCAL_LANGUAGE_PAIR_UNAVAILABLE: "Chrome does not support this language pair.",
+    LOCAL_LANGUAGE_UNDETERMINED: "Could not reliably detect the source language.",
+    LOCAL_LANGUAGE_PACK_REQUIRED:
+      "Chrome on-device model is not ready. Open Manage language packs in extension settings.",
+    LOCAL_LANGUAGE_PACK_DOWNLOADING: "Chrome is preparing the on-device model. Try again later."
+  });
+
+  function resolveUiText(key, locale, fallbackText) {
+    var ui = globalThis.YTT && globalThis.YTT.UILanguage;
+    var resolved = "";
+    if (ui) {
+      if (typeof locale === "string" && locale && typeof ui.textFor === "function") {
+        resolved = ui.textFor(locale, key);
+      } else if (typeof ui.text === "function") {
+        resolved = ui.text(key);
+      }
     }
+    return typeof resolved === "string" && resolved && resolved !== key ? resolved : fallbackText;
+  }
+
+  function localTranslationError(code, locale) {
+    if (typeof code !== "string" || !Object.hasOwn(LOCAL_TRANSLATION_ERROR_KEYS, code)) {
+      return "";
+    }
+    return resolveUiText(
+      LOCAL_TRANSLATION_ERROR_KEYS[code],
+      locale,
+      LOCAL_TRANSLATION_ERROR_FALLBACKS[code]
+    );
   }
 
   function normalizeLanguageCode(code) {
@@ -176,32 +199,57 @@
       String(seconds % 60).padStart(2, "0")
     );
   }
-  function languageLabel(code, fallback) {
-    var normalized = normalizeLanguageCode(code),
-      known = {
-        en: "English",
-        ko: "한국어",
-        ja: "日本語",
-        fr: "Français",
-        de: "Deutsch",
-        es: "Español",
-        it: "Italiano",
-        pt: "Português",
-        ru: "Русский",
-        ar: "العربية",
-        hi: "हिन्दी",
-        "zh-cn": "简体中文",
-        "zh-sg": "简体中文",
-        "zh-hans": "简体中文",
-        "zh-tw": "繁體中文",
-        "zh-hk": "繁體中文",
-        "zh-mo": "繁體中文",
-        "zh-hant": "繁體中文",
-        zh: "中文"
-      };
-    return (
-      known[normalized] || known[normalized.split("-")[0]] || String(fallback || code || "未知语言")
-    );
+  var KNOWN_LANGUAGE_LABELS = Object.freeze({
+    en: "English",
+    ko: "한국어",
+    ja: "日本語",
+    fr: "Français",
+    de: "Deutsch",
+    es: "Español",
+    it: "Italiano",
+    pt: "Português",
+    "pt-br": "Português (Brasil)",
+    ru: "Русский",
+    ar: "العربية",
+    hi: "हिन्दी",
+    id: "Bahasa Indonesia",
+    vi: "Tiếng Việt",
+    "zh-cn": "简体中文",
+    "zh-sg": "简体中文",
+    "zh-hans": "简体中文",
+    "zh-tw": "繁體中文",
+    "zh-hk": "繁體中文",
+    "zh-mo": "繁體中文",
+    "zh-hant": "繁體中文",
+    zh: "中文"
+  });
+
+  function languageLabel(code, fallback, locale) {
+    var normalized = normalizeLanguageCode(code);
+    if (normalized) {
+      if (Object.hasOwn(KNOWN_LANGUAGE_LABELS, normalized)) {
+        return KNOWN_LANGUAGE_LABELS[normalized];
+      }
+      var parts = normalized.split("-");
+      if (parts.length > 2) {
+        var twoPart = parts[0] + "-" + parts[1];
+        if (Object.hasOwn(KNOWN_LANGUAGE_LABELS, twoPart)) {
+          return KNOWN_LANGUAGE_LABELS[twoPart];
+        }
+      }
+      if (parts[0] && Object.hasOwn(KNOWN_LANGUAGE_LABELS, parts[0])) {
+        return KNOWN_LANGUAGE_LABELS[parts[0]];
+      }
+    }
+    var fallbackText = typeof fallback === "string" ? fallback.trim() : "";
+    if (fallbackText) {
+      return fallbackText;
+    }
+    var rawCode = typeof code === "string" ? code.trim() : "";
+    if (rawCode && normalized !== "und" && normalized !== "unknown") {
+      return rawCode;
+    }
+    return resolveUiText("common.value.unknownLanguage", locale, "Unknown language");
   }
 
   function communityRoute(url) {

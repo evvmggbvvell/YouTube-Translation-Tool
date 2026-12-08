@@ -319,6 +319,7 @@
     if (revision !== settingsRevision || pageSuspended) {
       return false;
     }
+    YTT.UILanguage?.setLocale?.(settings.uiLanguage);
     playerControls?.setUILanguage(settings.uiLanguage);
     var identityChanged =
       previous.modelId !== settings.modelId ||
