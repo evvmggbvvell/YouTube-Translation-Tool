@@ -40,7 +40,6 @@ assert(
     settingsHtml.indexOf('class="nav-divider"') < settingsHtml.indexOf('data-nav="help"')
 );
 [
-  "switchToLegacySettings",
   "openDeveloperTools",
   "resetButtonPosition",
   "testDeepSeekConnection",
@@ -160,6 +159,11 @@ assert(!manifest.includes("src/settings/settings.html") || !JSON.parse(manifest)
 // 旧版设置页保留完整布局、控件与返回新版入口
 assert(/id="apiKey"[^>]*type="password"/.test(legacyHtml));
 assert(legacyHtml.includes('id="switchToNewSettings"'));
+const activeLegacyHtml = legacyHtml.replace(/<!--[\s\S]*?-->/g, "");
+assert(activeLegacyHtml.includes('<meta http-equiv="refresh" content="0; url=settings.html" />'));
+assert(!/<script\b|<link\b/.test(activeLegacyHtml));
+assert(!activeLegacyHtml.replace(/<template>[\s\S]*<\/template>/, "").includes("<main"));
+assert(!/switchToLegacySettings|legacy-settings\.html/.test(settingsHtml + settings));
 assert(legacyHtml.includes('id="legacyTitleMasterNotice"'));
 assert(legacyHtml.includes('id="legacyComposerDisabledNotice"'));
 assert(legacyJs.includes('src/settings/settings.html'));

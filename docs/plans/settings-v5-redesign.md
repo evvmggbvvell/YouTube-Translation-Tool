@@ -64,6 +64,8 @@
 
 ## 5. 交接备注（切换 AI 时必填）
 
+- 2026-12-09 · 独立入口收尾已移除阶段 A 的旧版切换控件。后续视觉复核以只有标题和适用时显示的返回按钮的顶栏为准。
+
 - **已完成**：阶段 A（视觉骨架重构）全部源码、测试与文档已更新并通过 `bash scripts/verify-fast.sh`、静音 Chrome `--extension-entry-only` 与 `--player-subtitle-only`。
 - **当前阻塞 / 未验证项**：等待用户人工视觉验收阶段 A 后方可开启阶段 B；真实扩展界面人工视觉与四语实际渲染待用户确认。
 - **下一步最先看的文件**：确认阶段 A 验收通过后，对照本总规范第五、七、八章审阅 `src/settings/settings.html`、`src/settings/settings.js` 与 `src/shared/ui-language.js` 规划阶段 B。

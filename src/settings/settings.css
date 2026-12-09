@@ -329,25 +329,6 @@ html:has(.settings-page) {
   background: var(--settings-nav-hover);
 }
 
-.legacy-switch-btn {
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 400;
-  padding: 6px 10px;
-  margin-inline-end: -10px;
-  border-radius: var(--settings-radius);
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.legacy-switch-btn:hover {
-  color: var(--ink);
-  background: var(--settings-nav-hover);
-}
-
 .topbar-feedback {
   margin-bottom: 16px;
 }

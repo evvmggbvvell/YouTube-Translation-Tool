@@ -4,10 +4,15 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title data-i18n="settings.legacy.pageTitle">YTT.Settings · YouTube Translation Tool 旧版设置</title>
+    <meta http-equiv="refresh" content="0; url=settings.html" />
+    <!-- 旧版设置已停用。样式、界面与启动接线保留，供必要时回退。
     <link rel="stylesheet" href="../panel/panel.css" />
     <link rel="stylesheet" href="legacy-settings.css" />
+    -->
   </head>
   <body class="settings-page">
+    <!-- prettier-ignore -->
+    <template>
     <main class="settings-shell">
       <header class="legacy-settings-header">
         <h1 data-i18n="settings.general.youtubeTranslationToolSettings">YouTube Translation Tool 设置</h1>
@@ -420,6 +425,7 @@
         </div>
       </fieldset>
     </template>
+    <!-- 旧版页面的初始化与共享脚本加载仅在回退时启用。
     <script src="../shared/constants.js"></script>
     <script src="../shared/settings-writes.js"></script>
     <script src="../shared/messages.js"></script>
@@ -432,5 +438,7 @@
     <script src="subtitle-font-manager.js"></script>
     <script src="../panel/panel.js"></script>
     <script src="legacy-settings.js"></script>
+    -->
+    </template>
   </body>
 </html>

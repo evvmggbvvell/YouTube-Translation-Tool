@@ -55,7 +55,6 @@
   const sections = [...document.querySelectorAll(".settings-section[data-section]")];
   const pageTitle = document.getElementById("pageTitle");
   const subpageBack = document.getElementById("subpageBack");
-  const switchToLegacySettings = document.getElementById("switchToLegacySettings");
   const feedback = document.getElementById("settingsFeedback");
 
   const uiLanguage = document.getElementById("uiLanguage");
@@ -279,16 +278,6 @@
     showView(SUBPAGE_PARENTS[activeView] || "general");
   });
   openDeveloperTools.addEventListener("click", () => showView("developer-tools"));
-
-  switchToLegacySettings.addEventListener("click", async () => {
-    subtitlePanelHandle?.flushPosition?.();
-    while (composerPromptEdit?.revision === resetRevision) {
-      if ((await flushComposerPrompt()) === false) {
-        return;
-      }
-    }
-    window.location.replace(chrome.runtime.getURL("src/settings/legacy-settings.html"));
-  });
 
   Object.entries(locale.languages).forEach(function ([code, label]) {
     uiLanguage.add(new Option(label, code));

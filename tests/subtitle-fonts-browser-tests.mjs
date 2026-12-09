@@ -597,15 +597,8 @@ export async function testPhase4FontManagement({
     assert.equal(await readWorker(`YTT.SubtitleFontStore.has(${JSON.stringify(other)})`), true);
     assert.equal(await readWorker("subtitlePreviewNetworkRequests"), 0);
 
-    await command(
-      "Page.navigate",
-      { url: origin + "/src/settings/legacy-settings.html" },
-      settings
-    );
-    await until(() => read('!!document.querySelector(".ytt-font-choice legend button")'));
-    assert.equal(await read('document.getElementById("yttFontManagerToggle")'), null);
     console.log(
-      "Phase 4 fonts: hierarchy, mocked download feedback, import, rename, delete confirmation, preview/player fallback, reset and legacy passed"
+      "Phase 4 fonts: hierarchy, mocked download feedback, import, rename, delete confirmation, preview/player fallback, and reset passed"
     );
   } finally {
     await command("Target.closeTarget", { targetId });

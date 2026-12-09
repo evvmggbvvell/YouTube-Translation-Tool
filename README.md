@@ -6,7 +6,7 @@ YTT（YouTube Translation Tool）是 YouTube 的 Manifest V3 扩展，支持 Chr
 
 1. 打开 Chrome 的 `chrome://extensions`，开启「开发者模式」。
 2. 点击「加载已解压的扩展程序」，选择包含 `manifest.json` 的项目根目录。
-3. 点击工具栏的 YTT 图标，打开独立设置页。已打开的设置页会被聚焦。按翻译场景选择 DeepSeek、Gemini 或 Chrome 本地翻译。
+3. 点击工具栏的 YTT 图标、Chrome 扩展管理页的「扩展选项」或播放器字幕面板中的「打开扩展设置」，均可进入新版独立设置页。工具栏和播放器入口会聚焦已打开的设置页。旧设置地址会在当前标签页转到新版。按翻译场景选择 DeepSeek、Gemini 或 Chrome 本地翻译。
 4. 在新版「翻译服务 → 翻译服务商」展开 DeepSeek 或 Google Gemini 以管理 API Key 和连接测试。「Chrome 本地翻译」默认展开，可通过「管理语言包」打开 Chrome 原生管理页面。
 5. 在新版「数据与管理」页底部选择「恢复默认设置」，可一次恢复普通偏好，保留 API Key、翻译缓存、缓存管理设置和已导入的数据。
 5. 刷新已打开的 YouTube 页面。字幕通过播放器控制条的翻译按钮配置，页面内容通过悬浮翻译按钮操作。直播聊天接收翻译由聊天室顶部控件控制。
@@ -76,7 +76,7 @@ YTT_CHROME_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
 | --- | --- |
 | `YTT.Content` | YouTube 主页面 Console 中，选择 `top` 下的 `YTT` 隔离上下文。快照显示 `world: "ISOLATED"` 和 `isTopLevel: true`。 |
 | `YTT.LiveChat` / `YTT.ChatReplay` | 在原生 `live_chat` / `live_chat_replay` 文档项下选 `YTT`。独立聊天窗口则在自身的 `top` 下选 `YTT`。 |
-| `YTT.Settings` | 在独立设置标签页打开 DevTools，选择默认的 `top`。路径为 `/src/settings/settings.html` 或 `/src/settings/legacy-settings.html`。 |
+| `YTT.Settings` | 在独立设置标签页打开 DevTools，选择默认的 `top`。路径为 `/src/settings/settings.html`。 |
 | `YTT.Worker` | 打开 `chrome://extensions`，开启开发者模式，点击 YTT 的 Service Worker 检查链接。 |
 | `YTT.MainBridge` | 在 YouTube 主页面选择默认的 `top`，于 Sources 查找 `src/injected/page-bridge.js`。该世界沿用现有页面桥边界。 |
 | `YTT.Unsupported` | 诊断表明当前注入文档或 SPA 路由的 `supported` 为 `false`。 |

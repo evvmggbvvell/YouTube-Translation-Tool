@@ -893,7 +893,7 @@ async function testTwelveInterfaceLanguages({ page, worker, origin, targetId, re
     return { get, session };
   };
   const modern = await openSettings("settings");
-  const legacy = await openSettings("legacy-settings");
+  const redirected = await openSettings("legacy-settings");
   const options =
     '[...document.getElementById("uiLanguage").options].map(({ value, text }) => [value,text])';
   const expectedOptions = [
@@ -911,7 +911,7 @@ async function testTwelveInterfaceLanguages({ page, worker, origin, targetId, re
     ["hi", "हिन्दी"]
   ];
   assert.deepEqual(await modern.get(options), expectedOptions);
-  assert.deepEqual(await legacy.get(options), expectedOptions);
+  assert.deepEqual(await redirected.get(options), expectedOptions);
   assert.deepEqual(
     await modern.get("Object.keys(YTT.UILanguage.languages).filter(YTT.UILanguage.isLoaded)"),
     ["en"]
@@ -965,7 +965,7 @@ async function testTwelveInterfaceLanguages({ page, worker, origin, targetId, re
     await select(code);
     await Promise.all([
       expectRoot(modern.get, code),
-      expectRoot(legacy.get, code),
+      expectRoot(redirected.get, code),
       expectRoot(panel, code),
       expectText(modern.get, "settings.general.interfaceLanguage", bundle),
       expectText(panel, "player.controls.subtitleTranslation", bundle),
@@ -974,7 +974,7 @@ async function testTwelveInterfaceLanguages({ page, worker, origin, targetId, re
           (await getButton())?.label === bundle["pageTranslation.action.translateTitlesAndComments"]
       )
     ]);
-    assert.equal(await legacy.get('document.getElementById("uiLanguage").value'), code);
+    assert.equal(await redirected.get('document.getElementById("uiLanguage").value'), code);
     assert.equal(await isolated(`YTT.UILanguage.isLoaded(${JSON.stringify(code)})`), true);
     if (code === "ar") {
       assert.equal(
@@ -1925,6 +1925,10 @@ async function main() {
     );
     const settings = await attach(settingsTarget.targetId);
     await until(() => evaluate(settings, '!document.getElementById("modelId").disabled'));
+    if (process.argv.includes("--settings-entry-retirement-only")) {
+      await testSettingsEntryRetirement(settings, settingsUrl, tabId, ids, source);
+      return;
+    }
     await command(
       "Emulation.setDeviceMetricsOverride",
       { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false },
@@ -1946,7 +1950,6 @@ async function main() {
         const topbar = document.querySelector(".settings-topbar");
         const firstCard = document.querySelector("#section-general .setting-card");
         const titleEl = document.getElementById("pageTitle");
-        const legacyBtn = document.getElementById("switchToLegacySettings");
         const rootStyle = getComputedStyle(document.documentElement);
         const accent = rootStyle.getPropertyValue("--accent").trim().toLowerCase();
         const canvasBg = rootStyle.getPropertyValue("--settings-bg").trim().toLowerCase();
@@ -1960,7 +1963,6 @@ async function main() {
         const topbarRect = topbar.getBoundingClientRect();
         const cardRect = firstCard.getBoundingClientRect();
         const titleRect = titleEl.getBoundingClientRect();
-        const legacyRect = legacyBtn.getBoundingClientRect();
         return {
           appWidth: Math.round(app.getBoundingClientRect().width),
           innerWidth: window.innerWidth,
@@ -1972,8 +1974,6 @@ async function main() {
           cardLeft: Math.round(cardRect.left),
           cardRight: Math.round(cardRect.right),
           titleLeft: Math.round(titleRect.left),
-          legacyRight: Math.round(legacyRect.right),
-          titleSameRow: Math.abs(titleRect.top - legacyRect.top) < 20,
           navIcons: document.querySelectorAll(".nav-item .nav-icon").length,
           reservedCount: document.querySelectorAll(".is-reserved, .reserved-badge").length,
           themeSelectCount: document.querySelectorAll('input[name="uiTheme"], #uiTheme').length,
@@ -2010,8 +2010,6 @@ async function main() {
     assert.equal(layoutAudit.topbarLeft, layoutAudit.cardLeft);
     assert.equal(layoutAudit.topbarRight, layoutAudit.cardRight);
     assert.equal(layoutAudit.titleLeft, layoutAudit.cardLeft);
-    assert(Math.abs(layoutAudit.legacyRight - layoutAudit.cardRight) <= 10);
-    assert.equal(layoutAudit.titleSameRow, true);
     assert.equal(layoutAudit.reservedCount, 0);
     assert.equal(layoutAudit.themeSelectCount, 0);
     assert.equal(layoutAudit.staticThemeText, undefined);
@@ -2333,62 +2331,99 @@ async function main() {
       { width: 600, height: 800, deviceScaleFactor: 1, mobile: false },
       settings
     );
-    const narrowAudit = await evaluate(
-      settings,
-      `(() => {
-        const titleRect = document.getElementById("pageTitle").getBoundingClientRect();
-        const legacyRect = document.getElementById("switchToLegacySettings").getBoundingClientRect();
-        const overlap = !(
-          titleRect.right <= legacyRect.left ||
-          legacyRect.right <= titleRect.left ||
-          titleRect.bottom <= legacyRect.top ||
-          legacyRect.bottom <= titleRect.top
-        );
-        return {
-          scrollWidth: document.documentElement.scrollWidth,
-          innerWidth: window.innerWidth,
-          overlap
-        };
-      })()`
+    assert.equal(
+      await evaluate(
+        settings,
+        `document.documentElement.scrollWidth <= innerWidth &&
+      !document.querySelector("#switchToLegacySettings, .topbar-actions")`
+      ),
+      true
     );
-    assert(narrowAudit.scrollWidth <= narrowAudit.innerWidth, JSON.stringify(narrowAudit));
-    assert.equal(narrowAudit.overlap, false);
     await command("Emulation.clearDeviceMetricsOverride", {}, settings);
 
-    // 验证同一标签页内双向切换新旧版设置且不丢失配置
-    await evaluate(settings, 'document.getElementById("switchToLegacySettings").click(); true');
+    console.log("Extension settings coalescing, focus and native Chrome language-pack link passed");
+  }
+  async function testSettingsEntryRetirement(settings, settingsUrl, tabId, ids, source) {
+    assert.equal(
+      await evaluate(
+        settings,
+        '!document.querySelector("#switchToLegacySettings, .topbar-actions")'
+      ),
+      true
+    );
+    const { identifier } = await command(
+      "Page.addScriptToEvaluateOnNewDocument",
+      {
+        source: `if (location.pathname.endsWith("/legacy-settings.html")) {
+        document.addEventListener("DOMContentLoaded", () => {
+          sessionStorage.setItem("legacySettingsProbe", JSON.stringify({
+            initialized: !!globalThis.YTT,
+            activeUi: !!document.querySelector("main, script[src], link[rel=stylesheet]")
+          }));
+        }, { once: true });
+      }`
+      },
+      settings
+    );
     const legacyUrl = settingsUrl.replace("settings.html", "legacy-settings.html");
-    await until(async () =>
-      (await command("Target.getTargets")).targetInfos.find((target) => target.url === legacyUrl)
-    );
+    await command("Page.navigate", { url: legacyUrl }, settings);
     await until(() =>
-      evaluate(settings, 'Boolean(document.getElementById("switchToNewSettings"))')
+      evaluate(
+        settings,
+        `location.href === ${JSON.stringify(settingsUrl)} &&
+      document.getElementById("modelId")?.disabled === false &&
+      sessionStorage.getItem("legacySettingsProbe") !== null`
+      )
     );
-    await until(() => evaluate(settings, 'Boolean(document.getElementById("subtitlePreview"))'));
+    assert.deepEqual(
+      await evaluate(settings, 'JSON.parse(sessionStorage.getItem("legacySettingsProbe"))'),
+      {
+        initialized: false,
+        activeUi: false
+      }
+    );
+    await command("Page.removeScriptToEvaluateOnNewDocument", { identifier }, settings);
+    assert.deepEqual(await ids(), [tabId]);
+
     await evaluate(
       settings,
       `(() => {
-      const appearance = document.getElementById("customAppearance");
-      if (!appearance.checked) {
-        appearance.click();
-      }
+      const theme = document.getElementById("uiTheme");
+      theme.value = "dark";
+      theme.dispatchEvent(new Event("change"));
       return true;
     })()`
     );
     await until(() =>
+      evaluate(worker, 'chrome.storage.local.get("uiTheme").then(v => v.uiTheme === "dark")')
+    );
+    await command("Page.reload", {}, settings);
+    await until(() => evaluate(settings, 'document.getElementById("uiTheme")?.value === "dark"'));
+
+    await command("Target.activateTarget", source);
+    await evaluate(worker, "chrome.runtime.openOptionsPage()");
+    assert.deepEqual(await ids(), [tabId]);
+
+    await evaluate(worker, 'chrome.storage.local.set({ modelId: "deepseek-flash" })');
+    await command("Page.navigate", { url: youtube + watch }, page);
+    await until(() => read('!!document.querySelector("#primary")'));
+    await read(`document.querySelector("#primary").insertAdjacentHTML("afterbegin",
+      '<div id="movie_player" style="position:relative;width:680px;height:410px"><video muted></video><div class="ytp-chrome-bottom"></div></div>');
+      document.dispatchEvent(new Event("yst-toggle-settings-panel")); true`);
+    await until(() => read('document.querySelector("video")?.muted === true'));
+    const panel = await playerPanelWorld(page, origin);
+    await until(() => panel('document.getElementById("keyHint")?.hidden === false'));
+    await command("Target.activateTarget", { targetId });
+    await panel('document.getElementById("openSettings").click(); true');
+    await until(() =>
       evaluate(
-        settings,
-        'Boolean(document.getElementById("subtitlePreview")?.getBoundingClientRect().height)'
+        worker,
+        `chrome.tabs.query({active:true,currentWindow:true})
+      .then(([tab]) => tab.id === ${tabId})`
       )
     );
-    await evaluate(settings, 'document.getElementById("switchToNewSettings").click(); true');
-    await until(async () =>
-      (await command("Target.getTargets")).targetInfos.find((target) => target.url === settingsUrl)
-    );
-    await until(() =>
-      evaluate(settings, 'Boolean(document.getElementById("switchToLegacySettings"))')
-    );
-    console.log("Extension settings coalescing, focus and native Chrome language-pack link passed");
+    assert.deepEqual(await ids(), [tabId]);
+    console.log("Settings options, focus, persistence, legacy redirect and player entry passed");
   }
   if (process.argv.includes("--extension-entry-only")) {
     await testExtensionEntry();
@@ -2513,6 +2548,10 @@ async function main() {
     );
   };
   await command("Fetch.enable", { patterns: [{ urlPattern: youtube + "/*" }] }, page);
+  if (process.argv.includes("--settings-entry-retirement-only")) {
+    await testExtensionEntry();
+    return;
+  }
   if (process.argv.includes("--twelve-interface-languages-only")) {
     await testTwelveInterfaceLanguages({ page, worker, origin, targetId, read });
     return;
@@ -4134,18 +4173,12 @@ async function main() {
     await store({ commentComposerModelId: "deepseek-flash" });
     await until(async () => (await snapshot()).disabled === false);
     await holdSettingsLock();
-    await readSettings(draft("离开新版前的最后输入"));
-    await readSettings(`document.querySelector('[data-nav="general"]').click();
-      document.getElementById("switchToLegacySettings").click(); true`);
+    await readSettings(draft("切换设置分区前的最后输入"));
+    await readSettings(`document.querySelector('[data-nav="general"]').click(); true`);
     assert.equal(await readSettings("location.pathname"), "/src/settings/settings.html");
     await releaseSettingsLock();
-    await expectStoredPrompt("离开新版前的最后输入");
-    await until(() => readSettings('location.pathname === "/src/settings/legacy-settings.html"'));
+    await expectStoredPrompt("切换设置分区前的最后输入");
     if (settings2A) {
-      await until(() => readSettings('document.getElementById("modelId")?.disabled === false'));
-      await readSettings('document.getElementById("switchToNewSettings").click(); true');
-      await until(() => readSettings('location.pathname === "/src/settings/settings.html"'));
-      await until(() => readSettings('document.getElementById("modelId")?.disabled === false'));
       assert.equal(await workerRead("modelFixtureRequests"), 0);
     }
     console.log(
@@ -4355,18 +4388,25 @@ async function main() {
         chrome.runtime.sendMessage = send;
         return { tokenLabel, ignoredOldRead, writes };
       })()`);
-      assert.deepEqual(result, { tokenLabel: "智能分段省流", ignoredOldRead: true, writes: [{ positionX: 51 }] });
-      await command("Page.navigate", { url: origin + "/src/settings/legacy-settings.html" }, mountPage);
-      await until(() =>
-        readSettings('!!document.querySelector("#subtitlePreview #previewCaptions") && document.getElementById("captionSize")?.disabled === false')
-      );
+      assert.deepEqual(result, {
+        tokenLabel: "智能分段省流",
+        ignoredOldRead: true,
+        writes: [{ positionX: 51 }]
+      });
       for (const locale of ["en", "ja", "ko", "zh-CN"]) {
-        await evaluate(worker, `chrome.storage.local.set({ uiLanguage: ${JSON.stringify(locale)} })`);
-        await until(() =>
-          readPanel(`document.documentElement.lang === ${JSON.stringify(locale)} && document.title === YTT.UILanguage.text("panel.pageTitle")`)
+        await evaluate(
+          worker,
+          `chrome.storage.local.set({ uiLanguage: ${JSON.stringify(locale)} })`
         );
         await until(() =>
-          readSettings(`document.documentElement.lang === ${JSON.stringify(locale)} && document.title === YTT.UILanguage.text("settings.legacy.pageTitle")`)
+          readPanel(
+            `document.documentElement.lang === ${JSON.stringify(locale)} && document.title === YTT.UILanguage.text("panel.pageTitle")`
+          )
+        );
+        await until(() =>
+          readSettings(
+            `document.documentElement.lang === ${JSON.stringify(locale)} && document.title === YTT.UILanguage.text("settings.pageTitle")`
+          )
         );
         assert.equal(
           await readPanel(`(() => {
@@ -4383,21 +4423,6 @@ async function main() {
           })()`),
           true,
           `panel i18n ${locale}`
-        );
-        assert.equal(
-          await readSettings(`(() => {
-            const titleNotice = document.getElementById("legacyTitleMasterNotice").textContent.trim();
-            const compNotice = document.getElementById("legacyComposerDisabledText").textContent.trim();
-            const joined = titleNotice + " " + compNotice;
-            const langOk = "${locale}" === "ja"
-              ? /[ぁ-んァ-ヶ]/.test(joined)
-              : "${locale}" === "zh-CN" || !/[\\u4e00-\\u9fff]/.test(joined);
-            return titleNotice === YTT.UILanguage.text("settings.legacy.titleMasterDisabledNotice") &&
-              compNotice === YTT.UILanguage.text("settings.legacy.composerDisabledNotice") &&
-              langOk;
-          })()`),
-          true,
-          `legacy settings i18n ${locale}`
         );
       }
       console.log("Shared subtitle groups, remount, pending write and stale-read isolation verified");

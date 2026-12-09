@@ -262,7 +262,7 @@ export async function testDebugContext({
     const settings = await attach(settingsId);
     const result = await until(() => evaluate(settings, "globalThis.YTT?.debug?.context?.()"));
     assert.equal(result.name, "YTT.Settings");
-    assert.equal(result.path, "/src/settings/" + filename);
+    assert.equal(result.path, "/src/settings/settings.html");
     assert.equal(result.isTopLevel, true);
     assert.match(await evaluate(settings, "document.title"), /^YTT\.Settings/);
   }

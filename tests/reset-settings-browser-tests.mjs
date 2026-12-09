@@ -263,7 +263,7 @@ export async function testResetSettings({
     return;
   }
 
-  const [modern, legacy] = await Promise.all([open("settings"), open("legacy-settings")]);
+  const [modern, mirror] = await Promise.all([open("settings"), open("settings")]);
   await command(
     "Emulation.setEmulatedMedia",
     {
@@ -307,7 +307,7 @@ export async function testResetSettings({
   const panel = await playerPanelWorld(page, origin);
   await until(() => panel('document.getElementById("enabled")?.disabled === false'));
   assert.equal(await panel('document.getElementById("enabled").checked'), false);
-  for (const read of [legacy.read, panel, content]) {
+  for (const read of [panel, content]) {
     assert.equal(
       await read(
         'chrome.runtime.sendMessage({ type: "RESET_DEFAULT_SETTINGS" }).catch(() => null)'
@@ -425,7 +425,7 @@ export async function testResetSettings({
   );
   await until(() => panel("Boolean(resetPanelReply?.stale)"));
   await until(() =>
-    legacy.read(`document.getElementById("targetLanguage").value === ${targetLiteral}`)
+    mirror.read(`document.getElementById("targetLanguage").value === ${targetLiteral}`)
   );
   await until(() =>
     panel(
