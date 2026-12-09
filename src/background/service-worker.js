@@ -2319,8 +2319,8 @@ chrome.runtime.onInstalled.addListener((details) => {
   }
   return Promise.all([
     migration,
-    YTT.BackgroundSettings.initializeInstalledUILanguage().catch(() => {
-      console.warn("YTT could not initialize the interface language");
+    YTT.BackgroundSettings.initializeInstalledLanguages().catch(() => {
+      console.warn("YTT could not initialize the language preferences");
     })
   ]);
 });

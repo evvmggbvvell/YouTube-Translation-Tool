@@ -1726,6 +1726,7 @@ test("reset authorization, storage boundary, failure results, and late editor wr
     composerCustomPrompt: constants.DEFAULT_COMPOSER_CUSTOM_PROMPT,
     subtitleAppearance: { ...YTT.SubtitleAppearance.defaults }
   };
+  defaults.targetLanguage = "en";
   delete defaults.commentTargetLanguage;
   delete defaults.liveChatTargetLanguage;
   const changed = Object.fromEntries(
@@ -1843,48 +1844,81 @@ test("reset authorization, storage boundary, failure results, and late editor wr
   }
 });
 
-test("only a fresh install initializes the interface language and preserves saved preferences", async () => {
+test("install matches language preferences independently, with no rematching on update or startup", async () => {
   const old = { ...values };
+  const oldBrowserLanguage = browserLanguage;
   const install = (reason) =>
     Promise.all(installedListeners.map((listener) => listener({ reason })));
   try {
-    values.targetLanguage = "ja";
     values.commentComposerTargetLanguage = "ko";
     values.chatComposerTargetLanguage = "en";
-    for (const [locale, expected] of [
+    for (const [locale, ui, target = ui] of [
+      ["zh", "zh-CN"],
       ["zh-CN", "zh-CN"],
       ["zh-SG", "zh-CN"],
-      ["zh-Hans", "zh-CN"],
-      ["en-GB", "en"],
+      ["zh-Hans-HK", "zh-CN"],
+      ["zh-Hant-CN", "zh-TW"],
+      ["zh-TW", "zh-TW"],
+      ["zh-HK", "zh-TW"],
+      ["zh-MO", "zh-TW"],
+      ["EN_gb", "en"],
       ["ja-JP", "ja"],
       ["ko-KR", "ko"],
-      ["fr-FR", "en"],
-      ["zh-TW", "en"],
-      ["zh-Hant-CN", "en"]
+      ["de-AT", "de"],
+      ["fr-CA", "fr"],
+      ["es-419", "es"],
+      ["pt-BR", "pt-BR", "pt"],
+      ["pt-PT", "pt-BR", "pt"],
+      ["ru-RU", "ru"],
+      ["ar-SA", "ar"],
+      ["hi-IN", "hi"],
+      ["it-IT", "en", "it"],
+      ["nl-NL", "en"],
+      ["", "en"]
     ]) {
       delete values.uiLanguage;
+      delete values.targetLanguage;
       browserLanguage = locale;
       await install("install");
-      assert.equal(values.uiLanguage, expected, locale);
+      assert.equal(values.uiLanguage, ui, locale);
+      assert.equal(values.targetLanguage, target, locale);
     }
-    browserLanguage = "en-US";
+    browserLanguage = "pt-BR";
     values.uiLanguage = "ko";
+    values.targetLanguage = "invalid";
     await install("install");
     assert.equal(values.uiLanguage, "ko");
+    assert.equal(values.targetLanguage, "pt");
+    delete values.uiLanguage;
+    values.targetLanguage = "ja";
+    await install("install");
+    assert.equal(values.uiLanguage, "pt-BR");
+    assert.equal(values.targetLanguage, "ja");
+
+    browserLanguage = "ar-EG";
     for (const preference of ["ja", "invalid", undefined]) {
       if (preference === undefined) {
         delete values.uiLanguage;
+        delete values.targetLanguage;
       } else {
         values.uiLanguage = preference;
+        values.targetLanguage = preference;
       }
       await install("update");
       await Promise.all(startupListeners.map((listener) => listener()));
       assert.equal(values.uiLanguage, preference);
+      assert.equal(values.targetLanguage, preference);
     }
-    assert.equal(values.targetLanguage, "ja");
     assert.equal(values.commentComposerTargetLanguage, "ko");
     assert.equal(values.chatComposerTargetLanguage, "en");
+
+    values.uiLanguage = "fr";
+    browserLanguage = "it-IT";
+    await answered({ type: YTT.Messages.RESET_DEFAULT_SETTINGS }, settings, { ok: true });
+    assert.equal(values.uiLanguage, "fr");
+    assert.equal(values.targetLanguage, "it");
   } finally {
+    browserLanguage = oldBrowserLanguage;
     for (const key of Object.keys(values)) {
       delete values[key];
     }

@@ -51,21 +51,51 @@
     return resetRevision ? { resetRevision } : {};
   }
 
-  function initializeInstalledUILanguage() {
+  function browserLanguageDefaults() {
+    const { UI_LANGUAGES, TARGET_LANGUAGES } = YTT.Constants;
+    let locale;
+    try {
+      const value = chrome.i18n.getUILanguage().trim().replaceAll("_", "-");
+      locale = new Intl.Locale(value);
+    } catch {
+      return { uiLanguage: "en", targetLanguage: "en" };
+    }
+    const { baseName, language, region, script } = locale;
+    let candidate = language;
+    if (language === "zh") {
+      const traditional =
+        script === "Hant" || (script !== "Hans" && ["TW", "HK", "MO"].includes(region));
+      candidate = traditional ? "zh-TW" : "zh-CN";
+    }
+    const interfaceCandidate = language === "pt" ? "pt-BR" : candidate;
+    return {
+      uiLanguage: Object.hasOwn(UI_LANGUAGES, baseName)
+        ? baseName
+        : Object.hasOwn(UI_LANGUAGES, interfaceCandidate)
+          ? interfaceCandidate
+          : "en",
+      targetLanguage: TARGET_LANGUAGES.includes(baseName)
+        ? baseName
+        : TARGET_LANGUAGES.includes(candidate)
+          ? candidate
+          : "en"
+    };
+  }
+
+  function initializeInstalledLanguages() {
     return YTT.SettingsWrites.run(async () => {
-      const { uiLanguage } = await chrome.storage.local.get("uiLanguage");
-      if (Object.hasOwn(YTT.Constants.UI_LANGUAGES, uiLanguage)) {
-        return;
+      const stored = await chrome.storage.local.get(["uiLanguage", "targetLanguage"]);
+      const defaults = browserLanguageDefaults();
+      const updates = {};
+      if (!Object.hasOwn(YTT.Constants.UI_LANGUAGES, stored.uiLanguage)) {
+        updates.uiLanguage = defaults.uiLanguage;
       }
-      const [language, ...subtags] = chrome.i18n.getUILanguage().toLowerCase().split("-");
-      const simplified =
-        language === "zh" &&
-        !subtags.includes("hant") &&
-        (subtags.includes("hans") || ["cn", "sg"].includes(subtags[0]));
-      const supported = ["en", "ja", "ko"].includes(language);
-      await chrome.storage.local.set({
-        uiLanguage: simplified ? "zh-CN" : supported ? language : "en"
-      });
+      if (!YTT.Constants.TARGET_LANGUAGES.includes(stored.targetLanguage)) {
+        updates.targetLanguage = defaults.targetLanguage;
+      }
+      if (Object.keys(updates).length) {
+        await chrome.storage.local.set(updates);
+      }
     });
   }
 
@@ -74,6 +104,7 @@
     const appearance = YTT.SubtitleAppearance;
     return {
       ...normalizeSettings(c.DEFAULT_SETTINGS),
+      targetLanguage: browserLanguageDefaults().targetLanguage,
       advancedMode: c.DEFAULT_SETTINGS_UI_PREFERENCES.advancedMode,
       developerMode: c.DEFAULT_SETTINGS_UI_PREFERENCES.developerMode,
       settingsPageWidth: c.DEFAULT_SETTINGS_UI_PREFERENCES.settingsPageWidth,
@@ -139,7 +170,7 @@
     getSettings,
     getLiveChatSettings,
     revisionField,
-    initializeInstalledUILanguage,
+    initializeInstalledLanguages,
     resetDefaults
   });
 })();

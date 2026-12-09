@@ -24,6 +24,11 @@ export async function testResetSettings({
     return { tab, read, targetId };
   };
   const work = (source) => evaluate(worker, source);
+  const readInstalledTarget = () =>
+    work('chrome.storage.local.get("targetLanguage").then(stored => stored.targetLanguage)');
+  await until(readInstalledTarget);
+  const installedTarget = await readInstalledTarget();
+  const targetLiteral = JSON.stringify(installedTarget);
   await work(`(async () => {
     globalThis.resetDescriptor = {
       videoId: "resetCache1", trackKey: "track-en", captionHash: "reset-hash",
@@ -228,7 +233,7 @@ export async function testResetSettings({
     assert.equal(await work("YTT.SettingsWrites.readRevision()"), 1);
     assert.equal(await visible(), true);
     await until(() =>
-      mirror.read(`document.getElementById("targetLanguage").value === "zh-CN" &&
+      mirror.read(`document.getElementById("targetLanguage").value === ${targetLiteral} &&
       !document.getElementById("settingsWideLayout").checked`)
     );
     assert.deepEqual(
@@ -239,7 +244,7 @@ export async function testResetSettings({
       {
         uiLanguage: "en",
         modelId: "chrome-local-translator",
-        targetLanguage: "zh-CN",
+        targetLanguage: installedTarget,
         hideYouTubeGuideShorts: false,
         settingsWideLayout: false
       }
@@ -419,7 +424,9 @@ export async function testResetSettings({
     modern.read('document.getElementById("settingsFeedback").textContent === "已恢复默认设置"')
   );
   await until(() => panel("Boolean(resetPanelReply?.stale)"));
-  await until(() => legacy.read('document.getElementById("targetLanguage").value === "zh-CN"'));
+  await until(() =>
+    legacy.read(`document.getElementById("targetLanguage").value === ${targetLiteral}`)
+  );
   await until(() =>
     panel(
       'document.getElementById("enabled").checked && !document.getElementById("appearanceSettings").hidden && document.getElementById("customAppearance") === null'
@@ -440,7 +447,7 @@ export async function testResetSettings({
     work(`(async () => {
     const [tab] = await chrome.tabs.query({ url: "https://www.youtube.com/watch*" });
     const status = await chrome.tabs.sendMessage(tab.id, { type: "GET_PAGE_STATUS" });
-    return status.targetLanguage === "zh-CN" && status.extensionEnabled &&
+    return status.targetLanguage === ${targetLiteral} && status.extensionEnabled &&
       status.modelId === YTT.Constants.CHROME_LOCAL_MODEL_ID;
   })()`)
   );
@@ -460,7 +467,7 @@ export async function testResetSettings({
   await click("confirmResetSettings");
   await until(() =>
     modern.read(
-      'document.getElementById("settingsFeedback").textContent === "部分设置未能恢复，请重试。"'
+      'document.getElementById("settingsFeedback").textContent === "Some settings could not be restored. Try again."'
     )
   );
   await work(`chrome.storage.local.remove = resetOriginalRemove;
@@ -476,19 +483,19 @@ export async function testResetSettings({
   await click("confirmResetSettings");
   await until(() =>
     modern.read(
-      'document.getElementById("settingsFeedback").textContent === "恢复设置失败，请重试。"'
+      'document.getElementById("settingsFeedback").textContent === "Could not restore settings. Try again."'
     )
   );
   await work("chrome.storage.local.set = resetOriginalSet; true");
   await click("openResetSettings");
   await click("confirmResetSettings");
   await until(() =>
-    modern.read('document.getElementById("settingsFeedback").textContent === "已恢复默认设置"')
+    modern.read('document.getElementById("settingsFeedback").textContent === "Default settings restored"')
   );
   await command("Page.reload", {}, modern.tab);
   await until(() =>
     modern.read(
-      '!document.getElementById("openResetSettings")?.disabled && document.getElementById("targetLanguage")?.value === "zh-CN"'
+      `!document.getElementById("openResetSettings")?.disabled && document.getElementById("targetLanguage")?.value === ${targetLiteral}`
     )
   );
 
@@ -503,7 +510,7 @@ export async function testResetSettings({
     await readRestarted(
       'chrome.storage.local.get("targetLanguage").then(value => value.targetLanguage)'
     ),
-    "zh-CN"
+    installedTarget
   );
   assert.deepEqual(await readRestarted('YTT.SettingsWrites.save(3, { targetLanguage: "ko" })'), {
     ok: true

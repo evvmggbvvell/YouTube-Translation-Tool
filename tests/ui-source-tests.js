@@ -334,7 +334,20 @@ assert(
     controlsJs.includes("ytt-ext-sub-mask")
 );
 const uiLanguage = fs.readFileSync(root + "src/shared/ui-language.js", "utf8");
-const localeCodes = ["zh-CN", "en", "ja", "ko"];
+const localeCodes = [
+  "zh-CN",
+  "zh-TW",
+  "en",
+  "ja",
+  "ko",
+  "de",
+  "fr",
+  "es",
+  "pt-BR",
+  "ru",
+  "ar",
+  "hi"
+];
 const localeBundles = Object.fromEntries(
   localeCodes.map((code) => [
     code,
@@ -981,7 +994,7 @@ assert(
   // 界面语言与翻译目标语言及语言包注册严格独立
   const targetsBefore = [...rt.sandbox.YTT.Constants.TARGET_LANGUAGES];
   const defaultTargetBefore = rt.sandbox.YTT.Constants.DEFAULT_SETTINGS.targetLanguage;
-  assert.deepEqual(Object.keys(rt.sandbox.YTT.Constants.UI_LANGUAGES), ["zh-CN", "en", "ja", "ko"]);
+  assert.deepEqual(Object.keys(rt.sandbox.YTT.Constants.UI_LANGUAGES), localeCodes);
   rt.ui.setLocale("ja");
   assert.deepEqual([...rt.sandbox.YTT.Constants.TARGET_LANGUAGES], targetsBefore);
   assert.equal(rt.sandbox.YTT.Constants.DEFAULT_SETTINGS.targetLanguage, defaultTargetBefore);
