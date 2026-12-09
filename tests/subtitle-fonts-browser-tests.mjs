@@ -92,10 +92,20 @@ export async function testSubtitleFonts({
     window.downloadMode = "deny";
     chrome.permissions.request = async () => window.downloadMode !== "deny";
     window.fetch = async (url, options) => {
-      if (!url.includes("LXGWWenKai-Regular.ttf")) return window.originalFontFetch(url, options);
+      if (!url.endsWith(".ttf")) return window.originalFontFetch(url, options);
+      const dataFile = sampleInput.files[0];
+      const expectedUrl = "https://github.com/evvmggbvvell/YouTube-Translation-Tool/releases/download/font-assets-v1/" + dataFile.name;
+      if (url !== expectedUrl || options.credentials !== "omit" || options.referrerPolicy !== "no-referrer") {
+        throw new Error("Unexpected font resource or request options");
+      }
       if (window.downloadMode === "network") throw new Error("Fixture network error");
-      if (window.downloadMode === "cancel") await new Promise((resolve, reject) => options.signal.addEventListener("abort", () => reject(options.signal.reason), { once: true }));
-      let data = sampleInput.files[0];
+      if (window.downloadMode === "cancel") {
+        options.signal.throwIfAborted();
+        await new Promise((_, reject) => options.signal.addEventListener(
+          "abort", () => reject(options.signal.reason), { once: true }
+        ));
+      }
+      let data = dataFile;
       if (window.downloadMode === "integrity") {
         data = new Blob([data.slice(0, data.size - 1), new Uint8Array([255])]);
       }
@@ -110,7 +120,9 @@ export async function testSubtitleFonts({
         };
       }
       const response = new Response(data);
-      Object.defineProperty(response, "url", { value: url });
+      Object.defineProperty(response, "url", {
+        value: "https://release-assets.githubusercontent.com/github-production-release-asset/fixture"
+      });
       return response;
     }; true`);
   const download =
@@ -124,9 +136,9 @@ export async function testSubtitleFonts({
     read('document.querySelector(".ytt-font-manager-message").textContent.includes("下载失败")')
   );
   await read('window.downloadMode = "cancel"; ' + download);
-  await until(() => read('Boolean(document.querySelector(".ytt-font-manager progress"))'));
-  await read('document.querySelector(".ytt-font-manager-row:nth-child(2) button").click(); true');
-  await until(() => read('!document.querySelector(".ytt-font-manager progress")'));
+  await until(() => read('Boolean(document.querySelector(".ytt-font-manager-row progress"))'));
+  await read('document.querySelector(".ytt-font-manager-row progress + button").click(); true');
+  await until(() => read('!document.querySelector(".ytt-font-manager-row progress")'));
   await read('window.downloadMode = "integrity"; ' + download);
   await until(() =>
     read('document.querySelector(".ytt-font-manager-message").textContent.includes("完整性")')
@@ -150,14 +162,16 @@ export async function testSubtitleFonts({
   );
   assert.equal(await read(labelCount), 4);
 
-  // Only the screenshot fixture registers Rounded as installed. Production has no download URL.
   await fixtureInput(session, "#fontSample", rounded);
-  await read(`(async () => {
-    const { id, filename, format, sha, size } = YTT.SubtitleFonts.official[0];
-    await YTT.SubtitleFontStore.install({ id, filename, format, sha, size, name: null }, sampleInput.files[0], []);
-    await YTT.SubtitleFonts.announce();
-    return true;
-  })()`);
+  const downloadRounded =
+    'document.querySelector(".ytt-font-manager-row:first-child button").click(); true';
+  await read('window.downloadMode = "integrity"; ' + downloadRounded);
+  await until(() =>
+    read('document.querySelector(".ytt-font-manager-message").textContent.includes("完整性")')
+  );
+  assert.equal(await read(labelCount), 4);
+  assert.equal(await read('YTT.SubtitleFontStore.has("wenkai")'), true);
+  await read('window.downloadMode = "ok"; ' + downloadRounded);
   await until(() => read(labelCount + " === 5"));
   assert.equal(await read(rowCount), 1);
   await capture(session, "04-five-rounded-fixture");
@@ -271,6 +285,10 @@ export async function testSubtitleFonts({
         `document.querySelector(".ytt-subtitle-translation")?.textContent === ${JSON.stringify(caption)}`
       )
     );
+    await until(() =>
+      content(`[...document.fonts].some(face =>
+        face.family === ${JSON.stringify("ytt-subtitle-" + id)} && face.status === "loaded")`)
+    );
     const { root } = await command("DOM.getDocument", {}, page);
     const { nodeIds } = await command(
       "DOM.querySelectorAll",
@@ -303,6 +321,20 @@ export async function testSubtitleFonts({
     }
     await capture(page, "07-bilingual-wenkai-" + language);
   }
+  await read(`document.querySelector('input[value="rounded"]').click();
+    document.getElementById("yttLivePreviewToggle").click(); true`);
+  await until(() => read(checked + ' === "rounded"'));
+  await until(() =>
+    read(`document.querySelector("#yttLivePreview span")?.style.fontFamily
+      .includes("ytt-subtitle-rounded")`)
+  );
+  const [roundedGlyphs] = await renderOverlay("en", "Rounded subtitle fixture", "rounded");
+  assert(
+    roundedGlyphs.some(
+      (font) => font.isCustomFont && font.postScriptName === "Resource-Han-Rounded-SC-Regular"
+    )
+  );
+
   await read(
     `document.querySelector(${JSON.stringify('input[value="' + customId + '"]')}).click(); true`
   );
@@ -432,7 +464,10 @@ export async function testPhase4FontManagement({
       "官方字体",
       "自定义字体"
     ]);
-    assert.match(await read(`${manager}.textContent`), /下载尚未接通/);
+    assert.equal(
+      await read(`${manager}.querySelectorAll(".ytt-font-manager-row button").length`),
+      2
+    );
     await click(download);
     await until(() => read(`${status}.includes("未获得下载权限")`));
     await read("allowDownload = true; true");

@@ -104,9 +104,9 @@
 ### 字幕字体
 
 - 默认 `noto`、`system`、`serif` 保持字体映射与兼容。已安装字体使用固定官方 ID 或 `custom-<sha256>`。扩展 origin 的 `ytt-subtitle-fonts` v1 以事务存储元数据和 Blob，文件上限 64 MiB，合计上限 512 MiB。翻译缓存操作不涉及此数据库。
-- 独立设置页持有用户下载、导入、行内编辑和取消操作。新版在字体选择器下提供「管理字幕字体」设置行，页内分组显示官方及自定义字体。新版宿主提供按钮和展开容器，管理器复用同一组操作和修订通知。旧版沿用原入口。播放器 iframe 通过限定的 `GET_SUBTITLE_FONT_CHOICES` 读取 ID、名称和顺序，据此生成可选项。通过 `subtitleFontsRevision` 通知其他文档刷新，外观选择继续写入 `subtitleAppearance`。删除由可信设置页发起并与外观更新串行，当前选择先恢复默认。
+- 独立设置页持有用户下载、导入、行内编辑和取消操作。新版在字体选择器下提供「管理字幕字体」设置行，页内分组显示官方及自定义字体。新版宿主提供按钮和展开容器，管理器复用同一组操作和修订通知。播放器 iframe 通过限定的 `GET_SUBTITLE_FONT_CHOICES` 读取 ID、名称和顺序，据此生成可选项。通过 `subtitleFontsRevision` 通知其他文档刷新，外观选择继续写入 `subtitleAppearance`。删除由可信设置页发起并与外观更新串行，当前选择先恢复默认。
 - YouTube 顶层内容脚本按顺序请求当前启用的已选字体，每段最多 256 KiB 原始数据，Base64 只用于 JSON 消息传输。预览从扩展数据库读取同一份 Blob。字体加载、失败回退与释放按渲染文档管理，沿用字幕布局检测。
-- 文楷仅在主动点击后申请 GitHub 两个固定主机的可选权限。安装须通过固定来源、长度、SHA-256、容器和 Chrome FontFace 验证。圆体下载待可信独立地址。
+- 资源韩圆体与霞鹜文楷仅在用户主动点击下载后申请 `github.com` 与 `release-assets.githubusercontent.com` 的可选权限。下载来自 [YTT 固定 Release `font-assets-v1`](https://github.com/evvmggbvvell/YouTube-Translation-Tool/releases/tag/font-assets-v1)，请求省略凭据与 Referrer。安装须通过固定来源、长度、SHA-256、容器和 Chrome FontFace 验证。两款字体均采用 SIL OFL 1.1，附件 `LICENSE.md` 对应资源韩圆体，`OFL.txt` 对应霞鹜文楷。已安装字体沿用现有身份及本地文件。
 
 ### 播放器字幕位置
 

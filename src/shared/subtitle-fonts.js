@@ -21,6 +21,7 @@
       format: "ttf",
       license: "OFL-1.1",
       source: "https://github.com/CyanoHao/Resource-Han-Rounded/releases/tag/v0.990",
+      url: "https://github.com/evvmggbvvell/YouTube-Translation-Tool/releases/download/font-assets-v1/ResourceHanRoundedSC-Regular.ttf",
       filename: "ResourceHanRoundedSC-Regular.ttf"
     }),
     Object.freeze({
@@ -32,7 +33,7 @@
       format: "ttf",
       license: "OFL-1.1",
       source: "https://github.com/lxgw/LxgwWenKai/releases/tag/v1.530",
-      url: "https://github.com/lxgw/LxgwWenKai/releases/download/v1.530/LXGWWenKai-Regular.ttf",
+      url: "https://github.com/evvmggbvvell/YouTube-Translation-Tool/releases/download/font-assets-v1/LXGWWenKai-Regular.ttf",
       filename: "LXGWWenKai-Regular.ttf"
     })
   ]);
