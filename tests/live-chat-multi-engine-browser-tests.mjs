@@ -106,6 +106,18 @@ export async function testLiveChatMultiEngine({
     await click(receiveToggle);
     await until(async () => (await state()) === "zh-CN");
     const cachedCount = await count();
+    await read(`window.localeMessageToggle = document.querySelector("#fixture-language-row .ytt-live-chat-original-toggle");
+      localeMessageToggle.click(); true`);
+    await set({ uiLanguage: "en" });
+    await until(() =>
+      read('localeMessageToggle.getAttribute("aria-label") === "Show translation"')
+    );
+    assert.equal(await read("localeMessageToggle.isConnected"), true);
+    assert.equal(await state(), "zh-CN");
+    assert.equal(await count(), cachedCount);
+    await read("localeMessageToggle.click(); true");
+    await set({ uiLanguage: "zh-CN" });
+    await until(() => read('localeMessageToggle.getAttribute("aria-label") === "查看原文"'));
 
     await set({ liveChatTargetLanguage: "ko" });
     assert.equal((await receive(isolated)).targetLanguage, "zh-CN");

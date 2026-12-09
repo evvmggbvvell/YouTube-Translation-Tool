@@ -207,6 +207,8 @@
 
 ### 直播接收多引擎与云端任务
 
+- 已挂载消息和工具栏按当前有效界面语言重绘。反馈保留语义、现有错误码及退避时点，切语既不延长提示周期，也不改变退避和当前消息的显示意图。
+
 - 可信偏好 `liveChatReceiveModelId` 默认 `chrome-local-translator`，另允许 `deepseek-flash`、`follow-global`。跟随时使用规范化的 `modelId`，包括暂未接入的预留值。显式选择保持独立。房间启用、Key 与独立草稿偏好继续使用各自现有状态。设置读取返回 `selection` 与 `engine`，实际云端、当前文档有资格时同时返回 `sessionId`；设置读取与切换本身不进入模型请求。通知按有效配置使旧批次失效并恢复原文。全局语言变化取消旧云端会话，接收端清除旧队列并隔离迟到结果，保留按语言区分的近期缓存。已启用的接收翻译在下一次正常扫描时处理可见消息，已关闭时保持关闭。
 - 消息白名单仍由 Worker 的 `chatRequest` 所有。批请求是 `{ type, videoId, sessionId, generation, requestId, source, targetLanguage, deadline, items }`，条目仅 `{ id, text }`；取消保留同一视频、会话、generation、请求 ID。Worker 按原始 sender 绑定 tab、frame、documentId、聊天路径、视频及设置值，并在发起前向原 documentId 发送 `VERIFY_LIVE_CHAT_RECEIVE_CONTEXT` 确认仍可见、仍属原直播间及当前批次。包含自动任务的请求还核对当前房间的受信任开关，并在出站前最后核对 Worker 前台资格。回复逐项匹配并确认会话与期限，可带脱敏错误、重试时间。
 - 云端专用处理器只把正文、批次内不透明 ID 和翻译参数交给 `fetchDeepSeek`；原生消息 ID、作者、时间、付款、个人链接和图片元数据不属于请求载荷。响应按 ID 映射，重复、缺失、未知、超限项不得错位；截断数据不渲染。独立直播提示词沿用 `deepseek-flash` 与原凭据承载服务。现有安全参数和非直播请求预算不受拒绝的直播申请消耗。
@@ -220,6 +222,8 @@
 - `translateGeneral({ text, sourceLanguage, targetLanguage, allowDownload, signal })` 先筛出结构保护片段，使用已知源语言或带置信度阈值的 Chrome 检测；区分实际译文、同语和非语言直通。低置信、未准备、不支持和无效译文返回失败。调用方提供截止与取消，传入创建调用的临时信号在创建完成后解绑，避免旧任务取消破坏可复用实例。
 
 ### 草稿翻译处理器
+
+- 评论与直播发送前沿用各编辑器的草稿及操作状态。文案刷新复用既有资源加载和修订检查，格式化保留的反馈参数或错误码，并在同一控件更新复制、提示与辅助属性。
 
 - 提取前，`contentRequest` 和 `chatRequest` 分别在通过原有校验后调用 Worker 内的 `translateComposerDraft`，随后经共享 `requestComment` 调用 `fetchDeepSeek`。提取后，两条分发调用 [composer-draft.js](../src/background/composer-draft.js) 创建的同一处理器，并按 `commentComposerEnabled` / `chatComposerEnabled`（均默认 `true`）门控请求（关闭时拒绝并返回 `TRANSLATION_REQUEST_FAILED`，`COMMENT_COMPOSER_SETTINGS_CHANGED` / `CHAT_COMPOSER_SETTINGS_CHANGED` 通知前台卸载并隔离在途结果）。Worker 只向它传入现有 `validTranslationText` 与 `requestComment`，处理器由经典脚本加载，无单独消息入口。
 - 处理器校验原文与可选 `customPrompt`（长度上限 `COMPOSER_CUSTOM_PROMPT_LIMIT` = 1000），读取 `commentComposerModelId` 与 `composerCustomPrompt`（`chrome.storage.local`，默认 `""`，兼容旧配置），对缺省或不支持的模型使用原默认值，原样传递消息中的原文、目标语言和调用方 tab ID。评论与回复使用 `draft`，直播使用 `chat-draft`。仅当实际有效模型支持提示词（`supportsComposerCustomPrompt(modelId)`，即 DeepSeek / Gemini，排除 `chrome-local-translator`）时向 `requestComment` 传递结构化 `{ globalPrompt, oncePrompt }`；本地翻译忽略两级指令且不自动切换云端模型。路由和语言白名单检查仍由 Worker 分支执行。

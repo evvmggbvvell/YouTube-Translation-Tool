@@ -5,7 +5,6 @@
   const {
     button,
     make,
-    copyFailure,
     copyText,
     errorMessage,
     languagePreference,
@@ -113,9 +112,15 @@
   const language = languagePreference(
     codes.GET_CHAT_COMPOSER_LANGUAGE,
     codes.SAVE_CHAT_COMPOSER_LANGUAGE,
-    async (response) => {
+    async (response, current) => {
       if (response?.ok) {
-        await YTT.UILanguage?.load?.(response.uiLanguage);
+        const loaded = await YTT.UILanguage?.load?.(response.uiLanguage);
+        if (loaded === false && current() && response.uiLanguage !== "en") {
+          await YTT.UILanguage.load("en");
+        }
+        if (!current()) {
+          return;
+        }
         YTT.UILanguage?.setLocale?.(response.uiLanguage);
         uiLanguage = response.uiLanguage;
         engine ??= response.engine;
@@ -653,7 +658,8 @@
           )
         );
         customPrompt.syncLocale();
-        status.textContent = label(feedback);
+        status.textContent =
+          typeof feedback === "object" ? errorMessage(feedback.code, uiLanguage) : label(feedback);
         status.hidden = !feedback;
         syncLayout();
         renderPreview();
@@ -822,7 +828,7 @@
         }
         if (!response?.ok || !response.translation?.trim()) {
           operation = undefined;
-          feedback = errorMessage(response?.code, uiLanguage);
+          feedback = { code: response?.code };
           render();
           return;
         }

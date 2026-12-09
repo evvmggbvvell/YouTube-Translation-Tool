@@ -92,6 +92,8 @@ async function launchChrome() {
           arg === "--settings-2e-only" ||
           arg === "--composer-prompt-settings-only" ||
           arg === "--comment-composer-prompt-only" ||
+          arg === "--comment-composer-only" ||
+          arg === "--comment-composer-i18n-only" ||
           arg === "--shorts-comments-only" ||
           arg === "--channel-home-posts-only" ||
           arg === "--live-global-language-only" ||
@@ -8166,7 +8168,8 @@ async function main() {
     return;
   }
   const commentPromptOnly = process.argv.includes("--comment-composer-prompt-only");
-  if (commentPromptOnly || commentEditorOnly || process.argv.includes("--comment-composer-only")) {
+  const commentI18nOnly = process.argv.includes("--comment-composer-i18n-only");
+  if (commentPromptOnly || commentEditorOnly || commentI18nOnly || process.argv.includes("--comment-composer-only")) {
     const composerCredential = randomUUID();
     await evaluate(worker, `updateApiKey(${JSON.stringify(composerCredential)})`);
     const { targetId: composerOptions } = await command("Target.createTarget", {
@@ -8191,7 +8194,7 @@ async function main() {
       promptOnly: commentPromptOnly
     });
     await command("Target.closeTarget", { targetId: composerOptions });
-    if (!commentPromptOnly && !commentEditorOnly) {
+    if (!commentPromptOnly && !commentEditorOnly && !commentI18nOnly) {
       await liveChat(true);
     }
     return;

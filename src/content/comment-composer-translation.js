@@ -30,11 +30,11 @@
     replyRenderer;
   const inlineMarker = "[data-ytt-comment-inline]";
   const SHORT_LANGUAGE_LABELS = Object.freeze({
-    "zh-CN": "简中",
-    "zh-TW": "繁中",
+    "zh-CN": "ZH-CN",
+    "zh-TW": "ZH-TW",
     en: "EN",
-    ja: "日",
-    ko: "한",
+    ja: "JA",
+    ko: "KO",
     fr: "FR",
     de: "DE",
     es: "ES",
@@ -55,7 +55,7 @@
 
   let engine = YTT.Constants.DEFAULT_COMMENT_COMPOSER_MODEL_ID;
   let uiLanguage = "zh-CN";
-  const label = (key) => YTT.UILanguage?.textFor?.(uiLanguage, key) || key;
+  const label = (key, ...values) => YTT.UILanguage?.textFor?.(uiLanguage, key, ...values) || "";
   const language = languagePreference(
     codes.GET_COMMENT_COMPOSER_LANGUAGE,
     codes.SAVE_COMMENT_COMPOSER_LANGUAGE
@@ -331,7 +331,7 @@
   function createInlineComposer({ anchor, editor, active: isActive, request }) {
     const area = make("div", "ytt-comment-inline-area");
     area.dataset.yttCommentInline = "area";
-    area.lang = "zh-CN";
+    area.lang = uiLanguage;
     area.hidden = true;
 
     const resultBox = make("div", "ytt-comment-inline-result");
@@ -342,7 +342,7 @@
     resultText.dir = "auto";
     resultText.setAttribute("aria-label", "externalSubtitles.library.translation");
 
-    const expandToggle = button("ytt-comment-inline-toggle", "composer.expandTranslation");
+    const expandToggle = button("ytt-comment-inline-toggle", label("composer.expandTranslation"));
     expandToggle.setAttribute("aria-expanded", "false");
     expandToggle.hidden = true;
 
@@ -357,10 +357,9 @@
 
     const leftControls = make("div", "ytt-comment-inline-left");
     leftControls.dataset.yttCommentInline = "left";
-    leftControls.lang = "zh-CN";
 
     const { wrap: langWrap, label: langLabel, select } = createLanguageSelector();
-    select.setAttribute("aria-label", "翻译目标语言");
+    select.setAttribute("aria-label", label("composer.targetLanguage"));
     select.value = language.value;
 
     const copied = createCopyFeedback();
@@ -375,10 +374,8 @@
 
     leftControls.append(langWrap, customPrompt.triggerBtn);
 
-    const translateBtn = button("ytt-comment-inline-translate", "翻译");
+    const translateBtn = button("ytt-comment-inline-translate", label("common.action.translate"));
     translateBtn.dataset.yttCommentInline = "translate";
-    translateBtn.lang = "zh-CN";
-    translateBtn.title = "翻译并自动复制";
 
     stopKeyboardBubble(area);
     stopKeyboardBubble(leftControls);
@@ -430,7 +427,8 @@
     function syncSelectTitle() {
       const code = select.value;
       const fullLabel = YTT.Utils.languageLabel(code);
-      select.title = "翻译目标语言：" + fullLabel;
+      select.title = label("composer.targetLanguageWithName", fullLabel);
+      select.setAttribute("aria-label", label("composer.targetLanguage"));
       langLabel.textContent = compactLang ? SHORT_LANGUAGE_LABELS[code] || fullLabel : fullLabel;
     }
 
@@ -470,10 +468,21 @@
       copied.update(visible, label("composer.copied"));
     }
 
-    function setFeedback(message) {
-      feedback.textContent = message || "";
+    let feedbackContent;
+    function renderFeedback() {
+      const message = feedbackContent?.error
+        ? errorMessage(feedbackContent.code, uiLanguage)
+        : label(feedbackContent?.key, ...(feedbackContent?.values || []));
+      if (feedback.textContent !== message) {
+        feedback.textContent = message;
+      }
       feedback.hidden = !message;
       syncAreaVisibility();
+    }
+
+    function setFeedback(key, ...values) {
+      feedbackContent = key ? { key, values } : undefined;
+      renderFeedback();
     }
 
     function renderButtons() {
@@ -521,10 +530,10 @@
         return;
       }
       if (expanded) {
-        expandToggle.textContent = "common.action.hideTranslation";
+        expandToggle.textContent = label("common.action.hideTranslation");
         expandToggle.setAttribute("aria-expanded", "true");
       } else {
-        expandToggle.textContent = "composer.expandTranslation";
+        expandToggle.textContent = label("composer.expandTranslation");
         expandToggle.setAttribute("aria-expanded", "false");
       }
       expandToggle.hidden = false;
@@ -690,7 +699,7 @@
       );
       if (!succeeded) {
         if (current()) {
-          setFeedback(label("composer.couldNotUpdateEditorTry"));
+          setFeedback("composer.couldNotUpdateEditorTry");
         }
         return;
       }
@@ -1082,7 +1091,7 @@
       }
       invalidate();
       if (text.length > COMMENT_COMPOSER_TEXT_LIMIT) {
-        setFeedback(`评论超过 ${COMMENT_COMPOSER_TEXT_LIMIT} 字上限，请精简后再翻译。`);
+        setFeedback("composer.comment.tooLong", COMMENT_COMPOSER_TEXT_LIMIT);
         return;
       }
       const reqId = ++requestSeq;
@@ -1111,7 +1120,8 @@
         return;
       }
       if (!response?.ok || !response.translation?.trim()) {
-        setFeedback(errorMessage(response?.code, uiLanguage));
+        feedbackContent = { error: true, code: response?.code };
+        renderFeedback();
         return;
       }
 
@@ -1168,6 +1178,12 @@
       syncTheme,
       syncEngine,
       syncLocale() {
+        area.lang = uiLanguage;
+        syncSelectTitle();
+        renderFeedback();
+        expandToggle.textContent = label(
+          expanded ? "common.action.hideTranslation" : "composer.expandTranslation"
+        );
         customPrompt.syncLocale();
         setCopied(Boolean(result?.copied && !result.original));
         renderButtons();
@@ -1225,7 +1241,10 @@
         return;
       }
       if (response?.ok && response.uiLanguage) {
-        await YTT.UILanguage?.load?.(response.uiLanguage);
+        const loaded = await YTT.UILanguage?.load?.(response.uiLanguage);
+        if (loaded === false && enabledCheck === check && response.uiLanguage !== "en") {
+          await YTT.UILanguage.load("en");
+        }
         if (enabledCheck !== check) {
           return;
         }
@@ -1242,7 +1261,7 @@
           }
         }
       }
-      if (response?.ok && response.uiLanguage && uiLanguage !== response.uiLanguage) {
+      if (response?.ok && response.uiLanguage) {
         uiLanguage = response.uiLanguage;
         for (const controller of controllers.values()) {
           controller.syncLocale();

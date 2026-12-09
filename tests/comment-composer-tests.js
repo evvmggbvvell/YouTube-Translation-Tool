@@ -139,10 +139,21 @@ assert.ok(
 );
 
 // 9. Error message & copy failure helpers
-assert.match(errorMessage(YTT.Messages.NETWORK_ERROR), /网络不可用/);
-assert.match(errorMessage(YTT.Messages.EMPTY_API_KEY), /DeepSeek API Key/);
-assert.equal(errorMessage("UNKNOWN_CODE"), "翻译失败，请重试。");
-assert.match(copyFailure, /复制失败/);
+for (const locale of ["zh-CN", "en", "ja", "ko"]) {
+  const bundle = require(`../src/locales/${locale}.json`);
+  YTT.UILanguage = { textFor: (_locale, key) => bundle[key] || "" };
+  assert.equal(errorMessage(YTT.Messages.NETWORK_ERROR, locale), bundle["composer.error.network"]);
+  assert.equal(
+    errorMessage(YTT.Messages.EMPTY_API_KEY, locale),
+    bundle["composer.error.missingKey"]
+  );
+  assert.equal(errorMessage("UNKNOWN_CODE", locale), bundle["common.error.translationFailedRetry"]);
+  assert.equal(
+    errorMessage(YTT.Messages.LOCAL_LANGUAGE_PACK_REQUIRED, locale),
+    bundle["localTranslation.error.packRequired"]
+  );
+  assert.match(bundle[copyFailure], /\S/);
+}
 
 // 10. Custom prompt normalization & capability checks
 assert.equal(YTT.Constants.normalizeComposerCustomPrompt(undefined), "");

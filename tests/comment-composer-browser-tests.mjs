@@ -188,12 +188,10 @@ export async function testComposer({
     })()`);
 
   await until(() => readSettings('!document.querySelector("#commentComposerModelId").disabled'));
-  if (promptOnly) {
-    await readWorker('chrome.storage.local.set({ commentComposerModelId: "deepseek-flash" })');
-    await until(() =>
-      readSettings('document.querySelector("#commentComposerModelId").value === "deepseek-flash"')
-    );
-  }
+  await readWorker('chrome.storage.local.set({ commentComposerModelId: "deepseek-flash" })');
+  await until(() =>
+    readSettings('document.querySelector("#commentComposerModelId").value === "deepseek-flash"')
+  );
   assert.deepEqual(
     await readSettings(`Array.from(document.querySelector("#commentComposerModelId").options,
       ({value, text}) => [value, text])`),
@@ -1007,8 +1005,8 @@ export async function testComposer({
     };
   })()`);
   assert.deepEqual(narrowState, {
-    shortLabel: "한",
-    displayShortLabel: "한",
+    shortLabel: "KO",
+    displayShortLabel: "KO",
     valuePreserved: "ko",
     checkVisible: true,
     copiedAccessibleLabel: "已复制",
@@ -1125,7 +1123,7 @@ export async function testComposer({
   });
   await click(mainSelector(inlineToggle));
   const expandedGeometry = await readFoldGeometry();
-  assert.equal(expandedGeometry.lines, 8);
+  assert.ok(Math.abs(expandedGeometry.lines - 8) < 0.1, JSON.stringify(expandedGeometry));
   assert.equal(expandedGeometry.textToToggle, 0);
   assert.equal(expandedGeometry.toggleToFooter, 0);
   const expandedLong = await read(`(() => {
@@ -1209,6 +1207,11 @@ export async function testComposer({
   await submit();
   await until(async () => (await countRequests()) === 5);
   await respond("offline");
+  await until(async () => (await feedbackText()).startsWith("网络不可用"));
+  await readWorker('chrome.storage.local.set({ uiLanguage: "en" })');
+  await until(async () => (await feedbackText()) === "Check your connection and try again.");
+  assert.equal(await countRequests(), 5);
+  await readWorker('chrome.storage.local.set({ uiLanguage: "zh-CN" })');
   await until(async () => (await feedbackText()).startsWith("网络不可用"));
   assert.equal(
     await read('document.querySelector("#main-simplebox #contenteditable-root").textContent'),

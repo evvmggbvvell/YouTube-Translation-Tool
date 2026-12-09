@@ -108,6 +108,7 @@
   let autoRunning = false;
 
   let feedbackTimer;
+  let feedback;
   let uiLanguage;
   let activeRenderer = null;
   let activeScroller = null;
@@ -341,8 +342,6 @@
     const toggleNode = document.createElement("button");
     toggleNode.type = "button";
     toggleNode.className = toggleClass;
-    toggleNode.textContent = "原文";
-    toggleNode.setAttribute("aria-label", "查看原文");
 
     const state = {
       signature,
@@ -352,6 +351,7 @@
       result,
       showingOriginal: false
     };
+    syncMessageLabel(state);
 
     toggleNode.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -361,8 +361,7 @@
       }
       state.showingOriginal = !state.showingOriginal;
       messageEl.toggleAttribute(showOriginalAttr, state.showingOriginal);
-      toggleNode.textContent = state.showingOriginal ? "译文" : "原文";
-      toggleNode.setAttribute("aria-label", state.showingOriginal ? "查看译文" : "查看原文");
+      syncMessageLabel(state);
     });
 
     messageEl.setAttribute(replacedAttr, "");
@@ -370,6 +369,25 @@
     messageStates.set(itemElement, state);
     stats.rendered++;
     presentationObserver.observe(activeScroller, presentationOptions);
+  }
+
+  function label(key, ...values) {
+    return YTT.UILanguage.textFor(uiLanguage, key, ...values);
+  }
+
+  function syncMessageLabel({ toggleNode, showingOriginal }) {
+    const text = showingOriginal
+      ? label("liveChat.receive.translation") || "Translation"
+      : label("liveChat.receive.original") || "Original";
+    if (toggleNode.textContent !== text) {
+      toggleNode.textContent = text;
+    }
+    toggleNode.setAttribute(
+      "aria-label",
+      showingOriginal
+        ? label("common.action.viewTranslation") || "Show translation"
+        : label("common.action.showOriginal") || "Show original"
+    );
   }
 
   function updateControls() {
@@ -391,19 +409,44 @@
 
   function clearFeedback() {
     clearTimeout(feedbackTimer);
+    feedback = undefined;
     if (toolbar) {
       toolbar.status.textContent = "";
       updateControls();
     }
   }
 
-  function showFeedback(text) {
-    if (!toolbar || toolbar.status.textContent === text) {
+  function renderFeedback() {
+    if (!toolbar || !feedback) {
+      return;
+    }
+    const { key, retryAt, localCode } = feedback;
+    let text = localCode ? YTT.Utils.localTranslationError(localCode, uiLanguage) : label(key);
+    if (Number.isFinite(retryAt) && retryAt > Date.now()) {
+      const locale = Object.hasOwn(constants.UI_LANGUAGES, uiLanguage) ? uiLanguage : "en";
+      const time = new Intl.DateTimeFormat(locale, {
+        dateStyle: "short",
+        timeStyle: "medium"
+      }).format(retryAt);
+      text = label("liveChat.receive.retryAt", text, time);
+    }
+    toolbar.status.textContent = text;
+    updateControls();
+  }
+
+  function showFeedback(key, { retryAt, localCode } = {}) {
+    if (
+      !toolbar ||
+      (feedback &&
+        feedback.key === key &&
+        feedback.localCode === localCode &&
+        feedback.retryAt === retryAt)
+    ) {
       return;
     }
     clearFeedback();
-    toolbar.status.textContent = text;
-    updateControls();
+    feedback = { key, retryAt, localCode };
+    renderFeedback();
     feedbackTimer = setTimeout(clearFeedback, 3500);
   }
 
@@ -432,7 +475,7 @@
         constants.TRANSLATION_SCENARIOS.LIVE_CHAT_RECEIVE
       )
     ) {
-      if (manual) showFeedback("当前直播翻译引擎尚未接入");
+      if (manual) showFeedback("liveChat.receive.engineUnsupported");
       return;
     }
     const text = isCloud() ? data.cloudText : data.text;
@@ -554,7 +597,7 @@
         .catch(() => {
           if (isCurrentTask(task)) {
             recordFailure(task);
-            showFeedback("本地翻译失败，请重试");
+            showFeedback("liveChat.receive.localFailed");
           }
         })
         .finally(() => {
@@ -605,11 +648,13 @@
     }
     recordFailure(task, ["SAME_LANGUAGE", "SOURCE_UNDETERMINED"].includes(result.code));
     if (result.code === "NEEDS_DOWNLOAD") {
-      showFeedback("语言包未就绪，请在扩展设置中管理 Chrome 本地语言包");
-    } else if (["API_UNAVAILABLE", "LANGUAGE_PAIR_UNAVAILABLE"].includes(result.code)) {
-      showFeedback("本地翻译不可用");
+      showFeedback(null, { localCode: codes.LOCAL_LANGUAGE_PACK_REQUIRED });
+    } else if (result.code === "API_UNAVAILABLE") {
+      showFeedback(null, { localCode: codes.LOCAL_TRANSLATION_UNAVAILABLE });
+    } else if (result.code === "LANGUAGE_PAIR_UNAVAILABLE") {
+      showFeedback(null, { localCode: codes.LOCAL_LANGUAGE_PAIR_UNAVAILABLE });
     } else if (!["SAME_LANGUAGE", "SOURCE_UNDETERMINED"].includes(result.code)) {
-      showFeedback("本地翻译失败，请重试");
+      showFeedback("liveChat.receive.localFailed");
     }
   }
 
@@ -625,20 +670,19 @@
   let lastCloudError;
   function showCloudFeedback(result) {
     lastCloudError = result;
-    const time =
-      Number.isFinite(result.retryAt) && result.retryAt > Date.now()
-        ? "，" + new Date(result.retryAt).toLocaleString() + " 后可重试"
-        : "";
     const labels = {
-      [codes.LIVE_CHAT_CLOUD_BACKOFF]: "直播云端翻译暂缓",
-      [codes.LIVE_CHAT_CLOUD_BALANCE]: "DeepSeek 余额或额度不足",
-      [codes.EMPTY_API_KEY]: "请在扩展设置中配置 DeepSeek Key",
-      [codes.INVALID_API_KEY]: "DeepSeek Key 无效，请检查设置",
-      [codes.LIVE_CHAT_CLOUD_STORAGE]: "直播云端翻译暂不可用",
-      [codes.RATE_LIMITED]: "DeepSeek 请求过于频繁，请稍后重试",
-      [codes.TRANSLATION_OUTPUT_TRUNCATED]: "直播译文过长，保留原文"
+      [codes.LIVE_CHAT_CLOUD_BACKOFF]: "liveChat.receive.cloudBackoff",
+      [codes.LIVE_CHAT_CLOUD_BALANCE]: "liveChat.receive.cloudBalance",
+      [codes.EMPTY_API_KEY]: "composer.error.missingKey",
+      [codes.INVALID_API_KEY]: "composer.error.invalidKey",
+      [codes.LIVE_CHAT_CLOUD_STORAGE]: "liveChat.receive.cloudStorage",
+      [codes.RATE_LIMITED]: "composer.error.rateLimited",
+      [codes.TRANSLATION_OUTPUT_TRUNCATED]: "liveChat.receive.cloudTruncated"
     };
-    showFeedback((labels[result.code] || "直播云端翻译失败") + time);
+    const key = Object.hasOwn(labels, result.code)
+      ? labels[result.code]
+      : "liveChat.receive.cloudFailed";
+    showFeedback(key, { retryAt: result.retryAt });
   }
 
   function cloudPending() {
@@ -1095,7 +1139,7 @@
       if (revision === settingsRevision && frameVisible()) {
         if (!response?.ok) {
           if (!response?.stale) {
-            showFeedback("实时翻译开关保存失败");
+            showFeedback("liveChat.receive.saveFailed");
           }
           void refreshSettings();
         } else if (isCloud() && enabled) {
@@ -1173,7 +1217,15 @@
     if (!response?.ok || !isCurrentLiveContext()) {
       return;
     }
-    await YTT.UILanguage?.load?.(response.uiLanguage);
+    const loaded = await YTT.UILanguage?.load?.(response.uiLanguage);
+    if (
+      loaded === false &&
+      revision === settingsRevision &&
+      !suspended &&
+      response.uiLanguage !== "en"
+    ) {
+      await YTT.UILanguage.load("en");
+    }
     if (suspended || revision !== settingsRevision || !isCurrentLiveContext()) {
       return;
     }
@@ -1183,6 +1235,7 @@
 
   function applySettings(response) {
     resetRevision = response.resetRevision ?? 0;
+    const languageChanged = uiLanguage !== response.uiLanguage;
     uiLanguage = response.uiLanguage;
     autoIntervalMs = constants.liveChatAutoInterval(response.autoIntervalMs);
     const wasReady = settingsReady;
@@ -1207,6 +1260,12 @@
       stopAndReset({ preservePresentation: true });
     }
     updateControls();
+    if (languageChanged) {
+      for (const state of messageStates.values()) {
+        syncMessageLabel(state);
+      }
+      renderFeedback();
+    }
     if (
       (!wasReady || changedEngine) &&
       !constants.isModelSupportedInScenario(
@@ -1214,7 +1273,7 @@
         constants.TRANSLATION_SCENARIOS.LIVE_CHAT_RECEIVE
       )
     ) {
-      showFeedback("当前直播翻译引擎尚未接入");
+      showFeedback("liveChat.receive.engineUnsupported");
     }
     syncAutoTimer(false, !changedLanguage);
   }

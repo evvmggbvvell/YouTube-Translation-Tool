@@ -1,5 +1,7 @@
 # 当前状态
 
+2026-12-09 · 3D 四语收尾冻结。发送前和直播接收文案按有效语言重绘，消息和草稿状态沿用原路径。新增 21 个 Key，每语 590 个。定向静音 `--comment-composer-i18n-only`、`--live-chat-prompt-only`、`--live-global-language-only` 通过。旧组合 `--comment-composer-only` 的评论段通过，之后的直播悬停夹具超时。第四阶段继续扩充资源与注册。[统一计划](plans/i18n-phase-3d-4.md)
+
 2026-12-09 · 完整国际化第三阶段 3C 完成。
 
 - `I18N-08` 完成，`I18N-12` 的页面内容控件部分完成。评论及回复、社区帖、单条标题及共用搜索和播放列表控件、原生面板按钮、播放器 iframe 标题、Watch 和 Shorts 简介、频道名称及简介控件按生效语种原地刷新。保留原译文、展开和在途身份，具体本地错误按响应码重绘。新增 `comment.action.retryTranslation` 和 `nativePanel.action.translateVideoContents`，每语共 569 个 Key、合计 2,276 条译文。

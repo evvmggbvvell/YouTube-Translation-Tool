@@ -3,19 +3,24 @@
 
   const codes = YTT.Messages;
   const { DEFAULT_COMMENT_COMPOSER_LANGUAGE, TARGET_LANGUAGES } = YTT.Constants;
-  const copyFailure = "复制失败。可以选中译文手动复制。";
+  const copyFailure = "composer.copyFailedYouCanSelect";
   const errors = {
-    [codes.EMPTY_API_KEY]: "请先在扩展设置中配置 DeepSeek API Key。",
-    [codes.INVALID_API_KEY]: "DeepSeek API Key 无效，请检查扩展设置。",
-    [codes.RATE_LIMITED]: "请求过于频繁，请稍后重试。",
-    [codes.TRANSLATION_TIMEOUT]: "翻译超时，请重试。",
-    [codes.NETWORK_ERROR]: "网络不可用，请检查连接后重试。",
-    [codes.SERVICE_UNAVAILABLE]: "DeepSeek 服务暂时不可用，请稍后再试。",
-    [codes.TRANSLATION_OUTPUT_TRUNCATED]: "译文超出长度限制，请分段翻译。"
+    [codes.EMPTY_API_KEY]: "composer.error.missingKey",
+    [codes.INVALID_API_KEY]: "composer.error.invalidKey",
+    [codes.RATE_LIMITED]: "composer.error.rateLimited",
+    [codes.TRANSLATION_TIMEOUT]: "composer.error.timeout",
+    [codes.NETWORK_ERROR]: "composer.error.network",
+    [codes.SERVICE_UNAVAILABLE]: "composer.error.service",
+    [codes.TRANSLATION_OUTPUT_TRUNCATED]: "composer.error.truncated"
   };
 
   function errorMessage(code, locale) {
-    return YTT.Utils.localTranslationError(code, locale) || errors[code] || "翻译失败，请重试。";
+    const key = Object.hasOwn(errors, code) ? errors[code] : "common.error.translationFailedRetry";
+    return (
+      YTT.Utils.localTranslationError(code, locale) ||
+      YTT.UILanguage?.textFor(locale, key) ||
+      "Translation failed. Try again."
+    );
   }
 
   const BLOCK_TAGS = new Set([
@@ -189,7 +194,7 @@
         if (response?.ok) {
           resetRevision = response.resetRevision ?? 0;
         }
-        await onRefresh?.(response);
+        await onRefresh?.(response, () => revision === languageRevision);
         if (revision !== languageRevision) {
           return;
         }
@@ -214,7 +219,7 @@
           await refreshLanguage();
         }
         if (failed && languageRevision === revision + 1) {
-          report("目标语言保存失败，请重新选择。");
+          report("composer.error.saveLanguage");
         }
       });
     }

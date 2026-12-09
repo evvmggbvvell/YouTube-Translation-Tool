@@ -1139,7 +1139,7 @@
     }
     for (const option of liveChatAutoInterval.options) {
       const seconds = new Intl.NumberFormat(language).format(Number(option.value) / 1000);
-      option.textContent = locale.text("settings.liveChat.intervalSeconds").replace("{seconds}", seconds);
+      option.textContent = locale.text("settings.liveChat.intervalSeconds", seconds);
     }
     for (const group of model.querySelectorAll("optgroup")) {
       if (group.dataset.localizeLabel === "1") {
