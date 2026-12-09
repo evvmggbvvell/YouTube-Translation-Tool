@@ -490,7 +490,9 @@ export async function testResetSettings({
   await click("openResetSettings");
   await click("confirmResetSettings");
   await until(() =>
-    modern.read('document.getElementById("settingsFeedback").textContent === "Default settings restored"')
+    modern.read(
+      'document.getElementById("settingsFeedback").textContent === "Default settings restored"'
+    )
   );
   await command("Page.reload", {}, modern.tab);
   await until(() =>

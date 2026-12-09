@@ -366,6 +366,7 @@
     language = normalizeLocale(value);
     if (typeof document !== "undefined" && document.documentElement) {
       document.documentElement.lang = language;
+      document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
     }
     bindings.forEach(renderBinding);
     listeners.forEach(function (listener) {

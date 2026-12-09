@@ -520,6 +520,19 @@ assert(
   assert.equal(rt.ui.isLoaded("en"), true);
   assert.equal(rt.ui.isLoaded("ja"), false);
   assert.equal(rt.ui.status("ja"), "idle");
+  assert.equal(rt.sandbox.document.documentElement.dir, "ltr");
+
+  const rtl = createRuntime({ initialLanguage: "ar" });
+  await rtl.ui.initialize();
+  assert.deepEqual(rtl.fetchCounts, { ar: 1 });
+  assert.equal(rtl.sandbox.document.documentElement.dir, "rtl");
+  rtl.ui.setLocale("hi");
+  assert.equal(rtl.sandbox.document.documentElement.dir, "rtl");
+  rtl.triggerStorage("hi");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(rtl.sandbox.document.documentElement.lang, "hi");
+  assert.equal(rtl.sandbox.document.documentElement.dir, "ltr");
+  assert.deepEqual(rtl.fetchCounts, { ar: 1, hi: 1 });
 
   // 重复加载 en 复用内存缓存；并发加载 ja 共享单次在途请求
   assert.equal(await rt.ui.load("en"), true);

@@ -206,6 +206,7 @@
         return;
       }
       const button = document.createElement("button");
+      button.dir = "auto";
       button.type = "button";
       button.className = "ytt-native-translation-toggle";
       button.style.setProperty(

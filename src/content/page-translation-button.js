@@ -72,7 +72,7 @@
     .feedback {
       position: absolute;
       inset-block-start: 50%;
-      inset-inline-end: calc(100% + 8px);
+      right: calc(100% + 8px);
       transform: translateY(-50%);
       width: max-content;
       max-width: min(220px, calc(100vw - 70px));
@@ -85,8 +85,8 @@
     }
 
     .feedback.on-right {
-      inset-inline-start: calc(100% + 8px);
-      inset-inline-end: auto;
+      left: calc(100% + 8px);
+      right: auto;
     }
 
     img {
@@ -103,6 +103,7 @@
   button.className = "trigger";
   const feedback = document.createElement("div");
   feedback.className = "feedback";
+  feedback.dir = "auto";
   feedback.setAttribute("role", "status");
   feedback.hidden = true;
 
@@ -142,6 +143,8 @@
     const label =
       YTT.UILanguage.textFor(uiLanguage, key) ||
       YTT.UILanguage.textFor(uiLanguage, "common.action.translate");
+    button.lang = uiLanguage;
+    feedback.lang = uiLanguage;
     button.setAttribute("aria-label", label);
     button.title = label;
   }

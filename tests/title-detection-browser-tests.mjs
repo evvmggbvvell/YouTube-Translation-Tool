@@ -75,6 +75,7 @@ function rejectPending(error) {
   requests.clear();
 }
 let fulfill;
+let observeRuntimeException;
 async function launchChrome() {
   buffer = "";
   executionContexts.clear();
@@ -108,6 +109,7 @@ async function launchChrome() {
           arg === "--external-subtitle-library-only" ||
           arg === "--shared-cache-capacity-only" ||
           arg === "--floating-button-i18n-only" ||
+          arg === "--twelve-interface-languages-only" ||
           arg === "--page-content-panels-i18n-only" ||
           arg === "--description-only" ||
           arg === "--shorts-description-only" ||
@@ -176,6 +178,8 @@ async function launchChrome() {
         }
       } else if (message.method === "Runtime.executionContextsCleared") {
         executionContexts.delete(message.sessionId);
+      } else if (message.method === "Runtime.exceptionThrown") {
+        observeRuntimeException?.(message.params.exceptionDetails);
       } else if (message.method === "Fetch.requestPaused") {
         fulfill(message.params, message.sessionId).catch(rejectPending);
       }
@@ -348,6 +352,7 @@ async function floatingButtonState(session) {
             label: this.getAttribute("aria-label"),
             title: this.title,
             feedback: visible ? feedback.textContent : null,
+            feedbackDirection: getComputedStyle(feedback).direction,
             feedbackFits: visible && bounds.left >= 0 && bounds.right <= innerWidth &&
               bounds.top >= 0 && bounds.bottom <= innerHeight &&
               (bounds.right < buttonBounds.left || bounds.left > buttonBounds.right) &&
@@ -851,6 +856,222 @@ async function testPageContentPanelsLanguage({ page, worker, read }) {
   assert.equal(await evaluate(worker, "titleTestFetches.length"), 1);
   console.log(
     "Page titles, native chapter button and player iframe updated in place across four languages"
+  );
+}
+
+async function testTwelveInterfaceLanguages({ page, worker, origin, targetId, read }) {
+  const rejectedPromises = [];
+  observeRuntimeException = ({ text, exception }) => {
+    if (text === "Uncaught (in promise)") {
+      rejectedPromises.push(exception?.description || text);
+    }
+  };
+  const work = (source) => evaluate(worker, source);
+  await work(
+    'chrome.storage.local.set({ uiLanguage: "en", targetLanguage: "ja", enabled: false })'
+  );
+  const nativeMetadata = await work(`({
+    name: chrome.i18n.getMessage("extensionName"),
+    description: chrome.i18n.getMessage("extensionDescription"),
+    title: chrome.i18n.getMessage("extensionActionTitle"),
+    manifestDescription: chrome.runtime.getManifest().description
+  })`);
+  assert.equal(nativeMetadata.name, "YouTube Translation Tool");
+  assert.equal(nativeMetadata.title, nativeMetadata.name);
+  assert.equal(nativeMetadata.manifestDescription, nativeMetadata.description);
+  assert(nativeMetadata.description.trim().length > 0);
+
+  const openSettings = async (filename) => {
+    const { targetId } = await command("Target.createTarget", {
+      url: `${origin}/src/settings/${filename}.html`,
+      background: true
+    });
+    const session = await attach(targetId);
+    await command("Runtime.enable", {}, session);
+    const get = (expression) => evaluate(session, expression);
+    await until(() => get('document.getElementById("uiLanguage")?.disabled === false'));
+    return { get, session };
+  };
+  const modern = await openSettings("settings");
+  const legacy = await openSettings("legacy-settings");
+  const options =
+    '[...document.getElementById("uiLanguage").options].map(({ value, text }) => [value,text])';
+  const expectedOptions = [
+    ["zh-CN", "简体中文"],
+    ["zh-TW", "繁體中文"],
+    ["en", "English"],
+    ["ja", "日本語"],
+    ["ko", "한국어"],
+    ["de", "Deutsch"],
+    ["fr", "Français"],
+    ["es", "Español"],
+    ["pt-BR", "Português (Brasil)"],
+    ["ru", "Русский"],
+    ["ar", "العربية"],
+    ["hi", "हिन्दी"]
+  ];
+  assert.deepEqual(await modern.get(options), expectedOptions);
+  assert.deepEqual(await legacy.get(options), expectedOptions);
+  assert.deepEqual(
+    await modern.get("Object.keys(YTT.UILanguage.languages).filter(YTT.UILanguage.isLoaded)"),
+    ["en"]
+  );
+
+  await command("Target.activateTarget", { targetId });
+  await command("Page.navigate", { url: youtube + watch }, page);
+  await until(() => read('!!document.querySelector("ytd-watch-metadata #title h1")'));
+  const initialNative = await read(`[document.documentElement.lang, document.documentElement.dir,
+    document.querySelector("ytd-watch-metadata #title h1").textContent]`);
+  await read(`document.querySelector("#primary").insertAdjacentHTML("afterbegin",
+    '<div id="movie_player" style="position:relative;width:680px;height:410px"><video muted></video><div class="ytp-chrome-bottom"></div></div>');
+    document.dispatchEvent(new Event("yst-toggle-settings-panel")); true`);
+  const panel = await playerPanelWorld(page, origin);
+  const isolated = await extensionWorld(page);
+  await command("DOM.enable", {}, page);
+  const getButton = () =>
+    floatingButtonState(page).catch((error) => {
+      if (error.message === "Could not find node with given id") {
+        return null;
+      }
+      throw error;
+    });
+  await until(() => read('document.querySelector("video")?.muted === true'));
+
+  const bundles = new Map();
+  for (const [code] of expectedOptions) {
+    bundles.set(
+      code,
+      JSON.parse(await readFile(join(root, "src/locales", code + ".json"), "utf8"))
+    );
+  }
+  const expectRoot = (get, code) =>
+    until(() =>
+      get(`document.documentElement?.lang === ${JSON.stringify(code)} &&
+      getComputedStyle(document.documentElement).direction === "${code === "ar" ? "rtl" : "ltr"}"`)
+    );
+  const expectText = (get, key, bundle) =>
+    until(() =>
+      get(`document.querySelector('[data-i18n="${key}"]')?.textContent.trim() ===
+      ${JSON.stringify(bundle[key])}`)
+    );
+  const select = (code) =>
+    modern.get(`(() => {
+    const select = document.getElementById("uiLanguage");
+    select.value = ${JSON.stringify(code)};
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  })()`);
+  for (const [code, bundle] of bundles) {
+    await select(code);
+    await Promise.all([
+      expectRoot(modern.get, code),
+      expectRoot(legacy.get, code),
+      expectRoot(panel, code),
+      expectText(modern.get, "settings.general.interfaceLanguage", bundle),
+      expectText(panel, "player.controls.subtitleTranslation", bundle),
+      until(
+        async () =>
+          (await getButton())?.label === bundle["pageTranslation.action.translateTitlesAndComments"]
+      )
+    ]);
+    assert.equal(await legacy.get('document.getElementById("uiLanguage").value'), code);
+    assert.equal(await isolated(`YTT.UILanguage.isLoaded(${JSON.stringify(code)})`), true);
+    if (code === "ar") {
+      assert.equal(
+        await modern.get('getComputedStyle(document.getElementById("apiKey")).direction'),
+        "ltr"
+      );
+      assert.equal(
+        await panel('getComputedStyle(document.getElementById("positionX")).direction'),
+        "ltr"
+      );
+      assert.equal(
+        await modern.get(`(() => {
+        const s = document.getElementById("uiLanguage");
+        const r = s.getBoundingClientRect();
+        return r.width > 0 && r.left >= 0 && r.right <= innerWidth;
+      })()`),
+        true
+      );
+    }
+    assert.deepEqual(
+      await read(`[document.documentElement.lang, document.documentElement.dir,
+      document.querySelector("ytd-watch-metadata #title h1").textContent]`),
+      initialNative
+    );
+  }
+  assert.equal(
+    await work('chrome.storage.local.get("targetLanguage").then(v => v.targetLanguage)'),
+    "ja"
+  );
+
+  // Keep a synthetic title translation in flight while Arabic feedback is replaced by Hindi.
+  await isolated(`(() => {
+    globalThis.i18nMockRequests = 0;
+    YTT.VideoTitleTranslation = { ...YTT.VideoTitleTranslation, translateLoaded() {
+      i18nMockRequests++;
+      return new Promise((resolve) => {
+        globalThis.finishI18nTitle = () => resolve({ detected: 2, applied: 2, cached: 0 });
+      });
+    } };
+    YTT.CommentTranslation.hasViewportCandidates = () => false;
+    return true;
+  })()`);
+  await select("ar");
+  const expectFeedback = async (key, code, direction, value) => {
+    const message = bundles.get(code)[key].replace("{0}", value);
+    const state = await until(async () => {
+      const state = await getButton();
+      return state?.feedback === message && state;
+    });
+    assert.equal(state.feedbackDirection, direction);
+    assert.equal(state.feedbackFits, true, JSON.stringify(state));
+  };
+  await until(
+    async () =>
+      (await getButton())?.label ===
+      bundles.get("ar")["pageTranslation.action.translateTitlesAndComments"]
+  );
+  const { x, y } = await read(`(() => {
+    const b = document.querySelector("ytt-page-translation-button").getBoundingClientRect();
+    return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+  })()`);
+  await command(
+    "Input.dispatchMouseEvent",
+    { type: "mousePressed", x, y, button: "left", clickCount: 1 },
+    page
+  );
+  await command(
+    "Input.dispatchMouseEvent",
+    { type: "mouseReleased", x, y, button: "left", clickCount: 1 },
+    page
+  );
+  await expectFeedback("common.status.translating", "ar", "rtl");
+  await select("hi");
+  await expectFeedback("common.status.translating", "hi", "ltr");
+  await isolated("finishI18nTitle(); true");
+  await expectFeedback("pageTranslation.titles.translatedCount", "hi", "ltr", "2");
+  assert.equal(await isolated("i18nMockRequests"), 1);
+
+  await read(`window.dispatchEvent(new Event("yt-navigate-start"));
+    history.replaceState({}, "", "/");
+    document.querySelector("main").innerHTML = ${JSON.stringify(home)};
+    window.dispatchEvent(new Event("yt-navigate-finish"));
+    document.querySelector("main").append(document.createElement("video")); true`);
+  const expectHome = () =>
+    until(
+      async () => (await getButton())?.label === bundles.get("hi")["description.translateTitles"]
+    );
+  await expectHome();
+  await until(() => read('document.querySelector("main video")?.muted === true'));
+  await command("Page.reload", {}, page);
+  await expectHome();
+  await command("Page.reload", {}, modern.session);
+  await expectRoot(modern.get, "hi");
+  observeRuntimeException = undefined;
+  assert.deepEqual(rejectedPromises, []);
+  console.log(
+    "Twelve UI languages, native metadata, Arabic direction, active feedback, SPA and reload passed"
   );
 }
 
@@ -2292,6 +2513,10 @@ async function main() {
     );
   };
   await command("Fetch.enable", { patterns: [{ urlPattern: youtube + "/*" }] }, page);
+  if (process.argv.includes("--twelve-interface-languages-only")) {
+    await testTwelveInterfaceLanguages({ page, worker, origin, targetId, read });
+    return;
+  }
   if (process.argv.includes("--floating-button-i18n-only")) {
     await testFloatingButtonLanguage({ page, worker, read });
     return;
@@ -8169,7 +8394,12 @@ async function main() {
   }
   const commentPromptOnly = process.argv.includes("--comment-composer-prompt-only");
   const commentI18nOnly = process.argv.includes("--comment-composer-i18n-only");
-  if (commentPromptOnly || commentEditorOnly || commentI18nOnly || process.argv.includes("--comment-composer-only")) {
+  if (
+    commentPromptOnly ||
+    commentEditorOnly ||
+    commentI18nOnly ||
+    process.argv.includes("--comment-composer-only")
+  ) {
     const composerCredential = randomUUID();
     await evaluate(worker, `updateApiKey(${JSON.stringify(composerCredential)})`);
     const { targetId: composerOptions } = await command("Target.createTarget", {

@@ -270,11 +270,20 @@ button:disabled {
 }
 .position-value {
   display: inline-flex;
+  direction: ltr;
   align-items: center;
   gap: 2px;
   color: var(--muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+
+.position-settings input[type="range"] {
+  direction: ltr;
+}
+
+:root[dir="rtl"] :is(.menu-chevron, .subpage-back > svg) {
+  transform: scaleX(-1);
 }
 .position-number {
   width: 50px;

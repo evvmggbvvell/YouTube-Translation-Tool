@@ -115,6 +115,13 @@ export async function testLiveChatMultiEngine({
     assert.equal(await read("localeMessageToggle.isConnected"), true);
     assert.equal(await state(), "zh-CN");
     assert.equal(await count(), cachedCount);
+    const nativeDirection = await read("document.documentElement.dir");
+    await set({ uiLanguage: "ar" });
+    await until(() => read('localeMessageToggle.getAttribute("aria-label") === "عرض الترجمة"'));
+    assert.equal(await read("getComputedStyle(localeMessageToggle).direction"), "rtl");
+    assert.equal(await read("document.documentElement.dir"), nativeDirection);
+    assert.equal(await state(), "zh-CN");
+    assert.equal(await count(), cachedCount);
     await read("localeMessageToggle.click(); true");
     await set({ uiLanguage: "zh-CN" });
     await until(() => read('localeMessageToggle.getAttribute("aria-label") === "查看原文"'));

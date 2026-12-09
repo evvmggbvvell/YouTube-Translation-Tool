@@ -376,6 +376,8 @@
   }
 
   function syncMessageLabel({ toggleNode, showingOriginal }) {
+    toggleNode.lang = uiLanguage;
+    toggleNode.dir = "auto";
     const text = showingOriginal
       ? label("liveChat.receive.translation") || "Translation"
       : label("liveChat.receive.original") || "Original";
@@ -395,6 +397,8 @@
       return;
     }
     const { toggle, status, tooltip } = toolbar;
+    toggle.lang = uiLanguage;
+    status.lang = uiLanguage;
     const action = YTT.UILanguage.textFor(
       uiLanguage,
       enabled ? "liveChat.receive.turnOffAutomaticChatTranslation" : "liveChat.receive.turnOnAutomaticChatTranslation"
@@ -1008,6 +1012,8 @@
       if (tooltipEl.textContent !== currentText) {
         tooltipEl.textContent = currentText;
       }
+      tooltipEl.lang = uiLanguage;
+      tooltipEl.dir = "auto";
       if (tooltipEl.parentElement !== document.body) {
         document.body.append(tooltipEl);
       }
@@ -1115,6 +1121,7 @@
     toggle.append(icon);
     const status = document.createElement("span");
     status.className = "ytt-live-chat-feedback";
+    status.dir = "auto";
     status.setAttribute("role", "status");
     const tooltip = createHeaderTooltip(toggle);
 

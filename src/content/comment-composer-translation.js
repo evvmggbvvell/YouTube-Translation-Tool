@@ -340,15 +340,17 @@
     const resultText = make("p", "ytt-comment-inline-text");
     const resultValue = document.createTextNode("");
     resultText.dir = "auto";
-    resultText.setAttribute("aria-label", "externalSubtitles.library.translation");
+    resultText.setAttribute("aria-label", label("externalSubtitles.library.translation"));
 
     const expandToggle = button("ytt-comment-inline-toggle", label("composer.expandTranslation"));
+    expandToggle.dir = "auto";
     expandToggle.setAttribute("aria-expanded", "false");
     expandToggle.hidden = true;
 
     resultBox.append(resultText, expandToggle);
 
     const feedback = make("div", "ytt-comment-inline-feedback");
+    feedback.dir = "auto";
     feedback.setAttribute("role", "status");
     feedback.setAttribute("aria-live", "polite");
     feedback.hidden = true;
@@ -375,6 +377,7 @@
     leftControls.append(langWrap, customPrompt.triggerBtn);
 
     const translateBtn = button("ytt-comment-inline-translate", label("common.action.translate"));
+    translateBtn.dir = "auto";
     translateBtn.dataset.yttCommentInline = "translate";
 
     stopKeyboardBubble(area);
@@ -1179,6 +1182,9 @@
       syncEngine,
       syncLocale() {
         area.lang = uiLanguage;
+        leftControls.lang = uiLanguage;
+        translateBtn.lang = uiLanguage;
+        resultText.setAttribute("aria-label", label("externalSubtitles.library.translation"));
         syncSelectTitle();
         renderFeedback();
         expandToggle.textContent = label(

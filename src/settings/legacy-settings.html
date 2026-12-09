@@ -29,7 +29,7 @@
           </div>
           <div class="settings-field">
             <label for="modelId" data-i18n="liveChat.receive.translationEngine">翻译引擎</label>
-            <select id="modelId" aria-describedby="modelStatus" disabled></select>
+            <select id="modelId" dir="ltr" aria-describedby="modelStatus" disabled></select>
             <p id="modelStatus" class="model-status" role="status" hidden></p>
           </div>
           <div class="settings-field">
@@ -54,6 +54,7 @@
             <div class="key-row">
               <input
                 id="apiKey"
+                dir="ltr"
                 type="password"
                 autocomplete="off"
                 spellcheck="false"
@@ -82,6 +83,7 @@
             <div class="key-row">
               <input
                 id="geminiKeyInput"
+                dir="ltr"
                 type="password"
                 autocomplete="off"
                 spellcheck="false"
@@ -96,7 +98,13 @@
             <p id="geminiKeyStatus" class="feedback" role="status"></p>
             <p id="geminiKeyError" class="feedback is-error" role="alert" hidden></p>
             <div class="key-row gemini-test-row">
-              <select id="geminiTestModel" data-i18n-aria-label="settings.provider.testModel" aria-label="测试模型" disabled></select>
+              <select
+                id="geminiTestModel"
+                dir="ltr"
+                data-i18n-aria-label="settings.provider.testModel"
+                aria-label="测试模型"
+                disabled
+              ></select>
               <button id="testGeminiConnection" class="text-button" type="button" disabled data-i18n="composer.checkConnection">
                 检查连接
               </button>

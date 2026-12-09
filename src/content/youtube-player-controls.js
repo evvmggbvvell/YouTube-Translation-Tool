@@ -798,6 +798,7 @@
     externalCaptionButton?.setAttribute("aria-label", externalCaptionLabel());
     if (tooltip) {
       tooltip.firstElementChild.textContent = label;
+      tooltip.firstElementChild.lang = uiLanguage;
     }
   }
   function hideTooltip() {
@@ -857,6 +858,8 @@
     tooltip.id = "ytt-player-tooltip";
     tooltip.setAttribute("aria-hidden", "true");
     var label = document.createElement("span");
+    label.lang = uiLanguage;
+    label.dir = "auto";
     label.textContent = buttonLabel();
     tooltip.appendChild(label);
     var modifier = /^Mac/i.test(navigator.platform) ? "⌘" : "Alt";

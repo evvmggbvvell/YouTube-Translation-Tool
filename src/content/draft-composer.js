@@ -441,6 +441,7 @@
     panel.hidden = true;
 
     const textarea = make("textarea", "ytt-custom-prompt-input");
+    textarea.dir = "auto";
     textarea.rows = 2;
     textarea.maxLength = COMPOSER_CUSTOM_PROMPT_LIMIT;
     panel.append(textarea);
@@ -454,7 +455,9 @@
 
     function syncLocale() {
       const locale = getUiLanguage?.() || "zh-CN";
-      const t = (key) => YTT.UILanguage?.textFor?.(locale, key) || key;
+      const t = (key) => YTT.UILanguage?.textFor?.(locale, key) || "";
+      triggerBtn.lang = locale;
+      panel.lang = locale;
       triggerBtn.setAttribute("aria-label", t("composer.customTranslationInstructions"));
       textarea.placeholder = t("composer.enterInstructionsForThisTranslation");
     }

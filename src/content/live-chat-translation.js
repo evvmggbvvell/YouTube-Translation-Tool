@@ -541,6 +541,8 @@
     countDisplay.setAttribute("aria-hidden", "true");
     const translate = button("ytt-chat-composer-translate");
     const replace = button("ytt-chat-composer-replace");
+    translate.dir = "auto";
+    replace.dir = "auto";
     row.append(langGroup, countDisplay, translate, replace);
     const resultArea = make("div", "ytt-chat-composer-result");
     const preview = make("p", "ytt-comment-inline-text");
@@ -551,7 +553,9 @@
     copyAgain.append(copied.node);
     preview.append(previewValue, copyAgain);
     const expand = button("ytt-comment-inline-toggle");
+    expand.dir = "auto";
     const status = make("div", "ytt-chat-composer-status");
+    status.dir = "auto";
     status.setAttribute("role", "status");
     resultArea.append(preview, expand, status);
     root.append(customPrompt.panel, resultArea, row);
@@ -613,6 +617,8 @@
     function render() {
       withMutedObserver(() => {
         root.hidden = !open;
+        root.lang = uiLanguage;
+        toggle.lang = uiLanguage;
         toggle.setAttribute("aria-expanded", String(open));
         const toggleLabel = label("composer.chat.toggleLabel");
         composerTooltip.setText(toggleLabel);

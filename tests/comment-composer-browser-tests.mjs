@@ -1210,6 +1210,14 @@ export async function testComposer({
   await until(async () => (await feedbackText()).startsWith("网络不可用"));
   await readWorker('chrome.storage.local.set({ uiLanguage: "en" })');
   await until(async () => (await feedbackText()) === "Check your connection and try again.");
+  await readWorker('chrome.storage.local.set({ uiLanguage: "ar" })');
+  await until(async () => (await feedbackText()) === "تحقّق من الاتصال وأعِد المحاولة.");
+  assert.equal(
+    await read(
+      `getComputedStyle(document.querySelector("${mainSelector(".ytt-comment-inline-feedback")}")).direction`
+    ),
+    "rtl"
+  );
   assert.equal(await countRequests(), 5);
   await readWorker('chrome.storage.local.set({ uiLanguage: "zh-CN" })');
   await until(async () => (await feedbackText()).startsWith("网络不可用"));

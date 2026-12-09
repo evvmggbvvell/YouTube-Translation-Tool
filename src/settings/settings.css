@@ -62,6 +62,24 @@
     "Hiragino Sans", system-ui, sans-serif;
 }
 
+:root:lang(zh-TW) {
+  --settings-font-sans:
+    -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC",
+    system-ui, sans-serif;
+}
+
+:root:lang(ar) {
+  --settings-font-sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "Geeza Pro", "Noto Sans Arabic", system-ui,
+    sans-serif;
+}
+
+:root:lang(hi) {
+  --settings-font-sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "Devanagari Sangam MN", "Nirmala UI",
+    "Noto Sans Devanagari", system-ui, sans-serif;
+}
+
 :root[data-theme="dark"] {
   color-scheme: dark;
   --surface: #1c1c1f;
@@ -567,6 +585,12 @@ html:has(.settings-page) {
 .key-row select:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+.setting-control select:dir(rtl),
+.key-row select:dir(rtl) {
+  padding-inline: 14px 36px;
+  background-position: left 12px center;
 }
 
 .setting-control select:focus,
