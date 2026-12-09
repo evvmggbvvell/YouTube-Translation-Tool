@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "YouTube Translation Tool"
+  },
+  "extensionDescription": {
+    "message": "Traduce subtítulos, títulos, publicaciones, comentarios y borradores del chat de YouTube. Subtítulos bilingües personalizables."
+  },
+  "extensionActionTitle": {
+    "message": "YouTube Translation Tool"
+  }
+}

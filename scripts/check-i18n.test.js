@@ -25,6 +25,9 @@ function createFixture(overrides = {}) {
     )
   );
   write("scripts/release.py", overrides.releasePy ?? 'PACKAGE_ROOTS = ("manifest.json", "src")\n');
+  for (const [code, content] of Object.entries(overrides.nativeLocales ?? {})) {
+    write(`_locales/${code}/messages.json`, content);
+  }
   write(
     "src/shared/constants.js",
     'globalThis.YTT = { Constants: { DEFAULT_UI_LANGUAGE: "zh-CN", UI_LANGUAGES: { "zh-CN": "简体中文", en: "English" } } };'
@@ -70,6 +73,7 @@ test("check-i18n passes on valid fixture and real repository", () => {
   const repo = checkI18n(path.resolve(__dirname, ".."));
   assert.equal(repo.ok, true, repo.errors.join("\n"));
   assert.equal(repo.warnings.length, 0, repo.warnings.join("\n"));
+  assert.equal(repo.stats.languages, 12);
 });
 
 test("check-i18n catches missing, extra, duplicate, empty, non-semantic, and placeholder mismatch errors", () => {
@@ -95,6 +99,70 @@ test("check-i18n catches missing, extra, duplicate, empty, non-semantic, and pla
         res.errors.some((e) => e.includes(expectedFragment)),
         `expected error containing "${expectedFragment}", got: ${res.errors.join("; ")}`
       );
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test("check-i18n verifies Chrome messages, locale directories, access and packaging", () => {
+  const manifest = {
+    name: "__MSG_extensionName__",
+    description: "__MSG_extensionDescription__",
+    action: { default_title: "__MSG_extensionActionTitle__" },
+    default_locale: "en",
+    web_accessible_resources: [
+      {
+        resources: ["src/locales/zh-CN.json", "src/locales/en.json"],
+        matches: ["https://www.youtube.com/*"]
+      }
+    ]
+  };
+  const message = (description) =>
+    JSON.stringify({
+      extensionName: { message: "YouTube Translation Tool" },
+      extensionDescription: { message: description },
+      extensionActionTitle: { message: "YouTube Translation Tool" }
+    });
+  const nativeLocales = { zh_CN: message("翻译字幕"), en: message("Translate captions") };
+  const cases = [
+    [null, {}],
+    ["Chrome 默认语言", { manifest: { ...manifest, default_locale: "zh-CN" } }],
+    ["Chrome 元信息引用", { manifest: { ...manifest, description: "Translate captions" } }],
+    ["Chrome 目录无效", { nativeLocales: { en: nativeLocales.en, "zh-CN": nativeLocales.zh_CN } }],
+    ["Chrome 资源缺失", { nativeLocales: { en: nativeLocales.en } }],
+    ["Chrome 描述过长", { nativeLocales: { ...nativeLocales, en: message("a".repeat(133)) } }],
+    ["Chrome 消息缺失", { nativeLocales: { ...nativeLocales, en: message("") } }],
+    ["发布打包遗漏", { releasePy: 'PACKAGE_ROOTS = ("manifest.json", "src")' }],
+    [
+      "语言资源开放范围",
+      {
+        manifest: {
+          ...manifest,
+          web_accessible_resources: [
+            { ...manifest.web_accessible_resources[0], matches: ["<all_urls>"] }
+          ]
+        }
+      }
+    ]
+  ];
+  for (const [expectedError, overrides] of cases) {
+    const dir = createFixture({
+      manifest,
+      nativeLocales,
+      releasePy: 'PACKAGE_ROOTS = ("manifest.json", "src", "_locales")',
+      ...overrides
+    });
+    try {
+      const result = checkI18n(dir);
+      if (expectedError) {
+        assert(
+          result.errors.some((error) => error.includes(expectedError)),
+          result.errors.join("\n")
+        );
+      } else {
+        assert.equal(result.ok, true, result.errors.join("\n"));
+      }
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

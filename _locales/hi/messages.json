@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "YouTube Translation Tool"
+  },
+  "extensionDescription": {
+    "message": "YouTube के सबटाइटल, शीर्षक, पोस्ट, टिप्पणियाँ और चैट ड्राफ़्ट अनुवाद करें। सबटाइटल दो भाषाओं में देखें और उनका रूप बदलें।"
+  },
+  "extensionActionTitle": {
+    "message": "YouTube Translation Tool"
+  }
+}

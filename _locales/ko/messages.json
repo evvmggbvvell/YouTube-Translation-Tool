@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "YouTube Translation Tool"
+  },
+  "extensionDescription": {
+    "message": "YouTube 자막, 동영상 제목, 게시물, 댓글을 번역합니다. 실시간 채팅 초안 번역, 이중 언어 자막, 자막 스타일 설정을 지원합니다."
+  },
+  "extensionActionTitle": {
+    "message": "YouTube Translation Tool"
+  }
+}

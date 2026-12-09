@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "YouTube Translation Tool"
+  },
+  "extensionDescription": {
+    "message": "YouTube-Untertitel, Titel, Beiträge, Kommentare und Chatentwürfe übersetzen. Zweisprachige Untertitel und anpassbarer Stil."
+  },
+  "extensionActionTitle": {
+    "message": "YouTube Translation Tool"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "YouTube Translation Tool"
+  },
+  "extensionDescription": {
+    "message": "Translate YouTube captions, titles, posts, comments and live chat drafts. Show bilingual captions and customize their style."
+  },
+  "extensionActionTitle": {
+    "message": "YouTube Translation Tool"
+  }
+}

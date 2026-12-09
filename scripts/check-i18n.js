@@ -6,6 +6,20 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const SEMANTIC_KEY_RE = /^[a-z][a-zA-Z0-9]*(?:\.[a-z][a-zA-Z0-9]*)+$/;
+const CHROME_LOCALES = Object.freeze({
+  "zh-CN": "zh_CN",
+  "zh-TW": "zh_TW",
+  en: "en",
+  ja: "ja",
+  ko: "ko",
+  de: "de",
+  fr: "fr",
+  es: "es",
+  "pt-BR": "pt_BR",
+  ru: "ru",
+  ar: "ar",
+  hi: "hi"
+});
 
 // 第三阶段 3A 已补齐历史缺键并清空例外列表。
 const KNOWN_PHASE3_MISSING_CALLS = new Set();
@@ -128,6 +142,67 @@ function loadUiMetadata(rootDir, errors) {
   };
 }
 
+function checkChromeLocales(rootDir, manifest, languages, errors) {
+  const expectedDirs = languages.map((code) => CHROME_LOCALES[code]).filter(Boolean);
+  if (
+    expectedDirs.length !== languages.length ||
+    (manifest.manifest_version === 3 && languages.length !== Object.keys(CHROME_LOCALES).length)
+  ) {
+    errors.push("[Chrome 语言注册不一致] UI_LANGUAGES 必须登记全部十二种界面语言");
+  }
+  if (manifest.default_locale !== "en") {
+    errors.push("[Chrome 默认语言] manifest.json default_locale 必须为 en");
+  }
+  const fields = [
+    [manifest.name, "extensionName"],
+    [manifest.description, "extensionDescription"],
+    [manifest.action?.default_title, "extensionActionTitle"]
+  ];
+  for (const [reference, key] of fields) {
+    if (reference !== `__MSG_${key}__`) {
+      errors.push(`[Chrome 元信息引用] manifest.json 缺少 __MSG_${key}__`);
+    }
+  }
+  const nativeRoot = path.join(rootDir, "_locales");
+  const entries = fs.existsSync(nativeRoot) ? fs.readdirSync(nativeRoot) : [];
+  for (const entry of entries) {
+    if (!expectedDirs.includes(entry)) {
+      errors.push(`[Chrome 目录无效] _locales/${entry} 未登记或目录名错误`);
+    }
+  }
+  for (const code of expectedDirs) {
+    const rel = `_locales/${code}/messages.json`;
+    try {
+      const raw = fs.readFileSync(path.join(rootDir, rel), "utf8");
+      const { duplicates } = extractJsonTopLevelKeys(raw);
+      if (duplicates.length) {
+        errors.push(`[Chrome 重复消息] ${rel}: ${duplicates.join(", ")}`);
+      }
+      const messages = JSON.parse(raw);
+      const expectedKeys = fields.map(([, key]) => key);
+      if (
+        !messages ||
+        typeof messages !== "object" ||
+        Array.isArray(messages) ||
+        Object.keys(messages).length !== expectedKeys.length
+      ) {
+        errors.push(`[Chrome 资源格式] ${rel} 消息结构或 Key 集合错误`);
+        continue;
+      }
+      for (const key of expectedKeys) {
+        const text = messages[key]?.message;
+        if (typeof text !== "string" || !text.trim() || text.includes("__MSG_")) {
+          errors.push(`[Chrome 消息缺失] ${rel}: ${key}`);
+        } else if (key === "extensionDescription" && text.length > 132) {
+          errors.push(`[Chrome 描述过长] ${rel}: ${text.length}/132`);
+        }
+      }
+    } catch (err) {
+      errors.push(`[Chrome 资源缺失或无效] ${rel}: ${err.message}`);
+    }
+  }
+}
+
 function checkI18n(rootDir = path.resolve(__dirname, "..")) {
   const errors = [];
   const warnings = [];
@@ -147,9 +222,47 @@ function checkI18n(rootDir = path.resolve(__dirname, "..")) {
 
   // 1. 检查 manifest.json 与 release.py 的资源登记一致性
   const manifestPath = path.join(rootDir, "manifest.json");
+  let hasChromeLocales = false;
   if (fs.existsSync(manifestPath)) {
     const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-    const webAccessible = (manifest.web_accessible_resources || []).flatMap((r) => r.resources || []);
+    const accessGroups = manifest.web_accessible_resources || [];
+    const webAccessible = accessGroups.flatMap((group) => group.resources || []);
+    hasChromeLocales = manifest.manifest_version === 3 || Object.hasOwn(manifest, "default_locale");
+    if (hasChromeLocales) {
+      checkChromeLocales(rootDir, manifest, languages, errors);
+      const protectedPaths = languages.flatMap((code) => [
+        `src/locales/${code}.json`,
+        `_locales/${CHROME_LOCALES[code]}/messages.json`
+      ]);
+      for (const { resources = [], matches = [], extension_ids } of accessGroups) {
+        for (const entry of resources) {
+          const wildcard =
+            entry.includes("*") &&
+            new RegExp(
+              "^" +
+                entry
+                  .split("*")
+                  .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+                  .join(".*") +
+                "$"
+            );
+          if (
+            entry.startsWith("_locales/") ||
+            (wildcard && protectedPaths.some((file) => wildcard.test(file)))
+          ) {
+            errors.push(`[语言资源开放范围] 禁止开放原生元信息或通配资源：${entry}`);
+          } else if (
+            entry.startsWith("src/locales/") &&
+            (matches.length !== 1 ||
+              matches[0] !== "https://www.youtube.com/*" ||
+              extension_ids ||
+              !languages.some((code) => entry === `src/locales/${code}.json`))
+          ) {
+            errors.push(`[语言资源开放范围] manifest.json 中的 ${entry} 登记错误`);
+          }
+        }
+      }
+    }
     for (const lang of languages) {
       const rel = `src/locales/${lang}.json`;
       if (!webAccessible.includes(rel)) {
@@ -160,9 +273,14 @@ function checkI18n(rootDir = path.resolve(__dirname, "..")) {
   const releasePath = path.join(rootDir, "scripts/release.py");
   if (fs.existsSync(releasePath)) {
     const releaseSrc = fs.readFileSync(releasePath, "utf8");
-    if (!/PACKAGE_ROOTS\s*=.*"src"/.test(releaseSrc)) {
-      errors.push(`[发布打包遗漏] scripts/release.py PACKAGE_ROOTS 未包含 "src"`);
+    const packageRoots = releaseSrc.match(/^PACKAGE_ROOTS\s*=\s*\(([^)]*)\)/m)?.[1] || "";
+    for (const required of hasChromeLocales ? ["src", "_locales"] : ["src"]) {
+      if (!packageRoots.includes(`"${required}"`)) {
+        errors.push(`[发布打包遗漏] scripts/release.py PACKAGE_ROOTS 未包含 "${required}"`);
+      }
     }
+  } else if (hasChromeLocales) {
+    errors.push("[发布打包遗漏] 缺少 scripts/release.py");
   }
 
   // 2. 检查 src/locales/*.json 资源文件完整性、重复键、命名规范、空译文与占位符

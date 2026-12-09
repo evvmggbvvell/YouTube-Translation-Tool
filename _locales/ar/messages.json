@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "YouTube Translation Tool"
+  },
+  "extensionDescription": {
+    "message": "ترجم النصوص التوضيحية والعناوين والمشاركات والتعليقات ومسودات محادثات YouTube. ترجمة توضيحية ثنائية اللغة بمظهر قابل للتخصيص."
+  },
+  "extensionActionTitle": {
+    "message": "YouTube Translation Tool"
+  }
+}

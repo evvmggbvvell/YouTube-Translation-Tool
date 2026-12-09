@@ -41,7 +41,7 @@ RULES = {
 PRIVATE_NAMES = {".netrc", ".npmrc", ".pypirc", ".git-credentials", "id_ed25519", "id_rsa", "credentials.json"}
 PRIVATE_SUFFIXES = {".pem", ".key", ".p12", ".pfx", ".jks", ".crx", ".log", ".har"}
 UNSUPPORTED_ARCHIVES = {".7z", ".rar", ".dmg", ".cab", ".zst", ".iso"}
-PACKAGE_ROOTS = ("manifest.json", "src", "icons")
+PACKAGE_ROOTS = ("manifest.json", "src", "icons", "_locales")
 
 
 class Scanner:

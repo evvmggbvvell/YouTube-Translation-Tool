@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "YouTube Translation Tool"
+  },
+  "extensionDescription": {
+    "message": "YouTube の字幕、動画タイトル、投稿、コメントを翻訳。ライブチャットの下書き翻訳、二言語字幕、字幕スタイルの変更にも対応。"
+  },
+  "extensionActionTitle": {
+    "message": "YouTube Translation Tool"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "YouTube Translation Tool"
+  },
+  "extensionDescription": {
+    "message": "Переводите субтитры, названия, записи, комментарии и черновики чата YouTube. Двуязычные субтитры с настраиваемым стилем."
+  },
+  "extensionActionTitle": {
+    "message": "YouTube Translation Tool"
+  }
+}

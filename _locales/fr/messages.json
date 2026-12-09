@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "YouTube Translation Tool"
+  },
+  "extensionDescription": {
+    "message": "Traduisez sous-titres, titres, posts, commentaires et brouillons du chat YouTube. Sous-titres bilingues et style personnalisable."
+  },
+  "extensionActionTitle": {
+    "message": "YouTube Translation Tool"
+  }
+}

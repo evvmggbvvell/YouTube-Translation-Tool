@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "YouTube Translation Tool"
+  },
+  "extensionDescription": {
+    "message": "翻译 YouTube 字幕、视频标题、社区帖子和评论，支持直播聊天发送前翻译、双语字幕和自定义字幕样式。"
+  },
+  "extensionActionTitle": {
+    "message": "YouTube Translation Tool"
+  }
+}
