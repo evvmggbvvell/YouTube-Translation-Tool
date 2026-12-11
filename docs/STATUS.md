@@ -1,5 +1,8 @@
 # 当前状态
 
+2026-12-11 · 更新 YTT 品牌图标。Chrome 扩展和新版设置页沿用原图标路径，替换为新 SVG 原稿及 16、32、48、128px PNG。已核对清单、PNG 尺寸和透明通道，
+`bash scripts/verify-fast.sh` 通过。浏览器工具栏显示待人工确认。
+
 2026-12-09 · 官方字幕字体统一使用 [YTT 固定 Release `font-assets-v1`](https://github.com/evvmggbvvell/YouTube-Translation-Tool/releases/tag/font-assets-v1)。资源韩圆体 0.990 已接通下载，霞鹜文楷 1.530 已迁址，两者的 ID、字节数和 SHA-256 沿用已验证值。
 
 - Release API 元数据与本机原始字体逐项一致。匿名 HEAD 和 Range GET 与现有重定向校验匹配，两个许可证附件已核对。发布脚本的打包目录没有字体二进制。
