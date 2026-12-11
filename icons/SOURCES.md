@@ -5,7 +5,7 @@
 | `player-translate.svg` | Google Material Symbols Outlined 的 **Translate**，24px 默认变体。路径从上游 960 单位坐标改为 24 单位，以白色填充。 |
 | `../src/panel/panel.html` | 字幕翻译行的内嵌字形复用同一条 24px 路径，沿用面板配色。 |
 | `translate_32dp_FFFFFF_FILL0_wght400_GRAD0_opsz40.svg` | 同一个 Google 符号的 40px 默认变体。按实际 SVG 路径和 40 单位视口核对，以白色填充。 |
-| `icon.svg` | YTT 品牌图，采用项目所有者提供的 SVG 原稿。发布脚本随 `icons/` 收录。 |
-| `icon16.png`、`icon32.png`、`icon48.png`、`icon128.png` | Chrome 扩展及独立设置页使用的品牌位图。128px 采用项目所有者提供的 PNG 原稿，其余尺寸从该 PNG 等比缩小。 |
+| `icon.svg` | YTT 品牌图，采用项目所有者提供的 SVG 原稿，由新版设置页侧栏和「关于」页共用。发布脚本随 `icons/` 收录。 |
+| `icon16.png`、`icon32.png`、`icon48.png`、`icon128.png` | Chrome 扩展清单使用的品牌位图。128px 采用项目所有者提供的 PNG 原稿，其余尺寸从该 PNG 等比缩小。 |
 
 Google 字形及其衍生图形适用 [Apache License 2.0](Material-Symbols-APACHE-2.0.txt)。参见 [Google 字体说明](https://developers.google.com/fonts/docs/material_symbols)、[24px 原图](https://fonts.gstatic.com/s/i/short-term/release/materialsymbolsoutlined/translate/default/24px.svg)和 [40px 原图](https://fonts.gstatic.com/s/i/short-term/release/materialsymbolsoutlined/translate/default/40px.svg)。

@@ -3081,6 +3081,66 @@ async function main() {
       );
       assert.equal(await fits(), true, `about ${width}/${locale}`);
     }
+    const settingsTabId = await work(
+      `chrome.tabs.query({ url: ${JSON.stringify(origin + "/src/settings/settings.html")} })
+        .then(([tab]) => tab.id)`
+    );
+    for (const theme of ["light", "dark"]) {
+      await store({ uiTheme: theme });
+      await until(() => readSettings(`document.documentElement.dataset.theme === "${theme}"`));
+      for (const dpr of [1, 2]) {
+        await command(
+          "Emulation.setDeviceMetricsOverride",
+          { width: 1920, height: 900, deviceScaleFactor: dpr, mobile: false },
+          session
+        );
+        for (const zoom of [1, 1.25, 1.5, 2]) {
+          await work(`chrome.tabs.setZoom(${settingsTabId}, ${zoom})`);
+          await until(() => readSettings(`Math.abs(devicePixelRatio - ${dpr * zoom}) < 0.01`));
+          const logos = await readSettings(`Promise.all(
+            [".sidebar-logo", ".about-hero img"].map(async (selector) => {
+              const img = document.querySelector(selector);
+              await img.decode();
+              const { width, height } = img.getBoundingClientRect();
+              const css = getComputedStyle(img);
+              const canvas = document.createElement("canvas");
+              const size = Math.round(width * devicePixelRatio);
+              canvas.width = canvas.height = size;
+              const ctx = canvas.getContext("2d");
+              ctx.drawImage(img, 0, 0, size, size);
+              const pixel = (x, y) =>
+                [...ctx.getImageData(Math.floor(x * size), Math.floor(y * size), 1, 1).data];
+              return {
+                src: new URL(img.currentSrc).pathname,
+                width,
+                height,
+                effects: [css.transform, css.scale, css.filter],
+                corners: [pixel(0, 0), pixel(0.99, 0), pixel(0, 0.99), pixel(0.99, 0.99)]
+                  .map((rgba) => rgba[3]),
+                white: pixel(0.48, 0.28),
+                red: pixel(0.5, 0.08)
+              };
+            })
+          )`);
+          assert.deepEqual(
+            logos,
+            [24, 48].map((size) => ({
+              src: "/icons/icon.svg",
+              width: size,
+              height: size,
+              effects: ["none", "none", "none"],
+              corners: [0, 0, 0, 0],
+              white: [255, 255, 255, 255],
+              red: [232, 25, 45, 255]
+            })),
+            `brand icons: ${theme}, DPR ${dpr}, zoom ${zoom}`
+          );
+        }
+      }
+    }
+    console.log(
+      "Brand SVG: dimensions, transparent corners and colors passed across 16 combinations"
+    );
     assert.deepEqual(await work("titleTestFetches"), []);
     console.log(
       "2F settings: hierarchy, provider layout, reset placement and About passed across four sizes and locales"
