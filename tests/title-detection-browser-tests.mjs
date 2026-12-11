@@ -3081,6 +3081,80 @@ async function main() {
       );
       assert.equal(await fits(), true, `about ${width}/${locale}`);
     }
+    for (const [width, theme, locale] of [
+      [380, "dark", "ar"],
+      [500, "light", "en"],
+      [800, "dark", "ar"],
+      [1280, "light", "en"]
+    ]) {
+      await store({ uiTheme: theme, uiLanguage: locale });
+      await command(
+        "Emulation.setDeviceMetricsOverride",
+        { width, height: 900, deviceScaleFactor: 1, mobile: false },
+        session
+      );
+      await command(
+        "Network.emulateNetworkConditions",
+        { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 },
+        session
+      );
+      await command("Page.reload", {}, session);
+      await until(() =>
+        readSettings(`document.documentElement.dataset.theme === "${theme}" &&
+          document.documentElement.lang === "${locale}"`)
+      );
+      const brand = await readSettings(`(async () => {
+        const el = document.querySelector(".sidebar-brand");
+        const css = getComputedStyle(el);
+        const [font] = await document.fonts.load('600 24px "Manrope"', el.textContent);
+        const text = document.createRange();
+        text.selectNodeContents(el);
+        const textBox = text.getBoundingClientRect();
+        const brandBox = el.getBoundingClientRect();
+        const nav = document.querySelector(".nav-menu").getBoundingClientRect();
+        return {
+          text: el.textContent.trim(),
+          children: el.childElementCount,
+          font: font?.status,
+          style: [css.fontSize, css.fontWeight, css.letterSpacing, css.textAlign,
+            css.whiteSpace, css.transform, css.filter],
+          color: css.color === getComputedStyle(document.body).color,
+          fits: text.getClientRects().length === 1 && textBox.left >= brandBox.left &&
+            textBox.right <= brandBox.right && brandBox.bottom <= nav.top
+        };
+      })()`);
+      assert.deepEqual(
+        brand,
+        {
+          text: "through",
+          children: 0,
+          font: "loaded",
+          style: ["24px", "600", "-0.7px", "left", "nowrap", "none", "none"],
+          color: true,
+          fits: true
+        },
+        `offline settings wordmark: ${width}/${theme}/${locale}`
+      );
+      if (width < 400) {
+        await click(".nav-menu-toggle");
+      }
+      await view("about");
+      assert.equal(
+        await readSettings('document.getElementById("aboutVersion").textContent'),
+        "1.1.2"
+      );
+      assert.equal(
+        await readSettings(`document.querySelector('[data-i18n="settings.about.changelogItem1"]')
+          .textContent.includes("through")`),
+        true
+      );
+    }
+    await command(
+      "Network.emulateNetworkConditions",
+      { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 },
+      session
+    );
+    console.log("Settings wordmark: offline Manrope, themes, width, RTL and 1.1.2 passed");
     const settingsTabId = await work(
       `chrome.tabs.query({ url: ${JSON.stringify(origin + "/src/settings/settings.html")} })
         .then(([tab]) => tab.id)`
@@ -3098,7 +3172,7 @@ async function main() {
           await work(`chrome.tabs.setZoom(${settingsTabId}, ${zoom})`);
           await until(() => readSettings(`Math.abs(devicePixelRatio - ${dpr * zoom}) < 0.01`));
           const logos = await readSettings(`Promise.all(
-            [".sidebar-logo", ".about-hero img"].map(async (selector) => {
+            [".about-hero img"].map(async (selector) => {
               const img = document.querySelector(selector);
               await img.decode();
               const { width, height } = img.getBoundingClientRect();
@@ -3124,7 +3198,7 @@ async function main() {
           )`);
           assert.deepEqual(
             logos,
-            [24, 48].map((size) => ({
+            [48].map((size) => ({
               src: "/icons/icon.svg",
               width: size,
               height: size,

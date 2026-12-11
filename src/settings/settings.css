@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Manrope";
+  src: url("./assets/Manrope-SemiBold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
   --settings-font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
@@ -177,20 +185,15 @@ html:has(.settings-page) {
 }
 
 .sidebar-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   padding-inline: 10px;
-}
-
-.sidebar-logo {
-  flex: 0 0 auto;
-  border-radius: 6px;
-}
-
-.sidebar-title {
-  font-size: 15px;
-  font-weight: 500;
+  color: var(--ink);
+  font-family: "Manrope", var(--settings-font-sans);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.7px;
+  line-height: 1.15;
+  text-align: left;
+  white-space: nowrap;
 }
 
 .settings-nav {
@@ -1135,7 +1138,7 @@ html:has(.settings-page) {
 
 @media (min-width: 400px) and (max-width: 599px) {
   .settings-app {
-    --settings-nav-width: 58px;
+    --settings-nav-width: 106px;
     --settings-pad-x: 16px;
   }
 
@@ -1144,12 +1147,7 @@ html:has(.settings-page) {
   }
 
   .sidebar-brand {
-    justify-content: center;
     padding-inline: 0;
-  }
-
-  .sidebar-title {
-    display: none;
   }
 
   .nav-item {

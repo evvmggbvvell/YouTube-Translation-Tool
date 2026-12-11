@@ -104,4 +104,4 @@ python3 scripts/release.py --archive /tmp/YTT.zip
 
 `--files` 可用于没有 Git 元数据的源码目录。正式的 `--output` 要求独立且完整的本地 Git 仓库，刚初始化且未有提交的仓库也可打包。浅克隆和无法验证的 Git 元数据会阻断发布。ZIP 包包含 `manifest.json`、`src/`、`icons/`；输出文件必须尚不存在。
 
-第三方资源的来源和授权见[图标](icons/SOURCES.md)、[预览照片](src/panel/assets/README.md)及[字体](src/shared/font-licenses/SOURCES.md)。基础发布包含字体授权文本。浏览器语言包、按需下载的字体及用户自有字体由本机单独管理。
+第三方资源的来源和授权见[图标](icons/SOURCES.md)、[预览照片](src/panel/assets/README.md)及[字体](src/shared/font-licenses/SOURCES.md)。基础发布包含设置页字标使用的 Manrope SemiBold 及其 [SIL OFL 1.1 授权](src/settings/assets/Manrope-OFL.txt)，字幕字体授权文本也随包提供。浏览器语言包、按需下载的字体及用户自有字体由本机单独管理。

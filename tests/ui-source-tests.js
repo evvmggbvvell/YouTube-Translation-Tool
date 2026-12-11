@@ -131,10 +131,15 @@ assert(
     settingsCss.includes("PingFang SC") &&
     settingsCss.includes("Hiragino Sans") &&
     settingsCss.includes("Apple SD Gothic Neo") &&
-    !/font-weight:\s*(?:450|550|600|650|700)/.test(settingsCss) &&
     !settingsCss.includes("#2458bc") &&
     !settingsCss.includes("#a5c6ff")
 );
+const manropeFace = settingsCss.match(/@font-face \{[^}]*font-family: "Manrope";[^}]*}/)?.[0];
+const sidebarBrandStyle = settingsCss.match(/\.sidebar-brand \{[^}]+}/)?.[0];
+assert(manropeFace?.includes("font-weight: 600;"));
+assert(sidebarBrandStyle?.includes("font-weight: 600;"));
+const otherSettingsStyles = settingsCss.replace(manropeFace, "").replace(sidebarBrandStyle, "");
+assert(!/font-weight:\s*(?:450|550|600|650|700)/.test(otherSettingsStyles));
 const groupHeadingIndex = (label) =>
   settingsHtml.search(new RegExp(`<h2 class="group-title"[^>]*>${label}</h2>`));
 assert(
