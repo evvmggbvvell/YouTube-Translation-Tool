@@ -290,15 +290,20 @@ def valid_version(version):
     )
 
 
+def is_excluded_path(relative):
+    return (
+        any(part.startswith(".") or part in {"tests", "__pycache__"} for part in relative.parts)
+        or relative.suffix.lower() in {".tmp", ".bak", ".swp", ".pyc"}
+    )
+
+
 def package_entries():
     for name in PACKAGE_ROOTS:
         root = ROOT / name
         entries = sorted(root.rglob("*")) if root.is_dir() else [root]
         for path in entries:
             relative = path.relative_to(ROOT)
-            if path.is_file() and not any(
-                part.startswith(".") or part in {"tests", "__pycache__"} for part in relative.parts
-            ) and path.suffix.lower() not in {".tmp", ".bak", ".swp", ".pyc"}:
+            if path.is_file() and not is_excluded_path(relative):
                 yield relative
 
 
@@ -311,8 +316,9 @@ def verify_tag(tag, version, entries):
     if git("rev-parse", "refs/tags/" + tag + "^{commit}") != git("rev-parse", "HEAD"):
         raise ValueError("check out the requested tag before building")
     tracked = {
-        Path(os.fsdecode(name)) for name in git("ls-tree", "-rz", "--name-only", "HEAD", *PACKAGE_ROOTS)
-        .split(b"\0") if name
+        path
+        for name in git("ls-tree", "-rz", "--name-only", "HEAD", *PACKAGE_ROOTS).split(b"\0")
+        if name and not is_excluded_path(path := Path(os.fsdecode(name)))
     }
     if set(entries) != tracked or git("diff", "--name-only", "HEAD", "--", *PACKAGE_ROOTS):
         raise ValueError("packaged files must match the tagged commit")
