@@ -21,11 +21,12 @@
   "background": {
     "service_worker": "src/background/service-worker.js"
   },
-  "permissions": ["storage"],
+  "permissions": ["storage", "alarms", "downloads"],
   "host_permissions": [
     "https://www.youtube.com/*",
     "https://api.deepseek.com/*",
-    "https://generativelanguage.googleapis.com/*"
+    "https://generativelanguage.googleapis.com/*",
+    "https://api.github.com/*"
   ],
   "optional_host_permissions": [
     "https://github.com/*",

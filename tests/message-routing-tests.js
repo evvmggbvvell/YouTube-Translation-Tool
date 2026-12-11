@@ -54,6 +54,7 @@ globalThis.chrome = {
   i18n: { getUILanguage: () => browserLanguage },
   runtime: {
     id: "routing-fixture",
+    getManifest: () => require("../manifest.json"),
     getURL: (path) => extension + "/" + path,
     onMessage: { addListener: (listener) => listeners.push(listener) },
     onInstalled: { addListener: (listener) => installedListeners.push(listener) },
@@ -1944,4 +1945,34 @@ test("the external subtitle library accepts only the new top-level settings page
   await ignored({ ...remove, videoId: "fixture0001" }, settings);
   await ignored({ ...remove, fileHash: {} }, settings);
   await ignored({ ...remove, selection: [] }, settings);
+});
+
+test("update operations belong to the new top-level settings page and accept no URL", async () => {
+  const settings = {
+    id: chrome.runtime.id,
+    origin: extension,
+    url: extension + "/src/settings/settings.html",
+    frameId: 0
+  };
+  for (const type of [
+    YTT.Messages.GET_EXTENSION_UPDATE,
+    YTT.Messages.CHECK_EXTENSION_UPDATE,
+    YTT.Messages.DOWNLOAD_EXTENSION_UPDATE,
+    YTT.Messages.SET_EXTENSION_AUTO_UPDATE
+  ]) {
+    const message =
+      type === YTT.Messages.SET_EXTENSION_AUTO_UPDATE ? { type, enabled: false } : { type };
+    for (const [payload, sender] of [
+      [{ ...message, url: "https://example.invalid/release.zip" }, settings],
+      [message, page],
+      [message, { ...settings, frameId: 2 }],
+      [message, { ...settings, url: extension + "/src/settings/legacy-settings.html" }]
+    ]) {
+      assert.equal(listeners[0](payload, sender, () => assert.fail("unexpected reply")), false);
+    }
+    const response = new Promise((resolve) =>
+      assert.equal(listeners[0](message, settings, resolve), true)
+    );
+    assert.equal((await response).ok, true);
+  }
 });

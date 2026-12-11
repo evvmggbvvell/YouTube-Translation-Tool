@@ -4,6 +4,7 @@
 import argparse
 import bz2
 import gzip
+import hashlib
 import io
 import json
 import lzma
@@ -42,6 +43,25 @@ PRIVATE_NAMES = {".netrc", ".npmrc", ".pypirc", ".git-credentials", "id_ed25519"
 PRIVATE_SUFFIXES = {".pem", ".key", ".p12", ".pfx", ".jks", ".crx", ".log", ".har"}
 UNSUPPORTED_ARCHIVES = {".7z", ".rar", ".dmg", ".cab", ".zst", ".iso"}
 PACKAGE_ROOTS = ("manifest.json", "src", "icons", "_locales")
+VERSION = re.compile(r"(0|[1-9][0-9]{0,4})(\.(0|[1-9][0-9]{0,4})){0,3}")
+CONFIG_PATH = "src/shared/release-config.js"
+
+# Exact matches from the local test fixtures and UI key aliases, including historical blobs.
+# Other rules still inspect these bytes, and any new literal on the same line is scanned.
+NON_CREDENTIAL_LITERALS = {
+    b'apiKey: "fixture-key"',
+    b'apiKey: "layout-fixture-key"',
+    b'apiKey: "model-compat-fixture"',
+    b'geminiApiKey: "model-compat-gemini-fixture"',
+    b'apiKey: "test-deepseek"',
+    b'geminiApiKey: "test-gemini"',
+    b'apiKey: "synthetic-deepseek"',
+    b'geminiApiKey: "synthetic-gemini"',
+    b'storageData.apiKey = "synthetic"',
+    b'EMPTY_API_KEY: "subtitle.apiKeyIsMissing"',
+    b'INVALID_API_KEY: "composer.invalidApiKey"',
+    b'settings.provider.couldNotDeleteApiKey" : "settings.provider.couldNotSaveApiKey"',
+}
 
 
 class Scanner:
@@ -74,7 +94,10 @@ class Scanner:
             self.report(location, "file or archive exceeds scan limits")
             return
         for rule, pattern in RULES.items():
-            if pattern.search(data):
+            if rule == "literal credential":
+                if any(m.group() not in NON_CREDENTIAL_LITERALS for m in pattern.finditer(data)):
+                    self.report(location, rule)
+            elif pattern.search(data):
                 self.report(location, rule)
         # UTF-16 configuration files are also readable as plain text.
         if data.startswith((b"\xff\xfe", b"\xfe\xff")):
@@ -258,25 +281,113 @@ class Scanner:
                             self.file(entry, location)
 
 
-def build_zip(output, scanner):
-    if output.exists() or output.suffix != ".zip":
-        raise ValueError("output must be a new .zip file")
-    manifest = json.loads((ROOT / "manifest.json").read_text())
-    if manifest["manifest_version"] != 3:
-        raise ValueError("invalid manifest")
-    with tempfile.TemporaryDirectory(prefix="ytt-release-", dir=output.parent) as temp:
-        candidate = Path(temp) / "extension.zip"
-        with zipfile.ZipFile(candidate, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-            for name in PACKAGE_ROOTS:
-                root = ROOT / name
-                entries = sorted(root.rglob("*")) if root.is_dir() else [root]
-                for path in entries:
-                    if path.is_file() and not any(part.startswith(".") for part in path.relative_to(ROOT).parts):
-                        archive.write(path, path.relative_to(ROOT).as_posix())
-        scanner.file(candidate, "release.zip")
-        if not scanner.findings:
-            # Atomic publication without overwriting a concurrent output.
-            os.link(candidate, output)
+def valid_version(version):
+    return (
+        isinstance(version, str)
+        and VERSION.fullmatch(version)
+        and any(map(int, version.split(".")))
+        and all(int(part) <= 65535 for part in version.split("."))
+    )
+
+
+def package_entries():
+    for name in PACKAGE_ROOTS:
+        root = ROOT / name
+        entries = sorted(root.rglob("*")) if root.is_dir() else [root]
+        for path in entries:
+            relative = path.relative_to(ROOT)
+            if path.is_file() and not any(
+                part.startswith(".") or part in {"tests", "__pycache__"} for part in relative.parts
+            ) and path.suffix.lower() not in {".tmp", ".bak", ".swp", ".pyc"}:
+                yield relative
+
+
+def verify_tag(tag, version, entries):
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=ROOT, stderr=subprocess.DEVNULL)
+
+    if tag != "v" + version:
+        raise ValueError("tag must be exactly v" + version)
+    if git("rev-parse", "refs/tags/" + tag + "^{commit}") != git("rev-parse", "HEAD"):
+        raise ValueError("check out the requested tag before building")
+    tracked = {
+        Path(os.fsdecode(name)) for name in git("ls-tree", "-rz", "--name-only", "HEAD", *PACKAGE_ROOTS)
+        .split(b"\0") if name
+    }
+    if set(entries) != tracked or git("diff", "--name-only", "HEAD", "--", *PACKAGE_ROOTS):
+        raise ValueError("packaged files must match the tagged commit")
+
+
+def release_notes():
+    english = json.loads((ROOT / "src/locales/en.json").read_text(encoding="utf-8"))
+    items = sorted(
+        (int(m.group(1)), value)
+        for key, value in english.items()
+        if (m := re.fullmatch(r"settings\.about\.changelogItem([1-9][0-9]*)", key))
+    )
+    if not items or any(not isinstance(value, str) or not value.strip() for _, value in items):
+        raise ValueError("the English installed-version changelog is required")
+    return "".join("- " + value.strip() + "\n" for _, value in items)
+
+
+def write_package(candidate, manifest, entries, channel):
+    with zipfile.ZipFile(candidate, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        for relative in entries:
+            data = (ROOT / relative).read_bytes()
+            if channel == "store" and relative.as_posix() == "manifest.json":
+                manifest["permissions"] = [
+                    permission for permission in manifest["permissions"]
+                    if permission not in {"alarms", "downloads"}
+                ]
+                manifest["host_permissions"].remove("https://api.github.com/*")
+                data = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode()
+            elif channel == "store" and relative.as_posix() == CONFIG_PATH:
+                github = b'const channel = "github";'
+                if data.count(github) != 1:
+                    raise ValueError("unable to select the store update channel")
+                data = data.replace(github, b'const channel = "store";')
+            entry = zipfile.ZipInfo(relative.as_posix())
+            entry.create_system = 3
+            entry.external_attr = 0o100644 << 16
+            archive.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+
+
+def build_zip(output, scanner, channel, tag, candidate):
+    manifest = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
+    version = manifest.get("version")
+    if manifest.get("manifest_version") != 3 or not valid_version(version):
+        raise ValueError("invalid manifest version")
+    prefix = "through-v" if channel == "github" else "through-store-v"
+    name = prefix + version + ".zip"
+    if output.name != name:
+        raise ValueError("expected output filename " + name)
+    entries = list(package_entries())
+    if not candidate:
+        verify_tag(tag, version, entries)
+    notes = release_notes()
+    artifacts = (output, output.with_name("SHA256SUMS.txt"), output.with_name("RELEASE_NOTES.md"))
+    if any(path.exists() for path in artifacts):
+        raise ValueError("release outputs must not already exist")
+    with tempfile.TemporaryDirectory(prefix="through-release-", dir=output.parent) as temp:
+        staging = Path(temp)
+        archive = staging / name
+        write_package(archive, manifest, entries, channel)
+        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+        (staging / "SHA256SUMS.txt").write_text(f"{digest}  {name}\n", encoding="utf-8")
+        (staging / "RELEASE_NOTES.md").write_text(notes, encoding="utf-8")
+        for path in artifacts:
+            scanner.file(staging / path.name, path.name)
+        if scanner.findings:
+            return
+        linked = []
+        try:
+            for path in artifacts:
+                os.link(staging / path.name, path)
+                linked.append(path)
+        except OSError:
+            for path in linked:
+                path.unlink()
+            raise
 
 
 def main():
@@ -285,7 +396,15 @@ def main():
     actions.add_argument("--files", action="store_true", help="scan files only")
     actions.add_argument("--archive", type=Path, help="verify a release ZIP independently")
     actions.add_argument("--output", type=Path, help="scan files and Git history, then build a release")
+    parser.add_argument("--channel", choices=("github", "store"), default="github")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--tag", help="verify an existing version tag checked out at HEAD")
+    mode.add_argument("--candidate", action="store_true", help="build a local checkout without a tag")
     args = parser.parse_args()
+    if args.output and not (args.tag or args.candidate):
+        parser.error("--output requires --tag or --candidate")
+    if not args.output and (args.tag or args.candidate or args.channel != "github"):
+        parser.error("--channel, --tag and --candidate apply only to --output")
     scanner = Scanner()
     try:
         if args.archive:
@@ -300,8 +419,10 @@ def main():
                 except (OSError, ValueError, subprocess.SubprocessError):
                     scanner.report("Git history", "an independent, complete local Git repository is required for packaging")
                 if not scanner.findings:
-                    build_zip(args.output.resolve(), scanner)
-    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+                    build_zip(args.output.resolve(), scanner, args.channel, args.tag, args.candidate)
+    except ValueError as error:
+        scanner.report("checkout or release output", str(error) if type(error) is ValueError else "invalid release data")
+    except (OSError, RuntimeError, subprocess.SubprocessError):
         scanner.report("checkout or release output", "scan or packaging could not finish")
     for location, rule in sorted(scanner.findings):
         print(f"{location!r} — {rule}", file=sys.stderr)

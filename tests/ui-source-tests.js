@@ -113,7 +113,9 @@ assert(settings.includes("YTT.Messages.TEST_API_CONNECTION"));
 assert(settings.includes("YTT.Messages.RESET_PAGE_TRANSLATION_BUTTON_POSITION"));
 assert(settings.includes("YTT.Messages.GET_DIAGNOSTIC_LOGS"));
 assert(settings.includes("YTT.Messages.CLEAR_DIAGNOSTIC_LOGS"));
-assert(settings.includes("chrome.runtime.getManifest()"));
+assert(settingsHtml.includes('<script src="about-updates.js"></script>'));
+const aboutUpdates = fs.readFileSync(root + "src/settings/about-updates.js", "utf8");
+assert(aboutUpdates.includes('byId("aboutVersion").textContent = chrome.runtime.getManifest().version'));
 assert(!/apiKey\.type\s*=|toggleApiKey/.test(settings));
 assert.deepStrictEqual(settings.match(/apiKey\.value\s*=.*;/g), ['apiKey.value = "";']);
 assert(/prefers-color-scheme: dark/.test(settings));
@@ -149,7 +151,8 @@ assert(
     groupHeadingIndex("直播与回放") < groupHeadingIndex("社区帖子") &&
     groupHeadingIndex("社区帖子") < groupHeadingIndex("发送翻译")
 );
-assert((settingsHtml.match(/class="nav-icon"/g) || []).length === 7);
+const navigationMarkup = settingsHtml.match(/<nav\b[\s\S]*?<\/nav>/)?.[0];
+assert.equal((navigationMarkup?.match(/class="nav-icon"/g) || []).length, 7);
 assert(!settingsHtml.includes("is-reserved") && !settingsHtml.includes("reserved-badge"));
 assert(!settingsHtml.includes("暂未开发"));
 assert(/id="composerCustomPrompt"/.test(settingsHtml) && !/id="composerCustomPrompt"[^>]*readonly/.test(settingsHtml));

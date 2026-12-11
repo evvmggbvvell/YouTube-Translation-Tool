@@ -1082,6 +1082,8 @@ html:has(.settings-page) {
 .about-hero {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
   gap: 16px;
 }
 
@@ -1420,4 +1422,132 @@ html:has(.settings-page) {
 
 #resetSettingsDescription {
   overflow-wrap: anywhere;
+}
+
+.about-product,
+.about-release-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-width: 0;
+}
+
+.about-product img {
+  flex: none;
+}
+
+.about-update {
+  margin-block-start: 12px;
+}
+
+.about-release {
+  display: grid;
+  gap: 8px;
+  margin-block-start: 12px;
+  overflow-wrap: anywhere;
+}
+
+.about-release[hidden] {
+  display: none;
+}
+
+.about-release h3 {
+  font-size: 16px;
+  margin: 0;
+}
+
+#releaseNotes {
+  max-block-size: 16rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  line-height: 1.55;
+  margin-block: 8px 0;
+}
+
+.about-release summary {
+  cursor: pointer;
+}
+
+.about-release-actions {
+  row-gap: 6px;
+}
+
+.about-hero .btn-secondary,
+.about-release .btn-secondary {
+  white-space: normal;
+  max-inline-size: 100%;
+}
+
+.about-auto-update {
+  padding-inline: 0;
+  margin-block-start: 12px;
+}
+
+.about-project-link {
+  color: var(--ink);
+  text-decoration: none;
+  justify-content: flex-start;
+}
+
+.about-project-link:hover {
+  color: var(--accent);
+}
+
+.about-project-link > span:last-child,
+.about-update-dot {
+  margin-inline-start: auto;
+}
+
+.about-update-dot {
+  border-radius: 50%;
+  background: var(--accent);
+  width: 6px;
+  height: 6px;
+  flex: none;
+}
+
+.about-update-dot .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.about-credit {
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+  margin-block: 24px 4px;
+}
+
+.about-update-privacy {
+  margin-block-start: 10px;
+}
+
+#releaseCheck[aria-busy="true"]::after {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline-start: 0.5em;
+  inline-size: 0.65em;
+  block-size: 0.65em;
+  border: 1px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: about-update-spin 0.8s linear infinite;
+}
+
+@keyframes about-update-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #releaseCheck[aria-busy="true"]::after {
+    animation: none;
+  }
 }

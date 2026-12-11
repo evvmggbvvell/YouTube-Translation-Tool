@@ -1,5 +1,11 @@
 # 当前状态
 
+2026-12-11 · through GitHub 更新第一阶段已实现，仍为 1.1.2。[实施记录](plans/archive/github-release-updates.md)
+
+- 新版「关于」页支持按需检查、后台自动检查、更新提示和原生下载。保留当前版本记录、隐私原文与品牌 SVG。新增 37 个文案键、覆盖十二语。商店构建切换渠道并移除 GitHub 更新权限。
+- 快速门禁、Python 发布测试、更新与路由 Node 专项通过。GitHub 与商店本地候选包均通过安全扫描、校验和及 Chrome 解压加载。GitHub 包双设置页、十二语、深浅及系统主题、重启后闹钟、模拟凭据、设置和 IndexedDB 留存通过。无登录关联的 GitHub 请求在当前网络返回限流，仓库现有发布仅包含字幕字体。真实正式扩展包下载和真实 YouTube 保留验收项。
+- 静音 Chrome `--settings-2f-only`、`--shared-subtitle-settings-only`、`--comment-composer-i18n-only` 与 `--live-global-language-only` 通过。完整套件与播放器字幕专项仍有阻塞，详见实施记录。没有执行提交、Tag 或远端发布。
+
 2026-12-11 · 1.1.2：新版设置页左上角采用 through 字标，随包提供 Manrope SemiBold 600 与 SIL OFL 1.1。「关于」页使用现有本地化绑定展示此次更新。静音 Chrome 设置页及共享字幕专项通过，临时 ZIP 候选含字体及授权。发布扫描仍报告既有文案键误报。
 
 2026-12-11 · 新版设置页侧栏和「关于」页共用矢量品牌图标，分别保持 24 和 48 CSS px。静音 Chrome `--settings-2f-only` 覆盖深浅主题、DPR 1/2 和 100%/125%/150%/200% 页面缩放，核对图标尺寸、透明圆角和颜色。`bash scripts/verify-fast.sh` 通过。

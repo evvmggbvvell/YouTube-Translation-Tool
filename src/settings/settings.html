@@ -86,6 +86,9 @@
                     <path d="M9.8 10.2H12V16.5M9.5 16.5H14.5"></path>
                   </svg>
                   <span data-i18n="settings.general.about">关于</span>
+                  <span id="releaseNavDot" class="about-update-dot" hidden>
+                    <span class="visually-hidden" data-i18n="settings.update.available"></span>
+                  </span>
                 </button>
               </li>
             </ul>
@@ -969,14 +972,68 @@
           </section>
 
           <!-- 7. 关于 -->
-          <section id="section-about" class="settings-section readable-section" data-section="about" hidden>
+          <section
+            id="section-about"
+            class="settings-section readable-section"
+            data-section="about"
+            hidden
+          >
             <div class="setting-card about-hero-card">
               <div class="about-hero">
-                <img src="../../icons/icon.svg" alt="" width="48" height="48" />
-                <div>
-                  <h2 class="about-name">YouTube Translation Tool</h2>
-                  <p class="about-version"><span data-i18n="settings.about.currentVersion">当前版本：</span><span id="aboutVersion">-</span></p>
+                <div class="about-product">
+                  <img src="../../icons/icon.svg" alt="" width="48" height="48" />
+                  <div>
+                    <h2 class="about-name">through</h2>
+                    <p class="about-version">YouTube Translation Tool</p>
+                    <p class="about-version"
+                      ><span data-i18n="settings.about.currentVersion">当前版本：</span
+                      ><bdi><span id="aboutVersion">-</span></bdi></p
+                    >
+                  </div>
                 </div>
+                <button id="releaseCheck" class="btn-secondary" type="button" hidden></button>
+              </div>
+              <div id="releaseControls" class="about-update" hidden>
+                <p id="releaseStatus" class="about-version" role="status"></p>
+                <div id="releaseDetails" class="about-release" hidden>
+                  <h3 id="releaseTitle" dir="auto"></h3>
+                  <p id="releaseMeta" class="about-version"></p>
+                  <details id="releaseNotesDetail">
+                    <summary data-i18n="settings.update.releaseNotes"></summary>
+                    <p id="releaseNotes" dir="auto"></p>
+                  </details>
+                  <p id="releaseAssetStatus" class="about-version" role="status"></p>
+                  <div class="about-release-actions">
+                    <button
+                      id="releaseDownload"
+                      type="button"
+                      class="btn-secondary"
+                      data-i18n="settings.update.download"
+                    ></button>
+                    <a id="releaseLink" target="_blank" rel="noopener noreferrer"></a>
+                  </div>
+                  <p id="releaseDownloadStatus" class="about-version" role="status"></p>
+                  <div id="releaseInstall" class="about-version" hidden>
+                    <ol>
+                      <li data-i18n="settings.update.unpack"></li>
+                      <li data-i18n="settings.update.replace"></li>
+                      <li
+                        ><span data-i18n="settings.update.reload"></span>
+                        <bdi>chrome://extensions</bdi></li
+                      >
+                    </ol>
+                    <p data-i18n="settings.update.keepData"></p>
+                  </div>
+                </div>
+                <label class="setting-row is-switch about-auto-update">
+                  <span class="setting-info">
+                    <span class="setting-label" data-i18n="settings.update.automatic"></span>
+                    <span class="setting-desc" id="releaseLastCheck"></span>
+                  </span>
+                  <span class="setting-control">
+                    <input id="releaseAutomatic" type="checkbox" role="switch" disabled />
+                  </span>
+                </label>
               </div>
             </div>
 
@@ -985,19 +1042,82 @@
               <div class="setting-card about-card">
                 <ul class="changelog-list">
                   <li data-i18n="settings.about.changelogItem1">设置页左上角改为 through 字标。</li>
-                  <li data-i18n="settings.about.changelogItem2">字标使用随扩展分发的 Manrope SemiBold 600，离线也可显示。</li>
-                  <li data-i18n="settings.about.changelogItem3">「关于」页使用清晰的矢量品牌图标。</li>
-                  <li data-i18n="settings.about.changelogItem4">所有设置入口统一打开新版设置页。</li>
+                  <li data-i18n="settings.about.changelogItem2"
+                    >字标使用随扩展分发的 Manrope SemiBold 600，离线也可显示。</li
+                  >
+                  <li data-i18n="settings.about.changelogItem3"
+                    >「关于」页使用清晰的矢量品牌图标。</li
+                  >
+                  <li data-i18n="settings.about.changelogItem4"
+                    >所有设置入口统一打开新版设置页。</li
+                  >
                 </ul>
               </div>
             </div>
 
             <div class="section-group">
-              <h2 class="group-title" data-i18n="settings.about.privacyHeading">隐私与数据处理说明</h2>
-              <div class="setting-card about-card">
-                <p class="about-privacy-text" data-i18n="settings.about.privacyBody">API Key 仅保存在本地受信任的扩展存储区域，不会注入 YouTube 页面脚本。使用云端翻译模型时，待翻译的字幕文本（包括导入的本地字幕）及其他必要文本将发送至您所选的 DeepSeek 或 Google Gemini 服务商；使用 Chrome 本地翻译时，翻译在本地完成。翻译缓存仅保存在浏览器本地 IndexedDB。</p>
+              <h2 class="group-title" data-i18n="settings.update.project"></h2>
+              <div class="setting-card setting-list">
+                <a
+                  id="releaseProjectLink"
+                  class="setting-row about-project-link"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="5" y="4" width="14" height="16" rx="2"></rect>
+                    <path d="M8 8h8M8 12h8"></path>
+                  </svg>
+                  <span class="setting-label">GitHub</span>
+                  <span aria-hidden="true">↗</span>
+                </a>
+                <a
+                  id="releaseIssuesLink"
+                  class="setting-row about-project-link"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <path d="M12 7v5m0 4h.01"></path>
+                  </svg>
+                  <span class="setting-label" data-i18n="settings.update.issues"></span>
+                  <span aria-hidden="true">↗</span>
+                </a>
+                <a id="releaseContactLink" class="setting-row about-project-link" hidden>
+                  <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+                    <path d="m4 7 8 6 8-6"></path>
+                  </svg>
+                  <span class="setting-info">
+                    <span class="setting-label" data-i18n="settings.update.email"></span>
+                    <bdi id="releaseContactEmail" class="setting-desc"></bdi>
+                  </span>
+                  <span aria-hidden="true">↗</span>
+                </a>
               </div>
             </div>
+
+            <div class="section-group">
+              <h2 class="group-title" data-i18n="settings.about.privacyHeading"
+                >隐私与数据处理说明</h2
+              >
+              <div class="setting-card about-card">
+                <p class="about-privacy-text" data-i18n="settings.about.privacyBody"
+                  >API Key 仅保存在本地受信任的扩展存储区域，不会注入 YouTube
+                  页面脚本。使用云端翻译模型时，待翻译的字幕文本（包括导入的本地字幕）及其他必要文本将发送至您所选的
+                  DeepSeek 或 Google Gemini 服务商；使用 Chrome
+                  本地翻译时，翻译在本地完成。翻译缓存仅保存在浏览器本地 IndexedDB。</p
+                >
+                <p
+                  id="releasePrivacy"
+                  class="about-privacy-text about-update-privacy"
+                  data-i18n="settings.update.privacy"
+                  hidden
+                ></p>
+              </div>
+            </div>
+            <footer class="about-credit" lang="en" dir="ltr">Made by evvmggbvvell · 2026</footer>
           </section>
         </div>
       </main>
@@ -1039,6 +1159,8 @@
     <script src="subtitle-appearance-preview.js"></script>
     <script src="../panel/panel.js"></script>
     <script src="external-subtitle-library.js"></script>
+    <script src="../shared/release-config.js"></script>
+    <script src="about-updates.js"></script>
     <script src="settings.js"></script>
   </body>
 </html>

@@ -1,3 +1,4 @@
+import { testReleaseUpdates } from "./release-updates-browser-tests.mjs";
 import { testCacheManagementPhase5 } from "./cache-management-phase5-browser-tests.mjs";
 import { testSharedCacheCapacity } from "./shared-cache-capacity-browser-tests.mjs";
 import { testExternalSubtitleLibrary } from "./external-subtitle-library-browser-tests.mjs";
@@ -104,6 +105,7 @@ async function launchChrome() {
           arg === "--settings-2c-only" ||
           arg === "--settings-2d-only" ||
           arg === "--settings-2f-only" ||
+          arg === "--release-updates-only" ||
           arg === "--shared-subtitle-settings-only" ||
           arg === "--subtitle-phase4-only" ||
           arg === "--external-subtitle-library-only" ||
@@ -121,7 +123,7 @@ async function launchChrome() {
           arg === "--settings-select-only"
       )
         ? [
-            "--host-resolver-rules=MAP api.deepseek.com ~NOTFOUND, MAP generativelanguage.googleapis.com ~NOTFOUND"
+            "--host-resolver-rules=MAP api.deepseek.com ~NOTFOUND, MAP generativelanguage.googleapis.com ~NOTFOUND, MAP api.github.com ~NOTFOUND"
           ]
         : []),
       ...(process.argv.some(
@@ -1861,7 +1863,9 @@ async function main() {
   const settings2D = process.argv.includes("--settings-2d-only");
   const settings2C = settings2D || process.argv.includes("--settings-2c-only");
   const settings2B = settings2C || process.argv.includes("--settings-2b-only");
-  const { id } = await command("Extensions.loadUnpacked", { path: root });
+  const releaseUpdatesOnly = process.argv.includes("--release-updates-only");
+  const extensionPath = (releaseUpdatesOnly && process.env.YTT_RELEASE_TEST_EXTENSION) || root;
+  const { id } = await command("Extensions.loadUnpacked", { path: extensionPath });
   const origin = "chrome-extension://" + id;
   async function attachWorker() {
     const info = await until(async () =>
@@ -1873,15 +1877,23 @@ async function main() {
     // 先恢复新 Worker 的执行，再运行含扩展异步 API 的测试表达式。
     await command("Runtime.enable", {}, session);
     await command("Runtime.runIfWaitingForDebugger", {}, session);
+    if (!releaseUpdatesOnly) {
+      // Translation fixtures own the Worker fetch stub. Keep update traffic out of those assertions.
+      await evaluate(session, 'typeof extensionUpdates !== "undefined" && extensionUpdates.setAutomatic(false)');
+    }
     return session;
   }
   async function restartWorker() {
     await restartChrome();
     // Chrome's CDP-installed unpacked extension must be loaded again into the reused profile.
-    assert.equal((await command("Extensions.loadUnpacked", { path: root })).id, id);
+    assert.equal((await command("Extensions.loadUnpacked", { path: extensionPath })).id, id);
     return attachWorker();
   }
   const worker = await attachWorker();
+  if (releaseUpdatesOnly) {
+    await testReleaseUpdates({ origin, worker, command, attach, evaluate, until, restartWorker });
+    return;
+  }
   if (process.argv.includes("--cache-management-phase5-only")) {
     await testCacheManagementPhase5({ origin, worker, command, attach, evaluate, until });
     return;
@@ -3070,7 +3082,7 @@ async function main() {
             about.querySelector('[data-i18n="settings.about.currentVersion"]').textContent === YTT.UILanguage.text("settings.about.currentVersion") &&
             about.querySelector('[data-i18n="settings.about.changelog"]').textContent === YTT.UILanguage.text("settings.about.changelog") &&
             about.querySelector('[data-i18n="settings.about.privacyHeading"]').textContent === YTT.UILanguage.text("settings.about.privacyHeading") &&
-            about.querySelector(".about-privacy-text").textContent === YTT.UILanguage.text("settings.about.privacyBody") &&
+            about.querySelector('[data-i18n="settings.about.privacyBody"]').textContent === YTT.UILanguage.text("settings.about.privacyBody") &&
             nonBrandTexts.every((t) => t.length > 0) &&
             !hasSemanticKey &&
             langOk &&

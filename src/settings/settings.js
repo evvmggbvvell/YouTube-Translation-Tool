@@ -197,7 +197,6 @@
   const deleteAllExternal = document.getElementById("deleteAllExternalSubtitles");
 
   const subtitleMount = document.getElementById("subtitleMount");
-  const aboutVersion = document.getElementById("aboutVersion");
 
   let subtitlePanelHandle = null;
   let activeView = "general";
@@ -229,10 +228,6 @@
   let storedComposerPrompt = defaults.composerCustomPrompt;
   let composerPromptEdit;
   let composerPromptCompositionRevision;
-
-  if (aboutVersion && chrome.runtime.getManifest) {
-    aboutVersion.textContent = chrome.runtime.getManifest().version || "-";
-  }
 
   function showView(viewId) {
     const targetSection = sections.find((section) => section.dataset.section === viewId);

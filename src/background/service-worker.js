@@ -5,6 +5,8 @@ importScripts(
   "../shared/subtitle-appearance.js",
   "../background/subtitle-fonts-handler.js",
   "../shared/constants.js",
+  "../shared/release-config.js",
+  "../background/update-manager.js",
   "../shared/settings-writes.js",
   "../shared/messages.js",
   "../shared/utils.js",
@@ -37,6 +39,11 @@ importScripts(
 
 const { normalizeSettings, getSettings, revisionField } = YTT.BackgroundSettings;
 const settingsWrites = YTT.SettingsWrites;
+const extensionUpdates = YTT.UpdateManager.create({
+  browser: chrome,
+  fetch: (url, options) => fetch(url, options)
+});
+extensionUpdates.start();
 const localDispatcher = YTT.ChromeLocalDispatch.createDispatcher();
 const translateLocal = YTT.TranslationEngines.createLocalAdapter(localDispatcher);
 
@@ -1572,6 +1579,28 @@ async function getVideoTitleSettings() {
 
 function settingsRequest(message, sender) {
   switch (message.type) {
+    case codes.GET_EXTENSION_UPDATE:
+    case codes.CHECK_EXTENSION_UPDATE:
+    case codes.DOWNLOAD_EXTENSION_UPDATE:
+    case codes.SET_EXTENSION_AUTO_UPDATE: {
+      if (sender.url !== chrome.runtime.getURL(settingsPath)) {
+        return null;
+      }
+      if (message.type === codes.SET_EXTENSION_AUTO_UPDATE) {
+        return hasOnlyFields(message, ["type", "enabled"]) && typeof message.enabled === "boolean"
+          ? extensionUpdates.setAutomatic(message.enabled)
+          : null;
+      }
+      if (!hasOnlyFields(message, ["type"])) {
+        return null;
+      }
+      const operation = {
+        [codes.GET_EXTENSION_UPDATE]: extensionUpdates.get,
+        [codes.CHECK_EXTENSION_UPDATE]: extensionUpdates.check,
+        [codes.DOWNLOAD_EXTENSION_UPDATE]: extensionUpdates.download
+      }[message.type];
+      return operation();
+    }
     case codes.RESET_DEFAULT_SETTINGS:
       return sender.url === chrome.runtime.getURL(settingsPath) && hasOnlyFields(message, ["type"])
         ? YTT.BackgroundSettings.resetDefaults()
