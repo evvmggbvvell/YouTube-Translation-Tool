@@ -504,6 +504,8 @@
   "settings.about.changelogItem4": "تفتح جميع مداخل الإعدادات صفحة الإعدادات الجديدة.",
   "settings.about.privacyHeading": "الخصوصية ومعالجة البيانات",
   "settings.about.privacyBody": "تُحفظ مفاتيح API في مساحة التخزين المحلية الآمنة للإضافة فقط، ولا تُضمّن في نصوص صفحات YouTube البرمجية. عند استخدام نموذج سحابي، تُرسل النصوص التوضيحية المطلوب ترجمتها، بما فيها المستوردة محليًا، وأي نص آخر مطلوب إلى مقدّم الخدمة المختار، DeepSeek أو Google Gemini. تُنفّذ ترجمة Chrome على الجهاز محليًا. تُحفظ ذواكر الترجمات المؤقتة في IndexedDB المحلية في المتصفّح فقط.",
+  "settings.about.licenseNotice": "مجاني للاستخدام الشخصي غير التجاري",
+  "settings.about.licenseLink": "الترخيص",
   "settings.update.check": "التحقق من التحديثات",
   "settings.update.checking": "جارٍ التحقق…",
   "settings.update.current": "تستخدم أحدث إصدار.",

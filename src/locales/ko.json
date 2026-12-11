@@ -504,6 +504,8 @@
   "settings.about.changelogItem4": "모든 설정 진입점에서 새 설정 페이지가 열립니다.",
   "settings.about.privacyHeading": "개인정보 및 데이터 처리 안내",
   "settings.about.privacyBody": "API 키는 신뢰할 수 있는 로컬 확장 프로그램 저장소에만 보관되며 YouTube 페이지 스크립트에 주입되지 않습니다. 클라우드 번역 모델을 사용할 때는 번역할 자막 텍스트(가져온 로컬 자막 포함) 및 기타 필요한 텍스트가 선택한 DeepSeek 또는 Google Gemini 제공업체로 전송되며, Chrome 로컬 번역을 사용할 때는 번역이 기기에서 로컬로 처리됩니다. 번역 캐시는 브라우저의 로컬 IndexedDB에만 저장됩니다.",
+  "settings.about.licenseNotice": "개인 비상업적 용도로 무료 제공",
+  "settings.about.licenseLink": "라이선스",
   "settings.update.check": "업데이트 확인",
   "settings.update.checking": "확인 중…",
   "settings.update.current": "최신 버전을 사용 중입니다.",

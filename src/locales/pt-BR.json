@@ -504,6 +504,8 @@
   "settings.about.changelogItem4": "Todos os atalhos de configuração abrem a nova página de configurações.",
   "settings.about.privacyHeading": "Privacidade e tratamento de dados",
   "settings.about.privacyBody": "As chaves de API ficam apenas no armazenamento local protegido da extensão e nunca são inseridas nos scripts de páginas do YouTube. Com um modelo na nuvem, o texto das legendas a traduzir (incluindo as importadas) e outros textos necessários são enviados ao provedor escolhido, DeepSeek ou Google Gemini. Com a tradução local do Chrome, o processamento ocorre no dispositivo. Os caches de tradução ficam apenas no IndexedDB local do navegador.",
+  "settings.about.licenseNotice": "Gratuito para uso pessoal e não comercial",
+  "settings.about.licenseLink": "Licença",
   "settings.update.check": "Verificar atualizações",
   "settings.update.checking": "Verificando…",
   "settings.update.current": "Você está na versão mais recente.",

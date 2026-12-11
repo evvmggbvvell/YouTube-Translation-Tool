@@ -57,6 +57,7 @@ class ReleaseTests(unittest.TestCase):
                 with zipfile.ZipFile(output) as archive:
                     names = archive.namelist()
                     self.assertEqual(names[0], "manifest.json")
+                    self.assertIn("LICENSE", names)
                     self.assertFalse(any(name.startswith((".git", "tests/", "docs/", "Manrope/")) for name in names))
                     self.assertTrue(any(name.startswith("_locales/en/") for name in names))
                     manifest = json.loads(archive.read("manifest.json"))

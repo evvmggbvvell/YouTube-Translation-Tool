@@ -104,10 +104,16 @@ python3 scripts/release.py --archive /tmp/through-release/through-v1.1.2.zip
 (cd /tmp/through-release && shasum -a 256 -c SHA256SUMS.txt)
 ```
 
-`--candidate` 用于本地验证。ZIP 根目录包含 `manifest.json`、`src/`、`icons/` 和 `_locales/`。ZIP、`SHA256SUMS.txt` 和 `RELEASE_NOTES.md` 写入同一空输出目录。相同输入在同一 Python/zlib 工具链下可复现。
+`--candidate` 用于本地验证。ZIP 根目录包含 `manifest.json`、`LICENSE`、`src/`、`icons/` 和 `_locales/`。ZIP、`SHA256SUMS.txt` 和 `RELEASE_NOTES.md` 写入同一空输出目录。相同输入在同一 Python/zlib 工具链下可复现。
 
 正式发布先更新 manifest 版本与各语种 `settings.about.changelogItem*`，确保 About 页对应记录完整，再执行 `bash scripts/verify-fast.sh` 和相关 Chrome 验收。经授权提交后，为该提交创建 `v<manifest 版本>` Tag。检出该 Tag，在新的输出目录用 `--tag v<版本>` 替代 `--candidate`，并将输出名改为 `through-v<版本>.zip`。脚本要求完整 Git 仓库，验证 Tag、HEAD 和将进入 ZIP 的文件。打开 [GitHub Releases](https://github.com/evvmggbvvell/YouTube-Translation-Tool/releases)，为该 Tag 创建正式 Release，使用生成的 `RELEASE_NOTES.md` 作为说明，上传 ZIP 和 `SHA256SUMS.txt`，发布时标记为该仓库的 Latest。字体专用 Release 保持独立，不设为通过更新器分发的最新扩展版本。发布后从较旧的安装验证检查、下载、重新加载和数据保留。
 
 测试商店渠道时使用 `--channel store --candidate`，输出名为 `through-store-v<版本>.zip`。构建会禁用 GitHub 更新交互并移除仅此功能使用的权限。未来通过 Chrome Web Store 上传商店包后由 Chrome 原生机制分发，仓库字体下载权限独立保留。
 
 第三方资源的来源和授权见[图标](icons/SOURCES.md)、[预览照片](src/panel/assets/README.md)及[字体](src/shared/font-licenses/SOURCES.md)。基础发布包含设置页字标使用的 Manrope SemiBold 及其 [SIL OFL 1.1 授权](src/settings/assets/Manrope-OFL.txt)，字幕字体授权文本也随包提供。浏览器语言包、按需下载的字体及用户自有字体由本机单独管理。
+
+## 许可证
+
+YTT 公开源代码，并免费供个人非商业使用。未经授权，禁止商业使用、二次分发、重新打包及重新发布。
+
+完整授权条款请参阅 [LICENSE](./LICENSE) 文件。

@@ -504,6 +504,8 @@
   "settings.about.changelogItem4": "すべての設定入口から新しい設定ページが開きます。",
   "settings.about.privacyHeading": "プライバシーとデータの取り扱い",
   "settings.about.privacyBody": "API キーは信頼されたローカルの拡張機能ストレージにのみ保存され、YouTube ページのスクリプトには注入されません。クラウド翻訳モデルを使用する場合、翻訳対象の字幕テキスト（インポートしたローカル字幕を含む）およびその他必要なテキストは選択した DeepSeek または Google Gemini プロバイダーに送信されます。Chrome ローカル翻訳を使用する場合、翻訳は端末内で完結します。翻訳キャッシュはブラウザのローカル IndexedDB にのみ保存されます。",
+  "settings.about.licenseNotice": "個人の非商用利用に限り無料",
+  "settings.about.licenseLink": "ライセンス",
   "settings.update.check": "更新を確認",
   "settings.update.checking": "確認中…",
   "settings.update.current": "現在のバージョンは最新です。",

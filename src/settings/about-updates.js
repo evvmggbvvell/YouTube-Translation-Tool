@@ -9,6 +9,7 @@
   byId("aboutVersion").textContent = chrome.runtime.getManifest().version;
   byId("releaseProjectLink").href = config.projectUrl;
   byId("releaseIssuesLink").href = config.issuesUrl;
+  byId("aboutLicenseLink").href = config.licenseUrl;
   if (config.contactEmail) {
     byId("releaseContactLink").href = "mailto:" + config.contactEmail;
     byId("releaseContactEmail").textContent = config.contactEmail;

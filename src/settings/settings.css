@@ -1520,7 +1520,22 @@ html:has(.settings-page) {
   text-align: center;
   color: var(--muted);
   font-size: 12px;
+  line-height: 1.6;
   margin-block: 24px 4px;
+}
+
+.about-credit-line {
+  margin: 0;
+}
+
+.about-credit-link {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.about-credit-link:hover {
+  color: var(--text);
 }
 
 .about-update-privacy {

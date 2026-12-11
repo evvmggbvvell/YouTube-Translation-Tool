@@ -42,7 +42,7 @@ RULES = {
 PRIVATE_NAMES = {".netrc", ".npmrc", ".pypirc", ".git-credentials", "id_ed25519", "id_rsa", "credentials.json"}
 PRIVATE_SUFFIXES = {".pem", ".key", ".p12", ".pfx", ".jks", ".crx", ".log", ".har"}
 UNSUPPORTED_ARCHIVES = {".7z", ".rar", ".dmg", ".cab", ".zst", ".iso"}
-PACKAGE_ROOTS = ("manifest.json", "src", "icons", "_locales")
+PACKAGE_ROOTS = ("manifest.json", "LICENSE", "src", "icons", "_locales")
 VERSION = re.compile(r"(0|[1-9][0-9]{0,4})(\.(0|[1-9][0-9]{0,4})){0,3}")
 CONFIG_PATH = "src/shared/release-config.js"
 

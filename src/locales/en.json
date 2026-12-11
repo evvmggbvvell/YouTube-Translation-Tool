@@ -504,6 +504,8 @@
   "settings.about.changelogItem4": "All settings entry points open the new settings page.",
   "settings.about.privacyHeading": "Privacy & data handling",
   "settings.about.privacyBody": "API keys are stored only in trusted local extension storage and are never injected into YouTube page scripts. When using a cloud translation model, subtitle text to be translated (including imported local subtitles) and other required text are sent to your selected DeepSeek or Google Gemini provider; when using Chrome on-device translation, translation is performed locally. Translation caches are stored only in your browser's local IndexedDB.",
+  "settings.about.licenseNotice": "Free for personal, non-commercial use",
+  "settings.about.licenseLink": "License",
   "settings.update.check": "Check for updates",
   "settings.update.checking": "Checking…",
   "settings.update.current": "You’re on the latest version.",

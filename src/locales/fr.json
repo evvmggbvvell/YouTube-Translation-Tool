@@ -504,6 +504,8 @@
   "settings.about.changelogItem4": "Tous les accès aux paramètres ouvrent la nouvelle page de paramètres.",
   "settings.about.privacyHeading": "Confidentialité et traitement des données",
   "settings.about.privacyBody": "Les clés API restent dans le stockage local sécurisé de l’extension et ne sont jamais injectées dans les scripts des pages YouTube. Avec un modèle cloud, le texte des sous-titres à traduire (y compris les sous-titres locaux importés) et les autres textes nécessaires sont envoyés au fournisseur choisi, DeepSeek ou Google Gemini. Avec la traduction locale de Chrome, le traitement reste sur l’appareil. Les caches de traduction résident uniquement dans l’IndexedDB locale de votre navigateur.",
+  "settings.about.licenseNotice": "Gratuit pour un usage personnel et non commercial",
+  "settings.about.licenseLink": "Licence",
   "settings.update.check": "Rechercher des mises à jour",
   "settings.update.checking": "Recherche en cours…",
   "settings.update.current": "Vous utilisez la dernière version.",

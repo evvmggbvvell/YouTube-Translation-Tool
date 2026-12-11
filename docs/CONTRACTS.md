@@ -172,7 +172,7 @@
 
 ### 扩展发布与更新
 
-- `release-config.js` 集中配置仓库、渠道和公开联系邮箱。源码为 GitHub 渠道。发布脚本的 `--channel store` 把包内配置切换到商店渠道，并移除该功能使用的 API 主机、闹钟和下载权限。商店渠道隐藏 GitHub 更新交互及提示，保留项目链接。
+- `release-config.js` 集中配置仓库、官方 `LICENSE` 链接、渠道和公开联系邮箱。源码为 GitHub 渠道。发布脚本的 `--channel store` 把包内配置切换到商店渠道，并移除该功能使用的 API 主机、闹钟和下载权限。商店渠道隐藏 GitHub 更新交互及提示，保留项目与许可证链接。
 - 新版顶层设置页可发送 `GET_EXTENSION_UPDATE`、`CHECK_EXTENSION_UPDATE`、`DOWNLOAD_EXTENSION_UPDATE`（仅 `type`）及 `SET_EXTENSION_AUTO_UPDATE`（另含布尔 `enabled`）。更新管理器返回只读视图。内容脚本、播放器和旧地址无更新路由。设置页通过本地存储事件重新获取状态，不向 YouTube 广播。
 - Worker 独占更新存储。 `extensionAutoUpdate` 默认开启，`extensionUpdateCache` 保存最后尝试、最后成功、ETag 与正式发布元数据，`extensionUpdateDownload` 保存当前跟踪的扩展下载 ID、来源 URL 与状态。安装、启动与 Alarm 恢复时根据上次尝试计算 24 小时窗口。手动检查合并在途请求，同一窗口内始终可手动检查，但相邻请求至少间隔 30 秒。关闭自动检查清理闹钟并取消纯自动请求。
 - GitHub 请求使用固定 HTTPS 地址、匿名、无 Cookie、无 Referrer、拒绝 API 跳转，10 秒覆盖响应下载与必要的仓库可见性探测。404 通过仓库探测区分无正式发布和不可访问。304 只复用已验证缓存，失败保留上次成功记录。字体 `font-assets-v1` 视为非扩展发布。正式版本由 `latest` 指定，接受 Chrome 数字版本及可选 `v` 前缀。

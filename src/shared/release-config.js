@@ -8,6 +8,7 @@
     repository,
     projectUrl,
     issuesUrl: projectUrl + "/issues",
+    licenseUrl: projectUrl + "/blob/main/LICENSE",
     contactEmail: "",
     enabled: channel === "github",
     preferenceKey: "extensionAutoUpdate",
