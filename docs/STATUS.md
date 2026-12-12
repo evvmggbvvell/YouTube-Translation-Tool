@@ -1,5 +1,10 @@
 # 当前状态
 
+2026-12-12 · 独立设置页「Chrome 本地翻译」重构为单语言一键安装界面。
+
+- 彻底移除旧的「原文语言 → 目标语言」成对选择器、添加/重新检查/全部准备按钮、已添加语言对卡片、必需语言包二级区、手动核对复选框及重复原生管理页按钮；保留折叠项头部实时就绪计数、顶部只读「英语 · 内置中转」+ 已就绪单语言胶囊与唯一「卸载管理 ↗」入口、下方搜索过滤/默认 8 项折叠单语言列表（含全局目标语言优先置顶与 `zh-CN`/`zh-TW` 独立管理）、原地 `downloadprogress` 进度与重试及不支持环境降级；同步更新十二语词表（移除 26 个旧 `resources.*` 词条、保留 `resources.detector`、新增 20 个 `localPacks.*` 词条，共 617 个语义 Key）。
+- `bash scripts/verify-fast.sh`（含 `check-docs.js`、`check-i18n.js`、`check-architecture.js`、全量独立 Node 测试与 `git diff --check`）全部通过；定向公共静音 Chrome（验证 `--mute-audio` 启动与 `HTMLVideoElement.muted = true` 保护）`--local-resources-only`、`--settings-entry-retirement-only`、`--settings-2f-only` 全部通过。真实 Chrome 个人配置在线下载离线语言包、原生页面卸载后切回设置页复核及全量无关浏览器套件未执行。
+
 2026-12-12 · 独立设置页新增 Chrome 本地语言包管理与翻译异常入口。[实施与验证记录](plans/archive/translation-feedback-local-resources.md)
 
 - 真实 Chrome 158.0.8127.108 临时配置核对 38 个原生名称、实际下载进度、激活失效与重试。日语译简中组合准备成功，返回 YouTube 仍可能需重新授权。140.0.7339.80 仅源码对照，其他版本按参考清单展示。实站全流程和其他系统待验收。

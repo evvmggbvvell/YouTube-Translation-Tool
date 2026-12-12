@@ -2575,8 +2575,7 @@ async function main() {
       content(
         `chrome.runtime.sendMessage({type:YTT.Messages.OPEN_LOCAL_RESOURCES,pairs:${JSON.stringify(pairs)},detector:false,videoId:"${currentId}"})`
       );
-    const pair = ["ja", "zh-CN"];
-    // 从真实隔离文档的错误入口进入，只有可信点击才能打开管理器。
+    // 1. 从真实隔离文档的错误入口进入，验证受信任点击跳转到设置页「翻译服务」并展开 #localProvider。
     await content(`(()=>{
       YTT.LocalResourceActions.remember("page",{code:"NEEDS_DOWNLOAD",sourceLanguage:"ja"},"zh-CN");
       const host=document.createElement("div");
@@ -2601,124 +2600,350 @@ async function main() {
     );
     const session = await attach(tab.targetId);
     const get = (expression) => evaluate(session, expression);
+    await until(() => get('document.querySelector("#section-translation")?.hidden === false'));
+    await until(() => get('document.querySelector("#localProvider")?.open === true'));
+
+    // 确认无旧成对控件、复选框或重复原生入口，仅保留唯一 #openChromeLanguagePacks。
+    const structure = await get(`({
+      selectCount: document.querySelectorAll("#localResources select").length,
+      checkboxCount: document.querySelectorAll('#localResources input[type="checkbox"]').length,
+      nativeBtnCount: document.querySelectorAll("#openChromeLanguagePacks").length,
+      hasDeepSeek: Boolean(document.getElementById("deepSeekProvider")),
+      hasGemini: Boolean(document.getElementById("geminiProvider")),
+      hasSubtitleNav: Boolean(document.querySelector('[data-nav="subtitles"]'))
+    })`);
+    assert.deepEqual(structure, {
+      selectCount: 0,
+      checkboxCount: 0,
+      nativeBtnCount: 1,
+      hasDeepSeek: true,
+      hasGemini: true,
+      hasSubtitleNav: true
+    });
+
+    // 2. 验证折叠项展开/收起正常，且不影响同页 DeepSeek / Gemini / 字幕共享区与设置保存。
+    await get('document.querySelector("#localProvider > summary").click(); true');
+    assert.equal(await get('document.getElementById("localProvider").open'), false);
+    await get('document.querySelector("#localProvider > summary").click(); true');
+    assert.equal(await get('document.getElementById("localProvider").open'), true);
+    await get('document.querySelector("#deepSeekProvider > summary").click(); true');
+    assert.equal(await get('document.getElementById("deepSeekProvider").open'), true);
+    await get('document.querySelector("#deepSeekProvider > summary").click(); true');
+    await get('document.querySelector(\'[data-nav="subtitles"]\').click(); true');
+    await until(() => get('!document.getElementById("section-subtitles").hidden'));
+    assert.equal(await get('Boolean(document.getElementById("enabled"))'), true);
+    await get('document.querySelector(\'[data-nav="translation"]\').click(); true');
+    await until(() => get('!document.getElementById("section-translation").hidden'));
+
+    // 3. 模拟 Translator API：初始 ja 已就绪，其余 downloadable；验证折叠头计数、胶囊、全局目标语置顶与 8 项折叠。
+    await evaluate(worker, 'chrome.storage.local.set({uiLanguage:"zh-CN", targetLanguage:"ko"})');
     await until(() =>
-      get('document.querySelector("#localResources")?.innerText.includes("en-ja")')
+      get(
+        'document.documentElement.lang === "zh-CN" && document.getElementById("targetLanguage").value === "ko"'
+      )
     );
-    assert.equal(await get('document.querySelector("#section-translation").hidden'), false);
-    await get(`globalThis.created=[];
-      globalThis.Translator={
-        availability: async()=>"downloadable",
-        async create(options){
-          created.push(options.sourceLanguage);
-          if(created.length===1)throw new DOMException("gesture","NotAllowedError");
-          return {destroy(){}};
+    await get(`(() => {
+      globalThis.__installed = new Set(["ja"]);
+      globalThis.__created = [];
+      globalThis.__destroyed = 0;
+      globalThis.__pending = new Map();
+      globalThis.__failNext = new Map();
+      globalThis.Translator = {
+        async availability({ sourceLanguage, targetLanguage }) {
+          const lang = sourceLanguage === "en" ? targetLanguage : sourceLanguage;
+          return globalThis.__installed.has(lang) ? "available" : "downloadable";
+        },
+        create({ sourceLanguage, targetLanguage, monitor }) {
+          const lang = sourceLanguage === "en" ? targetLanguage : sourceLanguage;
+          globalThis.__created.push({ sourceLanguage, targetLanguage });
+          const nextErr = globalThis.__failNext.get(lang);
+          if (nextErr) {
+            globalThis.__failNext.delete(lang);
+            return Promise.reject(nextErr);
+          }
+          const listeners = [];
+          monitor?.({
+            addEventListener(name, fn) {
+              if (name === "downloadprogress") listeners.push(fn);
+            }
+          });
+          return new Promise((resolve, reject) => {
+            globalThis.__pending.set(lang, {
+              progress(loaded, total) {
+                for (const fn of listeners) fn({ loaded, total });
+              },
+              finish() {
+                globalThis.__installed.add(lang);
+                resolve({
+                  destroy() {
+                    globalThis.__destroyed++;
+                  }
+                });
+              },
+              fail(err) {
+                reject(err);
+              }
+            });
+          });
         }
-      };true`);
-    assert.equal((await open([pair, ["ko", "zh-CN"], ["de", "ja"], ["zh-TW", "ja"]])).ok, true);
-    const ids =
-      'Array.from(document.querySelectorAll("#localResources button[dir=ltr]"),b=>b.textContent)';
-    await until(() => get(ids + '.includes("en-zh-Hant")'));
-    const values = await get(ids);
-    assert.deepEqual(values, [
-      "en-ja",
-      "en - ja",
-      "en-zh",
-      "en - zh",
-      "en-ko",
-      "en - ko",
-      "de-en",
-      "de - en",
-      "en-zh-Hant",
-      "en - zh-Hant"
-    ]);
+      };
+      window.dispatchEvent(new Event("focus"));
+      return true;
+    })()`);
+
+    await until(() =>
+      get('document.getElementById("localProviderStatus").textContent === "已就绪 1 种语言"')
+    );
+    const initialPills = await get(
+      'Array.from(document.querySelectorAll("#localInstalledPills .local-pack-pill"), (el) => el.textContent.trim())'
+    );
+    assert.equal(initialPills[0], "英语 · 内置中转");
+    assert.equal(initialPills.length, 2);
+    assert.equal(
+      await get('document.querySelectorAll("#localInstalledPills [data-pack-code=ja]").length'),
+      1
+    );
+
+    // 验证 OPEN_LOCAL_RESOURCES 置顶 + 全局目标语言(ko)靠前，且默认仅展示 8 项并显示展开按钮。
+    assert.equal((await open([["de", "ko"]])).ok, true);
+    await until(() =>
+      get('document.querySelector("#localPackList .local-pack-row")?.dataset.packCode === "de"')
+    );
+    const folded = await get(`({
+      count: document.querySelectorAll("#localPackList .local-pack-row").length,
+      codes: Array.from(document.querySelectorAll("#localPackList .local-pack-row"), (r) => r.dataset.packCode),
+      toggleHidden: document.getElementById("localPackToggleRow").hidden,
+      toggleText: document.getElementById("localPackToggle").textContent
+    })`);
+    assert.equal(folded.count, 8);
+    assert.equal(folded.codes[0], "de");
+    assert.equal(folded.codes[1], "ko");
+    assert.equal(folded.toggleHidden, false);
+    assert.match(folded.toggleText, /^展开全部（剩余 \d+ 种）$/);
+
+    // 4. 展开全部 / 收起交互。
+    await get('document.getElementById("localPackToggle").click(); true');
+    const expandedCount = await get(
+      'document.querySelectorAll("#localPackList .local-pack-row").length'
+    );
+    assert(expandedCount > 30, `expected full catalog > 30, got ${expandedCount}`);
+    assert.equal(await get('document.getElementById("localPackToggle").textContent'), "收起");
+    await get('document.getElementById("localPackToggle").click(); true');
+    assert.equal(
+      await get('document.querySelectorAll("#localPackList .local-pack-row").length'),
+      8
+    );
+
+    // 5. 搜索过滤：按界面语言名、原语名 Français、语言代码 zh-TW 及无匹配空态。
+    const setSearch = async (value) => {
+      await get(`(() => {
+        const input = document.getElementById("localPackSearch");
+        input.value = ${JSON.stringify(value)};
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        return true;
+      })()`);
+    };
+    await setSearch("Français");
+    assert.deepEqual(
+      await get(
+        'Array.from(document.querySelectorAll("#localPackList .local-pack-row"), (r) => r.dataset.packCode)'
+      ),
+      ["fr"]
+    );
+    assert.equal(await get('document.getElementById("localPackToggleRow").hidden'), true);
+    await setSearch("法语");
+    assert.deepEqual(
+      await get(
+        'Array.from(document.querySelectorAll("#localPackList .local-pack-row"), (r) => r.dataset.packCode)'
+      ),
+      ["fr"]
+    );
+    await setSearch("zh-TW");
+    assert.deepEqual(
+      await get(
+        'Array.from(document.querySelectorAll("#localPackList .local-pack-row"), (r) => r.dataset.packCode)'
+      ),
+      ["zh-TW"]
+    );
+    await setSearch("zzzz-no-match");
+    assert.equal(
+      await get('document.querySelector("#localPackList .local-pack-empty")?.textContent'),
+      "未找到匹配的语言"
+    );
+    await setSearch("");
+
+    // 6. 原地一键安装：准备中… -> 下载中 62% -> 禁止重复点击 -> 安装完成 destroy() 并移入上方胶囊 + 更新折叠头计数；并测试 zh-TW 显式 zh-Hant。
+    await get(
+      'document.querySelector(\'#localPackList [data-pack-code="ko"] .local-pack-btn\').click(); true'
+    );
+    assert.equal(
+      await get(
+        'document.querySelector(\'#localPackList [data-pack-code="ko"] .local-pack-btn\').disabled'
+      ),
+      true
+    );
+    assert.equal(
+      await get(
+        'document.querySelector(\'#localPackList [data-pack-code="ko"] .local-pack-btn\').textContent'
+      ),
+      "准备中…"
+    );
+    // 并发点击不会触发重复 create。
+    await get(
+      'document.querySelector(\'#localPackList [data-pack-code="ko"] .local-pack-btn\').click(); true'
+    );
+    assert.equal(await get('globalThis.__created.filter((c) => c.targetLanguage === "ko").length'), 1);
+    await get('globalThis.__pending.get("ko").progress(62, 100); true');
+    assert.equal(
+      await get(
+        'document.querySelector(\'#localPackList [data-pack-code="ko"] .local-pack-btn\').textContent'
+      ),
+      "下载中 62%"
+    );
+    await get('globalThis.__pending.get("ko").finish(); true');
+    await until(() =>
+      get('document.getElementById("localProviderStatus").textContent === "已就绪 2 种语言"')
+    );
+    assert.equal(await get("globalThis.__destroyed"), 1);
+    assert.equal(
+      await get('document.querySelectorAll("#localInstalledPills [data-pack-code=ko]").length'),
+      1
+    );
+    assert.equal(
+      await get('document.querySelectorAll("#localPackList [data-pack-code=ko]").length'),
+      0
+    );
+
+    // 验证 zh-TW 独立安装并请求 zh-Hant。
+    await setSearch("zh-TW");
+    await get(
+      'document.querySelector(\'#localPackList [data-pack-code="zh-TW"] .local-pack-btn\').click(); true'
+    );
+    await until(() => get('globalThis.__pending.has("zh-Hant")'));
+    await get('globalThis.__pending.get("zh-Hant").finish(); true');
+    await until(() =>
+      get('document.getElementById("localProviderStatus").textContent === "已就绪 3 种语言"')
+    );
+    assert.equal(await get("globalThis.__destroyed"), 2);
+    assert.equal(
+      await get('document.querySelectorAll("#localInstalledPills [data-pack-code=zh-TW]").length'),
+      1
+    );
+    await setSearch("");
+
+    // 7. 安装失败 -> 行内显示克制错误原因并切换为「重试」-> 重试成功。
+    await get(
+      'globalThis.__failNext.set("de", new Error("offline")); document.querySelector(\'#localPackList [data-pack-code="de"] .local-pack-btn\').click(); true'
+    );
+    await until(() =>
+      get(
+        'document.querySelector(\'#localPackList [data-pack-code="de"] .local-pack-btn\')?.textContent === "重试"'
+      )
+    );
+    assert.equal(
+      await get(
+        'document.querySelector(\'#localPackList [data-pack-code="de"] .local-pack-error\')?.textContent'
+      ),
+      "安装失败，请检查网络和可用空间后重试"
+    );
+    await get(
+      'document.querySelector(\'#localPackList [data-pack-code="de"] .local-pack-btn\').click(); true'
+    );
+    await until(() => get('globalThis.__pending.has("de")'));
+    await get('globalThis.__pending.get("de").finish(); true');
+    await until(() =>
+      get('document.getElementById("localProviderStatus").textContent === "已就绪 4 种语言"')
+    );
+
+    // 8. 四语 + 深浅色主题 + 窄屏无横向溢出检查。
     await command(
       "Emulation.setDeviceMetricsOverride",
       { width: 380, height: 800, deviceScaleFactor: 1, mobile: false },
       session
     );
-    for (const lang of await get("Object.keys(YTT.Constants.UI_LANGUAGES)")) {
-      await evaluate(worker, `chrome.storage.local.set({uiLanguage:"${lang}"})`);
+    for (const [lang, expectedReady, expectedUninstall] of [
+      ["zh-CN", "已就绪 4 种语言", "卸载管理 ↗"],
+      ["en", "4 languages ready", "Manage / uninstall ↗"],
+      ["ja", "4 言語が利用可能", "削除・管理 ↗"],
+      ["ko", "4개 언어 준비됨", "제거 및 관리 ↗"]
+    ]) {
+      await evaluate(worker, `chrome.storage.local.set({uiLanguage:${JSON.stringify(lang)}})`);
       await until(() =>
         get(
-          `document.documentElement.lang==="${lang}" && document.querySelector("#localResources select").ariaLabel===YTT.UILanguage.text("resources.source")`
+          `document.documentElement.lang === ${JSON.stringify(lang)} && document.getElementById("localProviderStatus").textContent === ${JSON.stringify(expectedReady)}`
         )
       );
-      assert.deepEqual(await get(ids), values);
       assert.equal(
-        await get('document.querySelectorAll("#localResources select")[1].value'),
-        "zh-CN"
+        await get('document.getElementById("openChromeLanguagePacks").textContent.trim()'),
+        expectedUninstall
       );
       assert.equal(
         await get(
-          'document.querySelector("#localResources").scrollWidth<=document.querySelector("#localResources").clientWidth+1'
+          'document.getElementById("localResources").scrollWidth <= document.getElementById("localResources").clientWidth + 1'
         ),
         true,
         lang
       );
     }
-    assert.deepEqual(await get("created"), []);
-    await evaluate(worker, 'chrome.storage.local.set({uiLanguage:"en"})');
-    await until(() =>
-      get('document.getElementById("localResources").innerText.includes("Prepare all")')
-    );
-    async function press() {
-      const { x, y } = await get(
-        `(()=>{const b=document.querySelector(".resource-actions button:last-child");b.scrollIntoView({block:"center"});const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`
+    for (const themeMode of ["dark", "light"]) {
+      await evaluate(worker, `chrome.storage.local.set({uiTheme:${JSON.stringify(themeMode)}})`);
+      await until(() =>
+        get(`document.documentElement.dataset.theme === ${JSON.stringify(themeMode)}`)
       );
-      for (const type of ["mousePressed", "mouseReleased"]) {
-        await command(
-          "Input.dispatchMouseEvent",
-          { type, x, y, button: "left", clickCount: 1 },
-          session
-        );
-      }
+      const colors = await get(`(() => {
+        const pill = getComputedStyle(document.querySelector("#localInstalledPills .local-pack-pill:not(.is-builtin)"));
+        const search = getComputedStyle(document.getElementById("localPackSearch"));
+        return { pillColor: pill.color, pillBg: pill.backgroundColor, searchBg: search.backgroundColor };
+      })()`);
+      assert.notEqual(colors.pillColor, colors.pillBg);
+      assert(colors.searchBg && colors.searchBg !== "rgba(0, 0, 0, 0)");
     }
-    await press();
+
+    // 9. 点击唯一的「卸载管理 ↗」正常打开 chrome://on-device-translation-internals 及异常降级提示。
+    await evaluate(worker, 'chrome.storage.local.set({uiLanguage:"zh-CN", uiTheme:"system"})');
+    await until(() => get('document.documentElement.lang === "zh-CN"'));
+    await get('document.getElementById("openChromeLanguagePacks").click(); true');
+    const internals = await until(async () =>
+      (await command("Target.getTargets")).targetInfos.find(
+        (item) => item.url === "chrome://on-device-translation-internals/"
+      )
+    );
+    await command("Target.closeTarget", { targetId: internals.targetId });
+    await command("Target.activateTarget", { targetId: tab.targetId });
+    await get(`(() => {
+      const orig = chrome.tabs.create;
+      chrome.tabs.create = () => Promise.reject(new Error("blocked"));
+      document.getElementById("openChromeLanguagePacks").click();
+      setTimeout(() => { chrome.tabs.create = orig; }, 200);
+      return true;
+    })()`);
+    await until(() => get('!document.getElementById("chromeLanguagePacksError").hidden'));
+
+    // 10. Translator API 不支持时的降级展示（保留唯一卸载管理入口）。
+    await get(
+      'globalThis.Translator = undefined; globalThis.ai = undefined; window.dispatchEvent(new Event("focus")); true'
+    );
     await until(() =>
-      get('document.getElementById("localResources").innerText.includes("Continue setup")')
+      get('document.getElementById("localProviderStatus").textContent === "当前环境不可用"')
     );
-    assert.deepEqual(await get("created"), ["ja"]);
-    await press();
-    await until(() => get("created.length===5"));
-    assert.equal(
-      await get('document.getElementById("localResources").innerText.includes("Unknown status")'),
-      true
-    );
+    const degraded = await get(`({
+      noticeHidden: document.getElementById("localUnsupportedNotice").hidden,
+      pillsHidden: document.getElementById("localInstalledPills").hidden,
+      addHidden: document.getElementById("localAddSection").hidden,
+      uninstallVisible: !document.getElementById("openChromeLanguagePacks").hidden
+    })`);
+    assert.deepEqual(degraded, {
+      noticeHidden: false,
+      pillsHidden: true,
+      addHidden: true,
+      uninstallVisible: true
+    });
     assert.equal(
       (await command("Target.getTargets")).targetInfos.filter((item) => item.url === url).length,
       1
     );
-    const recheck =
-      'document.querySelector(".resource-actions button:nth-of-type(2)").click();true';
-    const has = (text) =>
-      get(`document.getElementById("localResources").innerText.includes(${JSON.stringify(text)})`);
-    await get(`globalThis.destroyCount=0;
-      Translator.create=async()=>new Promise(resolve=>{globalThis.release=()=>resolve({destroy(){destroyCount++}})});
-      ${recheck}`);
-    await until(() => has("Setup or confirmation needed"));
-    await press();
-    await until(() => get('typeof release==="function"'));
-    assert.equal(await get('document.querySelector("#localResources progress")'), null);
-    await press();
-    await get("release();true");
-    await until(() => get("destroyCount===1"));
-    assert.equal(await has("Available here"), false);
-    await get(`Translator.create=async()=>{throw new Error("offline")};${recheck}`);
-    await until(() => has("Setup or confirmation needed"));
-    await press();
-    await until(() => has("Setup failed"));
-    await get(
-      `Translator.availability=async ({sourceLanguage,targetLanguage})=>sourceLanguage==="en" && targetLanguage==="ja"?"available":"downloadable";${recheck}`
-    );
-    await until(() => has("Single-pack pair verified here"));
-    await get('document.querySelector("#localResources input[type=checkbox]").click();true');
-    assert.equal(await get('document.querySelector("#localResources input:checked")!==null'), true);
-    await get(`globalThis.Translator=undefined;${recheck}`);
-    await until(() => has("Unavailable here"));
-    assert.equal(await get('document.querySelector("#localResources input:checked")'), null);
-    assert.equal(await has("Single-pack pair verified here"), false);
     console.log(
-      "Resource manager: cold and warm navigation, pack order, sharing, 12 locales, narrow UI and gesture retry passed"
+      "Resource manager: single-language pills, one-click install progress/retry, search/fold, uninstall link, fallback, themes and locales passed"
     );
     return;
   }

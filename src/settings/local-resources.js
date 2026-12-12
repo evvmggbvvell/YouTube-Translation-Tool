@@ -2,556 +2,795 @@
   "use strict";
   const local = YTT.LocalTranslator;
   const t = YTT.UILanguage.text;
-  const type = YTT.Messages.OPEN_LOCAL_RESOURCES;
+  const openType = YTT.Messages.OPEN_LOCAL_RESOURCES;
+  const DEFAULT_VISIBLE_LIMIT = 8;
 
-  function element(tag, text, className) {
-    const node = document.createElement(tag);
-    if (text) {
-      node.textContent = text;
+  // 常见语种优先顺序与原语名称（均以英语 en 为中转，不包含 en 本身）。
+  const LANGUAGE_METADATA = Object.freeze({
+    "zh-CN": Object.freeze({ autonym: "简体中文", english: "Simplified Chinese" }),
+    "zh-TW": Object.freeze({ autonym: "繁體中文", english: "Traditional Chinese" }),
+    ja: Object.freeze({ autonym: "日本語", english: "Japanese" }),
+    ko: Object.freeze({ autonym: "한국어", english: "Korean" }),
+    fr: Object.freeze({ autonym: "Français", english: "French" }),
+    de: Object.freeze({ autonym: "Deutsch", english: "German" }),
+    es: Object.freeze({ autonym: "Español", english: "Spanish" }),
+    it: Object.freeze({ autonym: "Italiano", english: "Italian" }),
+    pt: Object.freeze({ autonym: "Português", english: "Portuguese" }),
+    ru: Object.freeze({ autonym: "Русский", english: "Russian" }),
+    ar: Object.freeze({ autonym: "العربية", english: "Arabic" }),
+    hi: Object.freeze({ autonym: "हिन्दी", english: "Hindi" }),
+    vi: Object.freeze({ autonym: "Tiếng Việt", english: "Vietnamese" }),
+    th: Object.freeze({ autonym: "ไทย", english: "Thai" }),
+    id: Object.freeze({ autonym: "Bahasa Indonesia", english: "Indonesian" }),
+    tr: Object.freeze({ autonym: "Türkçe", english: "Turkish" }),
+    nl: Object.freeze({ autonym: "Nederlands", english: "Dutch" }),
+    pl: Object.freeze({ autonym: "Polski", english: "Polish" }),
+    uk: Object.freeze({ autonym: "Українська", english: "Ukrainian" }),
+    sv: Object.freeze({ autonym: "Svenska", english: "Swedish" }),
+    no: Object.freeze({ autonym: "Norsk", english: "Norwegian" }),
+    da: Object.freeze({ autonym: "Dansk", english: "Danish" }),
+    fi: Object.freeze({ autonym: "Suomi", english: "Finnish" }),
+    cs: Object.freeze({ autonym: "Čeština", english: "Czech" }),
+    el: Object.freeze({ autonym: "Ελληνικά", english: "Greek" }),
+    he: Object.freeze({ autonym: "עברית", english: "Hebrew" }),
+    ro: Object.freeze({ autonym: "Română", english: "Romanian" }),
+    hu: Object.freeze({ autonym: "Magyar", english: "Hungarian" }),
+    bg: Object.freeze({ autonym: "Български", english: "Bulgarian" }),
+    sk: Object.freeze({ autonym: "Slovenčina", english: "Slovak" }),
+    hr: Object.freeze({ autonym: "Hrvatski", english: "Croatian" }),
+    sl: Object.freeze({ autonym: "Slovenščina", english: "Slovenian" }),
+    lt: Object.freeze({ autonym: "Lietuvių", english: "Lithuanian" }),
+    bn: Object.freeze({ autonym: "বাংলা", english: "Bengali" }),
+    ta: Object.freeze({ autonym: "தமிழ்", english: "Tamil" }),
+    te: Object.freeze({ autonym: "తెలుగు", english: "Telugu" }),
+    kn: Object.freeze({ autonym: "ಕನ್ನಡ", english: "Kannada" }),
+    mr: Object.freeze({ autonym: "मराठी", english: "Marathi" })
+  });
+
+  const PREFERRED_ORDER = Object.keys(LANGUAGE_METADATA);
+
+  function translatorApi() {
+    if (
+      (typeof globalThis.Translator === "function" || typeof globalThis.Translator === "object") &&
+      globalThis.Translator
+    ) {
+      return globalThis.Translator;
     }
-    if (className) {
-      node.className = className;
+    if (typeof globalThis.ai?.translator?.create === "function") {
+      return globalThis.ai.translator;
     }
-    return node;
+    return null;
   }
-  function button(label, action, disabled = false) {
-    const node = element("button", label, "btn-secondary");
-    node.type = "button";
-    node.disabled = disabled;
-    node.addEventListener("click", action);
-    return node;
+
+  function isEnvironmentSupported() {
+    const api = translatorApi();
+    if (!api || typeof api.availability !== "function" || typeof api.create !== "function") {
+      return false;
+    }
+    const policy = document.permissionsPolicy || document.featurePolicy;
+    if (policy?.features?.().includes("translator") && !policy.allowsFeature("translator")) {
+      return false;
+    }
+    return true;
   }
+
+  function buildLanguageCatalog() {
+    const known = new Set();
+    const result = [];
+    const addCode = (raw) => {
+      const code = local.canonicalLanguage(raw);
+      if (!code || code === "en" || known.has(code)) {
+        return;
+      }
+      known.add(code);
+      result.push(code);
+    };
+    for (const code of PREFERRED_ORDER) {
+      addCode(code);
+    }
+    for (const code of YTT.Constants.TARGET_LANGUAGES || []) {
+      addCode(code);
+    }
+    for (const code of local.languages || []) {
+      addCode(code);
+    }
+    return Object.freeze(result);
+  }
+
+  function parseProgress(event) {
+    const loaded = Number(event?.loaded);
+    const total = Number(event?.total);
+    if (
+      Number.isFinite(loaded) &&
+      Number.isFinite(total) &&
+      total > 0 &&
+      loaded >= 0 &&
+      loaded <= total
+    ) {
+      return Math.max(0, Math.min(100, Math.round((loaded / total) * 100)));
+    }
+    if (
+      Number.isFinite(loaded) &&
+      (!Number.isFinite(total) || total <= 0) &&
+      loaded >= 0 &&
+      loaded <= 1
+    ) {
+      return Math.max(0, Math.min(100, Math.round(loaded * 100)));
+    }
+    return null;
+  }
+
+  function errorKeyForException(error) {
+    if (error?.name === "NotAllowedError") {
+      return "localPacks.errorGesture";
+    }
+    if (error?.name === "NotSupportedError") {
+      return "localPacks.errorUnsupported";
+    }
+    return "localPacks.errorFailed";
+  }
+
   function create({ target, show }) {
     const root = document.getElementById("localResources");
-    const controls = element("div", null, "resource-actions");
-    const source = element("select");
-    const destination = element("select");
-    const list = element("div");
-    const notice = element("p", null, "setting-desc");
-    notice.setAttribute("role", "status");
-    const native = document.getElementById("openChromeLanguagePacks");
-    const rows = new Map();
-    const manual = new Map();
-    const evidence = new Map();
-    let expiry;
-    function scheduleExpiry() {
-      clearTimeout(expiry);
-      expiry = setTimeout(() => {
-        expiry = undefined;
-        manual.clear();
-        evidence.clear();
-        if (!controller) {
-          for (const row of rows.values()) {
-            if (row.state === "ready") {
-              row.state = "unchecked";
-            }
-          }
-          render();
+    const summaryStatus = document.getElementById("localProviderStatus");
+    const pillsContainer = document.getElementById("localInstalledPills");
+    const unsupportedNotice = document.getElementById("localUnsupportedNotice");
+    const addSection = document.getElementById("localAddSection");
+    const searchInput = document.getElementById("localPackSearch");
+    const listContainer = document.getElementById("localPackList");
+    const toggleRow = document.getElementById("localPackToggleRow");
+    const toggleButton = document.getElementById("localPackToggle");
+
+    const catalog = buildLanguageCatalog();
+    const entries = new Map(
+      catalog.map((code) => [
+        code,
+        {
+          code,
+          status: "downloadable",
+          installing: false,
+          progress: null,
+          errorKey: "",
+          sourceLanguage: "en",
+          targetLanguage: local.languageCandidates(code)[0] || code
         }
-      }, 300000);
-    }
-    let engine = local.createEngine({ maxTranslators: 1 });
-    let revision = 0,
-      controller,
-      version,
-      queue = [],
-      locale,
-      names;
-    let waitingNavigation;
-    function name(code) {
-      const language = local.canonicalLanguage(code);
-      const tag = language === "zh-CN" ? "zh-Hans" : language === "zh-TW" ? "zh-Hant" : language;
+      ])
+    );
+
+    let targetCode = local.canonicalLanguage(target);
+    let prioritizedCodes = [];
+    let searchQuery = "";
+    let expandedAll = false;
+    let supported = isEnvironmentSupported();
+    let initialProbeDone = false;
+    let probeRevision = 0;
+    let destroyed = false;
+    let locale = "";
+    let displayNames = null;
+
+    function syncDisplayNames() {
+      const nextLocale = document.documentElement.lang || "zh-CN";
+      if (locale === nextLocale) {
+        return;
+      }
+      locale = nextLocale;
       try {
-        const value = names?.of(tag);
+        displayNames = new Intl.DisplayNames([locale], { type: "language", fallback: "none" });
+      } catch {
+        displayNames = null;
+      }
+    }
+
+    function localizedName(code) {
+      syncDisplayNames();
+      const tag = code === "zh-CN" ? "zh-Hans" : code === "zh-TW" ? "zh-Hant" : code;
+      try {
+        const value = displayNames?.of(tag);
         if (
           value &&
           value !== tag &&
-          (!tag.startsWith("zh-") || names.of("zh-Hans") !== names.of("zh-Hant"))
+          (!tag.startsWith("zh-") || displayNames.of("zh-Hans") !== displayNames.of("zh-Hant"))
         ) {
           return value;
         }
       } catch {
-        /* 非法或未识别的标签不展示为语言名称 */
+        /* 非法或未识别标签回退到内置名称 */
       }
-      return YTT.Constants.UI_LANGUAGES[language] || t("common.value.unknownLanguage");
-    }
-    function options(select, codes, preferred, label) {
-      select.setAttribute("aria-label", label);
-      select.replaceChildren(...codes.map((code) => new Option(name(code), code)));
-      select.value = codes.includes(preferred) ? preferred : codes[0];
-    }
-    function pairLabel(row) {
-      return row.detector ? t("resources.detector") : name(row.source) + " → " + name(row.target);
-    }
-    function add(src, dst) {
-      const detector = !src;
-      const from = local.canonicalLanguage(src);
-      const id = detector ? "detector" : from + "→" + dst;
-      if (rows.has(id)) {
-        return;
+      const meta = LANGUAGE_METADATA[code];
+      if (meta) {
+        return locale.startsWith("en") ? meta.english : meta.autonym;
       }
-      rows.set(id, { id, requested: src, source: from, target: dst, detector, state: "unchecked" });
+      return YTT.Constants.UI_LANGUAGES[code] || code;
     }
-    function reset() {
-      clearTimeout(expiry);
-      evidence.clear();
-      revision++;
-      controller?.abort();
-      controller = null;
-      queue = [];
-      manual.clear();
-      engine.destroy();
-      engine = local.createEngine({ maxTranslators: 1 });
-      notice.textContent = "";
-    }
-    function copy(value) {
-      const control = button(value, async () => {
-        try {
-          await navigator.clipboard.writeText(value);
-          notice.textContent = t("composer.copied") + " · " + value;
-        } catch {
-          const selection = window.getSelection();
-          selection.selectAllChildren(control);
-          notice.textContent = t("composer.retryCopy");
-        }
-      });
-      control.dir = "ltr";
-      control.title = t("resources.copy") + " " + value;
-      control.setAttribute("aria-label", control.title);
-      return control;
-    }
-    function status(row) {
-      if (row.state === "same") {
-        return t("pageTranslation.result.unneeded");
-      }
-      if (row.state === "unknownLanguage") {
-        return t("localTranslation.error.languageUndetermined");
-      }
-      const key = "resources." + row.state;
-      return t(key);
-    }
-    function actionable(row) {
-      return ["pending", "working", "gesture", "failed"].includes(row.state);
-    }
-    const addButton = button("", () => {
-      add(source.value, destination.value);
-      void check();
-    });
-    const checkButton = button("", () => void check());
-    const all = button("", () => {
-      if (controller) {
-        if (waitingNavigation) {
-          void present(waitingNavigation);
-        } else {
-          void check();
-        }
-        return;
-      }
-      if (!queue.length) {
-        queue = [...rows.values()].filter(actionable);
-      }
-      void prepare();
-    });
-    const sourceLabel = element("label"),
-      targetLabel = element("label");
-    const from = element("span"),
-      to = element("span");
-    sourceLabel.append(from, source);
-    targetLabel.append(to, destination);
-    controls.append(sourceLabel, targetLabel, addButton, checkButton, all);
-    root.append(controls, list, notice);
 
-    function render() {
-      const next = document.documentElement.lang;
-      if (locale !== next || !source.options.length) {
-        locale = next;
-        try {
-          names = new Intl.DisplayNames([locale], { type: "language", fallback: "none" });
-        } catch {
-          names = null;
-        }
-        options(
-          source,
-          local.languages,
-          source.value || (target === "en" ? "ja" : "en"),
-          t("resources.source")
-        );
-        options(
-          destination,
-          YTT.Constants.TARGET_LANGUAGES,
-          destination.value || target,
-          t("composer.targetLanguage")
-        );
-        notice.textContent = "";
+    function autonymFor(code) {
+      return LANGUAGE_METADATA[code]?.autonym || "";
+    }
+
+    function searchableTokens(code) {
+      const meta = LANGUAGE_METADATA[code];
+      const candidates = local.languageCandidates(code);
+      return [
+        code,
+        ...candidates,
+        localizedName(code),
+        meta?.autonym || "",
+        meta?.english || ""
+      ]
+        .filter(Boolean)
+        .map((value) => String(value).toLowerCase());
+    }
+
+    function isReady(entry) {
+      return entry.status === "available";
+    }
+
+    async function probeLanguage(code) {
+      const api = translatorApi();
+      if (!api || typeof api.availability !== "function") {
+        return {
+          status: "unavailable",
+          sourceLanguage: "en",
+          targetLanguage: local.languageCandidates(code)[0] || code
+        };
       }
-      from.textContent = t("resources.source");
-      to.textContent = t("composer.targetLanguage");
-      native.textContent = t("resources.native");
-      addButton.textContent = t("resources.add");
-      checkButton.textContent = t("resources.check");
-      addButton.disabled = checkButton.disabled = Boolean(controller);
-      all.textContent = controller
-        ? t("common.action.cancel")
-        : queue.length
-          ? t("resources.continue")
-          : t("resources.all");
-      all.disabled = !controller && ![...rows.values()].some(actionable);
-      const fragment = document.createDocumentFragment();
-      const packs = new Map();
-      let uncertain = false;
-      if (!rows.size) {
-        fragment.append(element("p", t("resources.empty"), "setting-desc"));
-      }
-      for (const row of rows.values()) {
-        const line = element("div", null, "resource-line");
-        const detail = element("div");
-        const pair = element("bdi", pairLabel(row));
-        pair.dir = "ltr";
-        const state = element("div", status(row), "setting-desc");
-        detail.append(pair, state);
-        line.append(detail);
-        if (controller && row.state === "working" && row.progress !== undefined) {
-          const meter = element("progress");
-          meter.max = 1;
-          meter.value = row.progress;
-          meter.setAttribute("aria-label", pairLabel(row));
-          detail.append(meter);
-        }
-        if (actionable(row)) {
-          line.append(
-            button(
-              row.state === "failed" ? t("common.action.retry") : t("resources.prepare"),
-              () => {
-                queue = [row];
-                void prepare();
-              },
-              Boolean(controller)
-            )
-          );
-        }
-        const remove = button(
-          "×",
-          () => {
-            rows.delete(row.id);
-            void check();
-          },
-          Boolean(controller)
-        );
-        remove.setAttribute("aria-label", t("common.action.delete") + " " + pairLabel(row));
-        line.append(remove);
-        fragment.append(line);
-        if (row.detector) {
+      const candidates = local.languageCandidates(code);
+      let firstDownloading = null;
+      let firstDownloadable = null;
+
+      // 正向探测：en -> candidate
+      for (const candidate of candidates) {
+        if (!candidate || candidate.toLowerCase() === "en") {
           continue;
         }
-        const deps = local.requiredPacks(row.requested, row.target, version);
-        if (!deps.same && !deps.verified) {
-          uncertain = true;
-        }
-        for (const pack of deps.packs) {
-          if (!packs.has(pack.id)) {
-            packs.set(pack.id, { pack, uses: [] });
-          }
-          const item = packs.get(pack.id);
-          item.uses.push(pairLabel(row));
-          if (deps.verified && deps.packs.length === 1 && row.state === "ready") {
-            item.verified = { at: row.at, pair: pairLabel(row) };
-          }
-        }
-      }
-      if (uncertain) {
-        fragment.append(
-          element("p", t("resources.version") + " · Chrome 158.0.8127.108", "setting-desc")
-        );
-      }
-      if (packs.size) {
-        fragment.append(
-          element("strong", t("resources.packs")),
-          element("p", t("resources.guide"), "setting-desc")
-        );
-      }
-      for (const { pack, uses, verified: direct } of packs.values()) {
-        const verified = direct || evidence.get(pack.id);
-        const line = element("div", null, "resource-line");
-        const detail = element("div");
-        const title = element("bdi", name(pack.first) + " ↔ " + name(pack.second));
-        title.dir = "ltr";
-        detail.append(
-          title,
-          element("div", t("resources.used") + " · " + uses.join(" · "), "setting-desc")
-        );
-        const at = verified?.at || manual.get(pack.id);
-        if (verified) {
-          manual.delete(pack.id);
-          detail.append(
-            element("div", t("resources.verified") + " · " + verified.pair, "setting-desc")
+        try {
+          const status = local.normalizeAvailability(
+            await api.availability({ sourceLanguage: "en", targetLanguage: candidate })
           );
-        } else {
-          if (!at) {
-            detail.append(element("div", t("resources.unknown"), "setting-desc"));
+          if (status === "available") {
+            return { status: "available", sourceLanguage: "en", targetLanguage: candidate };
           }
-          const label = element("label", null, "setting-desc");
-          const box = element("input");
-          box.type = "checkbox";
-          box.checked = Boolean(at);
-          box.disabled = Boolean(controller);
-          box.addEventListener("change", () => {
-            if (box.checked) {
-              manual.set(pack.id, new Date());
-              if (!expiry) {
-                scheduleExpiry();
-              }
-            } else {
-              manual.delete(pack.id);
-            }
-            render();
-          });
-          label.append(box, t("resources.manual"));
-          detail.append(label);
+          if (status === "downloading" && !firstDownloading) {
+            firstDownloading = {
+              status: "downloading",
+              sourceLanguage: "en",
+              targetLanguage: candidate
+            };
+          } else if (status === "downloadable" && !firstDownloadable) {
+            firstDownloadable = {
+              status: "downloadable",
+              sourceLanguage: "en",
+              targetLanguage: candidate
+            };
+          }
+        } catch {
+          /* 继续尝试其余候选码或反向校验 */
         }
-        if (at) {
-          detail.append(element("time", at.toLocaleTimeString(locale), "setting-desc"));
+      }
+
+      // 反向兼容探测：candidate -> en
+      for (const candidate of candidates) {
+        if (!candidate || candidate.toLowerCase() === "en") {
+          continue;
         }
-        line.append(
-          detail,
-          copy(pack.id),
-          copy(pack.native),
-          button(t("resources.native"), () => native.click())
-        );
-        fragment.append(line);
+        try {
+          const status = local.normalizeAvailability(
+            await api.availability({ sourceLanguage: candidate, targetLanguage: "en" })
+          );
+          if (status === "available") {
+            return { status: "available", sourceLanguage: candidate, targetLanguage: "en" };
+          }
+          if (status === "downloading" && !firstDownloading) {
+            firstDownloading = {
+              status: "downloading",
+              sourceLanguage: candidate,
+              targetLanguage: "en"
+            };
+          } else if (status === "downloadable" && !firstDownloadable) {
+            firstDownloadable = {
+              status: "downloadable",
+              sourceLanguage: candidate,
+              targetLanguage: "en"
+            };
+          }
+        } catch {
+          /* 忽略单次候选探测错误 */
+        }
       }
-      if (rows.size) {
-        fragment.append(element("p", t("resources.back"), "setting-desc"));
+
+      if (firstDownloading) {
+        return firstDownloading;
       }
-      list.replaceChildren(fragment);
+      if (firstDownloadable) {
+        return firstDownloadable;
+      }
+      return {
+        status: "unavailable",
+        sourceLanguage: "en",
+        targetLanguage: candidates[0] || code
+      };
     }
 
-    async function check() {
-      reset();
-      const token = revision;
-      for (const row of rows.values()) {
-        row.state = "unchecked";
-        row.progress = undefined;
+    async function probeAll() {
+      if (destroyed) {
+        return;
+      }
+      const revision = ++probeRevision;
+      supported = isEnvironmentSupported();
+      if (!supported) {
+        initialProbeDone = true;
+        render();
+        return;
       }
       render();
-      const detected = await local.resourceVersion();
-      if (token !== revision) {
-        return;
-      }
-      version = detected;
       await Promise.all(
-        [...rows.values()].map(async (row) => {
-          const deps = local.requiredPacks(row.requested, row.target, version);
-          const feature = row.detector ? "language-detector" : "translator";
-          const policy = document.permissionsPolicy || document.featurePolicy;
-          let state;
-          if (!row.detector && deps.same) {
-            state = "same";
-          } else if (!row.detector && row.source === "und") {
-            state = "unknownLanguage";
-          } else if (policy?.features?.().includes(feature) && !policy.allowsFeature(feature)) {
-            state = "blocked";
-          } else if (!row.detector && !local.isSupported()) {
-            state = "unavailable";
-          } else {
-            const result = row.detector
-              ? await engine.checkDetectorAvailability()
-              : (await engine.checkPairAvailability(row.source, row.target)).status;
-            state =
-              { available: "ready", downloadable: "pending", downloading: "working" }[result] ||
-              (!row.detector && version && !deps.known ? "unsupported" : "unavailable");
+        catalog.map(async (code) => {
+          const entry = entries.get(code);
+          if (!entry || entry.installing) {
+            return;
           }
-          if (token === revision) {
-            row.state = state;
-            row.at = new Date();
+          const result = await probeLanguage(code);
+          if (destroyed || revision !== probeRevision || entry.installing) {
+            return;
           }
+          entry.status = result.status;
+          entry.sourceLanguage = result.sourceLanguage;
+          entry.targetLanguage = result.targetLanguage;
         })
       );
-      if (token === revision) {
-        render();
-        await verifyPacks(token);
-      }
-    }
-    async function verifyPacks(token) {
-      if (!version || !local.isSupported()) {
-        if (token === revision) {
-          scheduleExpiry();
-        }
+      if (destroyed || revision !== probeRevision) {
         return;
       }
-      // 每个共享包最多独立检查一次。只查询可用性，不创建额外译者。
-      const probes = new Map();
-      for (const row of rows.values()) {
-        if (row.detector || row.state === "blocked") {
-          continue;
-        }
-        const deps = local.requiredPacks(row.requested, row.target, version);
-        if (!deps.verified || deps.packs.length !== 2) {
-          continue;
-        }
-        for (const pack of deps.packs) {
-          probes.set(pack.id, pack);
-        }
-      }
-      await Promise.all(
-        [...probes.values()].map(async (pack) => {
-          const state = await engine.checkPairAvailability(pack.first, pack.second);
-          if (token === revision && state.status === "available") {
-            evidence.set(pack.id, {
-              at: new Date(),
-              pair: name(pack.first) + " → " + name(pack.second)
-            });
-          }
-        })
-      );
-      if (token === revision) {
-        scheduleExpiry();
-        render();
-      }
+      initialProbeDone = true;
+      render();
     }
-    async function prepare() {
-      if (controller) {
-        return;
-      }
-      const token = ++revision;
-      evidence.clear();
-      const task = new AbortController();
-      controller = task;
-      manual.clear();
-      while (queue.length) {
-        const row = queue[0];
-        if (!navigator.userActivation?.isActive) {
-          row.state = "gesture";
-          break;
-        }
-        row.state = "working";
-        row.progress = undefined;
-        render();
-        const options = {
-          allowDownload: true,
-          signal: task.signal,
-          onProgress({ loaded, total }) {
-            if (
-              task !== controller ||
-              queue[0] !== row ||
-              !Number.isFinite(loaded) ||
-              !Number.isFinite(total) ||
-              total <= 0 ||
-              loaded < 0 ||
-              loaded > total
-            ) {
-              return;
-            }
-            row.progress = loaded / total;
-            const meter = list.querySelector("progress");
-            if (meter) {
-              meter.value = row.progress;
-            } else {
-              render();
-            }
-          }
-        };
-        let result;
-        try {
-          result = row.detector
-            ? await engine.ensureDetector(options)
-            : await engine.ensureTranslator(row.source, row.target, options);
-        } catch {
-          result = { ok: false };
-        }
-        if (token !== revision) {
+
+    function buildCreateCandidates(entry) {
+      const pairs = [];
+      const pushPair = (sourceLanguage, targetLanguage) => {
+        if (
+          !sourceLanguage ||
+          !targetLanguage ||
+          pairs.some(
+            (item) =>
+              item.sourceLanguage === sourceLanguage && item.targetLanguage === targetLanguage
+          )
+        ) {
           return;
         }
-        if (result.code === "USER_GESTURE_REQUIRED") {
-          row.state = "gesture";
-          break;
+        pairs.push({ sourceLanguage, targetLanguage });
+      };
+      pushPair(entry.sourceLanguage, entry.targetLanguage);
+      for (const candidate of local.languageCandidates(entry.code)) {
+        pushPair("en", candidate);
+      }
+      for (const candidate of local.languageCandidates(entry.code)) {
+        pushPair(candidate, "en");
+      }
+      return pairs;
+    }
+
+    function updateRowProgressDom(code, progress) {
+      const row = listContainer.querySelector(`[data-pack-code="${code}"]`);
+      if (!row) {
+        return;
+      }
+      const btn = row.querySelector(".local-pack-btn");
+      if (btn) {
+        btn.textContent =
+          progress === null
+            ? t("localPacks.preparing")
+            : t("localPacks.downloadingPercent", String(progress));
+      }
+      const track = row.querySelector(".local-pack-progress");
+      const fill = row.querySelector(".local-pack-progress-fill");
+      if (track && fill) {
+        if (progress === null) {
+          track.classList.add("is-indeterminate");
+          fill.style.width = "";
+        } else {
+          track.classList.remove("is-indeterminate");
+          fill.style.width = `${progress}%`;
         }
-        queue.shift();
-        row.at = new Date();
-        if (result.ok && !row.detector) {
-          const actual = result.translator;
-          row.resolved = [
-            actual?.sourceLanguage || result.resolvedSource,
-            actual?.targetLanguage || result.resolvedTarget
-          ];
-          const sourceMatch = local.canonicalLanguage(row.resolved[0]);
-          const targetMatch = local.canonicalLanguage(row.resolved[1]);
-          if (sourceMatch !== row.source || targetMatch !== row.target) {
-            row.state = "version";
-            version = null;
-            break;
+      }
+    }
+
+    function installLanguage(code) {
+      if (destroyed) {
+        return;
+      }
+      const entry = entries.get(code);
+      if (!entry || entry.installing || isReady(entry)) {
+        return;
+      }
+      supported = isEnvironmentSupported();
+      if (!supported) {
+        render();
+        return;
+      }
+      const api = translatorApi();
+      const candidates = buildCreateCandidates(entry);
+      entry.installing = true;
+      entry.progress = null;
+      entry.errorKey = "";
+      render();
+
+      const monitor = (m) => {
+        if (typeof m?.addEventListener !== "function") {
+          return;
+        }
+        m.addEventListener("downloadprogress", (event) => {
+          if (destroyed || !entry.installing) {
+            return;
+          }
+          const percent = parseProgress(event);
+          if (percent !== null && percent !== entry.progress) {
+            entry.progress = percent;
+            updateRowProgressDom(code, percent);
+          }
+        });
+      };
+
+      // 在原生点击手势（User Activation）上下文中同步发起首次 Translator.create()。
+      const first = candidates[0];
+      let firstAttempt;
+      try {
+        firstAttempt = Promise.resolve(
+          api.create({
+            sourceLanguage: first.sourceLanguage,
+            targetLanguage: first.targetLanguage,
+            monitor
+          })
+        );
+      } catch (error) {
+        firstAttempt = Promise.reject(error);
+      }
+
+      void (async () => {
+        let translator = null;
+        let lastError = null;
+        try {
+          translator = await firstAttempt;
+        } catch (error) {
+          lastError = error;
+          if (!destroyed && error?.name === "NotSupportedError") {
+            for (let i = 1; i < candidates.length; i++) {
+              const pair = candidates[i];
+              try {
+                translator = await api.create({
+                  sourceLanguage: pair.sourceLanguage,
+                  targetLanguage: pair.targetLanguage,
+                  monitor
+                });
+                entry.sourceLanguage = pair.sourceLanguage;
+                entry.targetLanguage = pair.targetLanguage;
+                lastError = null;
+                break;
+              } catch (nextError) {
+                lastError = nextError;
+                if (nextError?.name !== "NotSupportedError") {
+                  break;
+                }
+              }
+            }
           }
         }
-        row.state = result.ok ? "ready" : "failed";
-        if (!result.ok) {
-          break;
+
+        // 创建完成后立即释放内存实例。
+        try {
+          translator?.destroy?.();
+        } catch {
+          /* 忽略销毁异常 */
+        }
+
+        if (destroyed) {
+          return;
+        }
+
+        if (translator && !lastError) {
+          const verified = await probeLanguage(code);
+          if (destroyed) {
+            return;
+          }
+          entry.installing = false;
+          entry.progress = null;
+          if (verified.status === "unavailable") {
+            entry.status = "unavailable";
+            entry.errorKey = "localPacks.errorUnsupported";
+          } else {
+            // 某些环境在刚 create() 后 availability() 可能仍短暂返回 downloadable，归入本次已就绪。
+            entry.status = "available";
+            entry.sourceLanguage = verified.sourceLanguage;
+            entry.targetLanguage = verified.targetLanguage;
+            entry.errorKey = "";
+          }
+          render();
+          return;
+        }
+
+        entry.installing = false;
+        entry.progress = null;
+        entry.errorKey = errorKeyForException(lastError);
+        render();
+      })();
+    }
+
+    function orderedUninstalledEntries() {
+      const priority = [];
+      const pushPriority = (code) => {
+        const canonical = local.canonicalLanguage(code);
+        if (canonical && canonical !== "en" && entries.has(canonical) && !priority.includes(canonical)) {
+          priority.push(canonical);
+        }
+      };
+      for (const code of prioritizedCodes) {
+        pushPriority(code);
+      }
+      pushPriority(targetCode);
+
+      const allUninstalled = [];
+      const seen = new Set();
+      for (const code of priority) {
+        const entry = entries.get(code);
+        if (entry && !isReady(entry)) {
+          allUninstalled.push(entry);
+          seen.add(code);
         }
       }
-      controller = null;
-      if (waitingNavigation) {
-        await present(waitingNavigation);
+      for (const code of catalog) {
+        if (seen.has(code)) {
+          continue;
+        }
+        const entry = entries.get(code);
+        if (entry && !isReady(entry)) {
+          allUninstalled.push(entry);
+        }
+      }
+      return allUninstalled;
+    }
+
+    function render() {
+      if (destroyed || !root) {
         return;
       }
-      scheduleExpiry();
+      syncDisplayNames();
+
+      const readyEntries = catalog.map((code) => entries.get(code)).filter(isReady);
+
+      if (!supported) {
+        summaryStatus.textContent = t("localPacks.unavailableSummary");
+        pillsContainer.hidden = true;
+        unsupportedNotice.hidden = false;
+        addSection.hidden = true;
+        return;
+      }
+
+      pillsContainer.hidden = false;
+      unsupportedNotice.hidden = true;
+      addSection.hidden = false;
+
+      summaryStatus.textContent = initialProbeDone
+        ? t("localPacks.readyCount", String(readyEntries.length))
+        : t("localPacks.checking");
+
+      // 1. 渲染顶部已安装语言包胶囊（固定只读英语内置中转 + 已就绪单语言）
+      const pillsFragment = document.createDocumentFragment();
+      const builtinPill = document.createElement("span");
+      builtinPill.className = "local-pack-pill is-builtin";
+      builtinPill.textContent = t("localPacks.englishBuiltIn");
+      pillsFragment.append(builtinPill);
+
+      for (const entry of readyEntries) {
+        const pill = document.createElement("span");
+        pill.className = "local-pack-pill";
+        pill.dataset.packCode = entry.code;
+        pill.textContent = localizedName(entry.code);
+        pillsFragment.append(pill);
+      }
+      pillsContainer.replaceChildren(pillsFragment);
+
+      // 2. 渲染下方未安装单语言列表（支持搜索、8 项折叠与展开全部）
+      const query = searchQuery.trim().toLowerCase();
+      const uninstalled = orderedUninstalledEntries();
+      const filtered = query
+        ? uninstalled.filter((entry) =>
+            searchableTokens(entry.code).some((token) => token.includes(query))
+          )
+        : uninstalled;
+
+      const listFragment = document.createDocumentFragment();
+      if (!uninstalled.length) {
+        const empty = document.createElement("p");
+        empty.className = "setting-desc local-pack-empty";
+        empty.textContent = t("localPacks.allInstalled");
+        listFragment.append(empty);
+        toggleRow.hidden = true;
+      } else if (!filtered.length) {
+        const empty = document.createElement("p");
+        empty.className = "setting-desc local-pack-empty";
+        empty.textContent = t("localPacks.noMatches");
+        listFragment.append(empty);
+        toggleRow.hidden = true;
+      } else {
+        const shouldFold = !query && !expandedAll && filtered.length > DEFAULT_VISIBLE_LIMIT;
+        const visible = shouldFold ? filtered.slice(0, DEFAULT_VISIBLE_LIMIT) : filtered;
+
+        for (const entry of visible) {
+          const row = document.createElement("div");
+          row.className = "local-pack-row";
+          row.dataset.packCode = entry.code;
+
+          const info = document.createElement("div");
+          info.className = "local-pack-info";
+
+          const nameLine = document.createElement("div");
+          nameLine.className = "local-pack-name-line";
+
+          const primaryName = localizedName(entry.code);
+          const nameEl = document.createElement("span");
+          nameEl.className = "local-pack-name";
+          nameEl.textContent = primaryName;
+
+          const autonym = autonymFor(entry.code);
+          const metaParts = [];
+          if (autonym && autonym.toLowerCase() !== primaryName.toLowerCase()) {
+            metaParts.push(autonym);
+          }
+          metaParts.push(entry.code);
+          const metaEl = document.createElement("bdi");
+          metaEl.className = "local-pack-meta";
+          metaEl.dir = "ltr";
+          metaEl.textContent = metaParts.join(" · ");
+
+          nameLine.append(nameEl, metaEl);
+          info.append(nameLine);
+
+          if (entry.installing) {
+            const track = document.createElement("div");
+            track.className =
+              entry.progress === null
+                ? "local-pack-progress is-indeterminate"
+                : "local-pack-progress";
+            track.setAttribute("aria-hidden", "true");
+            const fill = document.createElement("div");
+            fill.className = "local-pack-progress-fill";
+            if (entry.progress !== null) {
+              fill.style.width = `${entry.progress}%`;
+            }
+            track.append(fill);
+            info.append(track);
+          }
+
+          if (entry.errorKey && !entry.installing) {
+            const errorEl = document.createElement("p");
+            errorEl.className = "local-pack-error";
+            errorEl.setAttribute("role", "status");
+            errorEl.textContent = t(entry.errorKey);
+            info.append(errorEl);
+          }
+
+          const actionBtn = document.createElement("button");
+          actionBtn.type = "button";
+          actionBtn.className = "btn-secondary btn-compact local-pack-btn";
+          if (entry.installing) {
+            actionBtn.disabled = true;
+            actionBtn.textContent =
+              entry.progress === null
+                ? t("localPacks.preparing")
+                : t("localPacks.downloadingPercent", String(entry.progress));
+          } else {
+            actionBtn.disabled = false;
+            actionBtn.textContent = entry.errorKey
+              ? t("common.action.retry")
+              : t("localPacks.install");
+            actionBtn.addEventListener("click", () => installLanguage(entry.code));
+          }
+
+          row.append(info, actionBtn);
+          listFragment.append(row);
+        }
+
+        if (!query && filtered.length > DEFAULT_VISIBLE_LIMIT) {
+          const remaining = filtered.length - DEFAULT_VISIBLE_LIMIT;
+          toggleButton.textContent = expandedAll
+            ? t("localPacks.collapse")
+            : t("localPacks.expandAll", String(remaining));
+          toggleButton.setAttribute("aria-expanded", String(expandedAll));
+          toggleRow.hidden = false;
+        } else {
+          toggleRow.hidden = true;
+        }
+      }
+
+      listContainer.replaceChildren(listFragment);
+    }
+
+    searchInput.addEventListener("input", () => {
+      searchQuery = searchInput.value;
       render();
-      await verifyPacks(token);
-    }
-    async function receive() {
-      const request = await chrome.runtime.sendMessage({ type }).catch(() => null);
-      if (!request?.ok || !Array.isArray(request.pairs)) {
+    });
+
+    toggleButton.addEventListener("click", () => {
+      expandedAll = !expandedAll;
+      render();
+    });
+
+    async function receiveNavigation() {
+      const request = await chrome.runtime.sendMessage({ type: openType }).catch(() => null);
+      if (destroyed || !request?.ok || !Array.isArray(request.pairs)) {
         return;
       }
-      if (controller) {
-        waitingNavigation = request;
-        show();
-        document.getElementById("localProvider").open = true;
-        root.scrollIntoView({ block: "center" });
-        return;
+      const nextPriority = [];
+      for (const pair of request.pairs) {
+        if (!Array.isArray(pair)) {
+          continue;
+        }
+        for (const rawCode of pair) {
+          const code = local.canonicalLanguage(rawCode);
+          if (code && code !== "en" && entries.has(code) && !nextPriority.includes(code)) {
+            nextPriority.push(code);
+          }
+        }
       }
-      await present(request);
-    }
-    async function present(request) {
-      waitingNavigation = undefined;
+      if (nextPriority.length) {
+        prioritizedCodes = nextPriority;
+      }
       show();
-      document.getElementById("localProvider").open = true;
-      for (const [src, dst] of request.pairs) {
-        add(src, dst);
+      const providerDetails = document.getElementById("localProvider");
+      if (providerDetails) {
+        providerDetails.open = true;
       }
-      if (request.detector) {
-        add(null, null);
+      await probeAll();
+      if (!destroyed) {
+        root.scrollIntoView({ block: "center" });
       }
-      if (request.pairs.length) {
-        const [src, dst] = request.pairs[0];
-        source.value = local.canonicalLanguage(src);
-        destination.value = dst;
-      }
-      await check();
-      root.scrollIntoView({ block: "center" });
     }
-    chrome.runtime.onMessage.addListener((message, sender) => {
-      if (message?.type === type && sender.id === chrome.runtime.id && !sender.tab) {
-        void receive();
+
+    function handleRuntimeMessage(message, sender) {
+      if (message?.type === openType && sender.id === chrome.runtime.id && !sender.tab) {
+        void receiveNavigation();
       }
-    });
-    window.addEventListener("pagehide", reset);
-    window.addEventListener("pageshow", (event) => {
+    }
+
+    function handlePageHide() {
+      destroyed = true;
+      probeRevision++;
+    }
+
+    function handlePageShow(event) {
       if (event.persisted) {
-        void check();
+        destroyed = false;
+        void probeAll();
       }
-    });
-    window.addEventListener("focus", () => {
-      if (rows.size && !controller && !queue.length && !root.closest("[hidden]")) {
-        void check();
+    }
+
+    function handleFocus() {
+      if (!destroyed && !root.closest("[hidden]")) {
+        void probeAll();
       }
-    });
+    }
+
+    chrome.runtime.onMessage.addListener(handleRuntimeMessage);
+    window.addEventListener("pagehide", handlePageHide);
+    window.addEventListener("pageshow", handlePageShow);
+    window.addEventListener("focus", handleFocus);
+
     render();
-    void receive();
+    void probeAll();
+    void receiveNavigation();
+
     return {
       render,
+      refresh: probeAll,
       setTarget(value) {
-        target = value;
-        destination.value = value;
+        const next = local.canonicalLanguage(value);
+        if (next !== targetCode) {
+          targetCode = next;
+          render();
+        }
       }
     };
   }
+
   YTT.LocalResources = Object.freeze({ create });
 })();

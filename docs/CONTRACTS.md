@@ -233,9 +233,10 @@
 
 ### Chrome 本地语言包管理
 
-- 设置页与内容文档复用 `LocalTranslator.requiredPacks`、语言候选和独立引擎。对照 Chromium 140.0.7339.80 与 158.0.8127.108 的 LanguagePackKey 配置，按非英语端取并集并保留原生顺序。仅匹配这两个精确版本时使用确定映射，其他版本仅作参考，不阻断实际翻译。繁体显式请求 zh-Hant，希伯来语请求 he，原生编号保留 iw。名称由当前 UI 语言生成，语言切换不更改翻译组合。
-- 文档执行器按 Worker 下发的场景 scope 临时保留近期错误语言上下文（最多 40 项，60 秒，路由变化失效）。`OPEN_LOCAL_RESOURCES` 只由既有授权的内容、聊天、播放器面板入口发起，校验文档、视频、源标签、目标白名单和 detector 布尔值，pairs 最多 40 对。Worker 只聚焦设置并通知，不广播语言数据。15 秒内仅对应新版设置 documentId 可用同名仅 type 请求取走一次。设置端重算编号，不传原文、密钥、URL、安装状态或自动执行命令。
-- 组合状态、独立单包组合证据和用户核对标记分离，证据按本次检查保存，重新检查或五分钟后清除。downloadable 不表示某个包未安装。仅实际有效进度可显示，逐组合检查激活，失效时等待继续点击。取消停止 YTT 排队、使过期结果失效并释放实例，不保证中止浏览器下载。原页需要独立复核，不自动重放翻译。
+- 设置页[语言包管理器](../src/settings/local-resources.js)采用单语言一键安装模型，复用 `LocalTranslator` 的规范化与候选语言码（繁体显式请求 `zh-Hant`，希伯来语请求 `he`，简体中文与繁体中文独立管理），不新增 `chrome.storage.local` 持久键。
+- 探测可用性以英语（`en`）为中转调用 `Translator.availability({ sourceLanguage: "en", targetLanguage: candidate })`（兼容反向 `candidate -> en` 校验），折叠头实时展示不含内置英语的已就绪语言计数；顶部已安装区固定展示只读「英语 · 内置中转」胶囊、已就绪单语言胶囊及唯一受信任入口 `openChromeLanguagePacks`（「卸载管理 ↗」，打开 `chrome://on-device-translation-internals`）。
+- 下方单语言列表排除 `en`，覆盖常用及 Chrome 设备端翻译语种，支持按界面语言名、原语名与语言代码实时筛选，默认折叠为前 8 项并支持展开全部/收起；当前全局目标语言（`targetLanguage`）与 `OPEN_LOCAL_RESOURCES` 跳转携带的非英语语言优先排在靠前位置。点击「安装」在原生用户激活手势上下文直接调用 `Translator.create()` 并监听 `downloadprogress` 原地展示进度，完成后立即调用 `translator.destroy?.()` 释放内存实例并复核归入已安装胶囊；失败在行内展示克制原因并切换为「重试」，不支持 `Translator` API 或策略受限时展示降级提示并保留唯一卸载管理入口。页面 `pagehide` 与多语言并发点击互不干扰，过期异步回调不得写回 DOM。
+- 内容侧文档执行器沿用 `LocalTranslator.requiredPacks` 与既有 `OPEN_LOCAL_RESOURCES` 路由：按 Worker 下发的场景 scope 临时保留近期错误语言上下文（最多 40 项，60 秒，路由变化失效），仅由既有授权的内容、聊天、播放器面板入口发起并校验文档、视频、源标签、目标白名单和 detector 布尔值，pairs 最多 40 对；Worker 仅聚焦设置并通知，15 秒内仅对应新版设置 documentId 可取走一次，不传原文、密钥、URL、安装状态或自动执行命令。
 
 ### 通用 Chrome 本地翻译基础
 

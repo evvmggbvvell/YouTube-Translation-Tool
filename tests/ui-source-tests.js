@@ -1358,6 +1358,87 @@ assert(
   win.emit("ytt-title-diagnostics-exported", { detail: { ok: false } });
   assert.equal(status.textContent, "No title diagnostics to export");
 
+  // Chrome 本地翻译单语言一键安装精简结构与多语词表完整性断言
+  const localProviderHtml = settingsHtml.split('id="localProvider"')[1].split("</details>")[0];
+  const localResourcesJs = fs.readFileSync(root + "src/settings/local-resources.js", "utf8");
+  for (const id of [
+    "localProviderStatus",
+    "localResources",
+    "openChromeLanguagePacks",
+    "chromeLanguagePacksError",
+    "localInstalledPills",
+    "localUnsupportedNotice",
+    "localAddSection",
+    "localPackSearch",
+    "localPackList",
+    "localPackToggleRow",
+    "localPackToggle"
+  ]) {
+    assert.equal(
+      localProviderHtml.split('id="' + id + '"').length,
+      2,
+      `expected single #${id} inside #localProvider`
+    );
+  }
+  assert(
+    !/<select\b|type="checkbox"/.test(localProviderHtml),
+    "#localProvider must not contain pair selects or manual checkboxes"
+  );
+  assert(
+    !/createElement\(["'](?:select|progress)["']\)|type\s*=\s*["']checkbox["']/.test(
+      localResourcesJs
+    ) && !/resource-actions|resource-line/.test(localResourcesJs + settingsCss),
+    "legacy pair UI controls/classes must be completely removed from local-resources.js and settings.css"
+  );
+  for (const removedKey of [
+    "resources.source",
+    "resources.add",
+    "resources.check",
+    "resources.prepare",
+    "resources.all",
+    "resources.continue",
+    "resources.manual",
+    "resources.verified",
+    "resources.packs",
+    "resources.guide",
+    "resources.unknown",
+    "resources.back",
+    "resources.native"
+  ]) {
+    assert(
+      !Object.hasOwn(zhBundle, removedKey),
+      `retired key ${removedKey} should not remain in locale bundles`
+    );
+  }
+  const requiredLocalPackKeys = [
+    "localPacks.readyCount",
+    "localPacks.checking",
+    "localPacks.unavailableSummary",
+    "localPacks.installedTitle",
+    "localPacks.pivotSubtitle",
+    "localPacks.uninstallManage",
+    "localPacks.englishBuiltIn",
+    "localPacks.addTitle",
+    "localPacks.searchPlaceholder",
+    "localPacks.install",
+    "localPacks.downloadingPercent",
+    "localPacks.preparing",
+    "localPacks.expandAll",
+    "localPacks.collapse",
+    "localPacks.noMatches",
+    "localPacks.allInstalled",
+    "localPacks.unsupportedNotice",
+    "localPacks.errorGesture",
+    "localPacks.errorUnsupported",
+    "localPacks.errorFailed"
+  ];
+  for (const key of requiredLocalPackKeys) {
+    for (const lang of localeCodes) {
+      const value = localeBundles[lang][key];
+      assert(typeof value === "string" && value.trim().length > 0, `missing ${key} in ${lang}`);
+    }
+  }
+
   console.log("UI source tests passed");
 })().catch((error) => {
   console.error(error);

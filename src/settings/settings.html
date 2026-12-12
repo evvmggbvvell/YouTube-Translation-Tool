@@ -318,31 +318,71 @@
                 <summary>
                   <span class="provider-heading">
                     <span data-i18n="subtitle.chromeOnDevice">Chrome 本地翻译</span>
+                    <span id="localProviderStatus" class="setting-desc" role="status"></span>
                   </span>
                 </summary>
-                <div class="setting-list">
-                  <div class="setting-row">
-                    <div class="setting-info">
-                      <span class="setting-label" data-i18n="liveChat.receive.chromeLocalLanguagePacks">Chrome 本地语言包</span>
-                      <p
-                        id="chromeLanguagePacksError"
-                        class="feedback is-error"
-                        role="status"
-                        hidden
-                      ></p>
-                    </div>
-                    <div class="setting-control">
+                <div id="localResources" class="local-resources">
+                  <div class="local-packs-section local-packs-installed-section">
+                    <div class="local-packs-header">
+                      <div class="local-packs-heading">
+                        <span class="local-packs-title" data-i18n="localPacks.installedTitle"
+                          >已安装语言包</span
+                        >
+                        <p class="setting-desc" data-i18n="localPacks.pivotSubtitle"
+                          >基于英语中转，安装单个语言即可互通翻译</p
+                        >
+                      </div>
                       <button
                         id="openChromeLanguagePacks"
-                        class="btn-secondary"
+                        class="btn-ghost local-uninstall-btn"
                         type="button"
-                       data-i18n="settings.engine.manageLanguagePacks">
-                        管理语言包 ↗
+                        data-i18n="localPacks.uninstallManage"
+                      >
+                        卸载管理 ↗
                       </button>
+                    </div>
+                    <p
+                      id="chromeLanguagePacksError"
+                      class="feedback is-error"
+                      role="status"
+                      hidden
+                    ></p>
+                    <div id="localInstalledPills" class="local-pack-pills"></div>
+                    <p
+                      id="localUnsupportedNotice"
+                      class="local-packs-unsupported"
+                      role="status"
+                      data-i18n="localPacks.unsupportedNotice"
+                      hidden
+                    >
+                      当前 Chrome 环境不支持本地翻译语言包一键安装，请升级浏览器或检查相关策略。
+                    </p>
+                  </div>
+                  <div id="localAddSection" class="local-packs-section local-packs-add-section">
+                    <span class="local-packs-title" data-i18n="localPacks.addTitle"
+                      >添加语言包</span
+                    >
+                    <input
+                      id="localPackSearch"
+                      class="local-pack-search"
+                      type="search"
+                      autocomplete="off"
+                      spellcheck="false"
+                      data-i18n-placeholder="localPacks.searchPlaceholder"
+                      data-i18n-aria-label="localPacks.searchPlaceholder"
+                      placeholder="搜索语言名称或代码…"
+                      aria-label="搜索语言名称或代码…"
+                    />
+                    <div id="localPackList" class="local-pack-list"></div>
+                    <div id="localPackToggleRow" class="local-pack-toggle-row" hidden>
+                      <button
+                        id="localPackToggle"
+                        class="btn-ghost local-pack-toggle-btn"
+                        type="button"
+                      ></button>
                     </div>
                   </div>
                 </div>
-                <div id="localResources"></div>
               </details>
               <details id="deepSeekProvider" class="setting-card provider-item">
                 <summary>

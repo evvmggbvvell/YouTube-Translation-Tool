@@ -1576,80 +1576,224 @@ html:has(.settings-page) {
   font-weight: var(--settings-weight-body);
 }
 
-:root[data-ytt-bold-text] .settings-page :is(select, input[type="text"], textarea) {
+:root[data-ytt-bold-text] .settings-page :is(select, input[type="text"], input[type="search"], textarea) {
   font-weight: var(--settings-weight-body);
 }
 
 #localResources {
-  padding: 0 var(--settings-card-pad-x) 12px;
+  border-top: 1px solid var(--settings-divider);
+  padding: 14px 0 16px;
   font-size: 13px;
   overflow-wrap: anywhere;
 }
 
-.resource-actions,
-.resource-line {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-block: 10px;
+.local-packs-section {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
 }
 
-.resource-line {
+.local-packs-section[hidden],
+.local-pack-pills[hidden],
+.local-packs-unsupported[hidden],
+.local-pack-toggle-row[hidden] {
+  display: none;
+}
+
+.local-packs-section + .local-packs-section {
+  margin-top: 14px;
+  padding-top: 14px;
   border-top: 1px solid var(--settings-divider);
 }
 
-.resource-line > div {
-  flex: 1 1 180px;
-  min-width: 0;
+.local-packs-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 12px;
+  flex-wrap: wrap;
 }
 
-#localResources :is(button, select, progress) {
-  max-width: 100%;
-  white-space: normal;
-  height: auto;
-}
-
-.resource-actions label {
+.local-packs-heading {
   display: grid;
-  gap: 4px;
-  color: var(--muted);
-  flex: 1 1 130px;
+  gap: 2px;
   min-width: 0;
+  flex: 1 1 180px;
 }
 
-#localResources select {
-  width: 100%;
-  min-width: 0;
-  min-height: 32px;
-  padding-inline: 8px;
-  border: 0;
-  border-radius: var(--settings-radius);
+.local-packs-title {
+  font-size: 13.5px;
+  font-weight: var(--settings-weight-strong, 500);
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.local-uninstall-btn {
+  padding: 3px 8px;
+  font-size: 12.5px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.local-pack-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.local-pack-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--edge);
   background: var(--settings-control-bg);
   color: var(--ink);
+  font-size: 12.5px;
+  font-weight: var(--settings-weight-label, 400);
+  line-height: 1.35;
+}
+
+.local-pack-pill.is-builtin {
+  background: transparent;
+  color: var(--muted);
+  border-style: dashed;
+}
+
+.local-packs-unsupported {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.local-pack-search {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1px solid var(--edge);
+  border-radius: var(--settings-radius);
+  background: var(--settings-input-bg);
+  color: var(--ink);
   font: inherit;
+  font-size: 13px;
 }
 
-#localResources .setting-desc {
-  display: block;
-  margin: 4px 0;
+.local-pack-search::placeholder {
+  color: var(--muted);
 }
 
-#localResources [dir="ltr"] {
+.local-pack-list {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+}
+
+.local-pack-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  padding: 9px 0;
+}
+
+.local-pack-row + .local-pack-row {
+  border-top: 1px solid var(--settings-divider);
+}
+
+.local-pack-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.local-pack-name-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.local-pack-name {
+  font-size: 13.5px;
+  font-weight: var(--settings-weight-label, 400);
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.local-pack-meta {
+  font-size: 12px;
+  color: var(--muted);
   unicode-bidi: isolate;
 }
 
-#localResources button[dir="ltr"] {
-  font-family: ui-monospace, monospace;
-  user-select: text;
+.local-pack-progress {
+  width: 100%;
+  max-width: 180px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--track);
+  overflow: hidden;
+  margin-top: 4px;
 }
 
-#localResources progress {
-  display: block;
-  height: 6px;
-  margin-block: 6px;
+.local-pack-progress-fill {
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--switch-on);
+  transition: width 120ms ease;
 }
 
-#localResources label input {
-  margin-inline: 0 6px;
+.local-pack-progress.is-indeterminate .local-pack-progress-fill {
+  width: 40%;
+  animation: local-pack-indeterminate 1.2s ease-in-out infinite;
+}
+
+@keyframes local-pack-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .local-pack-progress-fill,
+  .local-pack-progress.is-indeterminate .local-pack-progress-fill {
+    transition: none;
+    animation: none;
+  }
+}
+
+.local-pack-error {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--error);
+  line-height: 1.4;
+}
+
+.local-pack-btn {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.local-pack-empty {
+  padding: 6px 0 2px;
+}
+
+.local-pack-toggle-row {
+  display: flex;
+  justify-content: flex-start;
+  padding-top: 2px;
+}
+
+.local-pack-toggle-btn {
+  padding: 4px 8px;
+  font-size: 12.5px;
 }

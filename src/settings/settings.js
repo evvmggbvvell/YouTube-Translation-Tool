@@ -287,6 +287,9 @@
     if (viewId === "developer-tools") {
       void refreshDiagnosticTabs();
     }
+    if (viewId === "translation") {
+      void resources?.refresh?.();
+    }
   }
 
   for (const button of navButtons) {
@@ -1240,6 +1243,9 @@
       if (control === model) {
         renderComposerPromptAvailability();
         renderLiveChatEngine();
+      }
+      if (control === target) {
+        resources?.setTarget(value);
       }
       saveSetting(control.id, value);
     });
