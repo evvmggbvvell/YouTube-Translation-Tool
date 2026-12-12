@@ -3869,11 +3869,11 @@ async function main() {
       await view("about");
       assert.equal(
         await readSettings('document.getElementById("aboutVersion").textContent'),
-        "1.1.2"
+        "1.1.3"
       );
       assert.equal(
         await readSettings(`document.querySelector('[data-i18n="settings.about.changelogItem1"]')
-          .textContent.includes("through")`),
+          .textContent.trim().length > 0`),
         true
       );
     }
@@ -3882,7 +3882,7 @@ async function main() {
       { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 },
       session
     );
-    console.log("Settings wordmark: offline Manrope, themes, width, RTL and 1.1.2 passed");
+    console.log("Settings wordmark: offline Manrope, themes, width, RTL and 1.1.3 passed");
     const settingsTabId = await work(
       `chrome.tabs.query({ url: ${JSON.stringify(origin + "/src/settings/settings.html")} })
         .then(([tab]) => tab.id)`

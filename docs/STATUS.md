@@ -1,5 +1,9 @@
 # 当前状态
 
+2026-12-12 · 整理并发布 v1.1.3。
+
+- 将 [manifest.json](../manifest.json) 版本号由 `1.1.2` 升至 `1.1.3`，同步更新 [settings.html](../src/settings/settings.html) 与十二语词表中的 `settings.about.changelogItem1`–`4`（汇总自 `v1.1.2` 以来的个人非商业许可、设置页粗体文本开关、页面翻译十二语反馈简化、Chrome 本地翻译单语言一键安装与服务商 UI 打磨及「关于」页英文品牌标语），同步更新 [title-detection-browser-tests.mjs](../tests/title-detection-browser-tests.mjs) 版本断言。
+
 2026-12-12 · 独立设置页「关于」版权标志上方新增固定英文品牌 Slogan。
 
 - 在 [settings.html](../src/settings/settings.html) `#section-about .about-credit` 内 `© 2026 evvmggbvvell` 上方新增 `<p class="about-credit-slogan" lang="en">through language, into the world</p>`，不参与四语/十二语词表本地化；在 [settings.css](../src/settings/settings.css) 新增严格限定于 `.settings-page .about-credit-slogan` 的样式（`13px` 正体无衬线、柔和 `--ink` 透明度、`letter-spacing: 0.015em`、`margin: 0 0 10px`），保持与版权两行及上方隐私说明卡片的视觉层级。
