@@ -2023,7 +2023,7 @@ async function main() {
     assert.equal(layoutAudit.topbarRight, layoutAudit.cardRight);
     assert.equal(layoutAudit.titleLeft, layoutAudit.cardLeft);
     assert.equal(layoutAudit.reservedCount, 0);
-    assert.equal(layoutAudit.themeSelectCount, 0);
+    assert.equal(layoutAudit.themeSelectCount, 1);
     assert.equal(layoutAudit.staticThemeText, undefined);
     assert(layoutAudit.accent === "#525255" || layoutAudit.accent === "#d4d4d8", layoutAudit.accent);
     assert.equal(layoutAudit.canvasBg, "#f5f5f7");
@@ -2106,7 +2106,7 @@ async function main() {
       settings,
       `({
         hasEnabled: Boolean(document.getElementById("enabled")),
-        hasCustomAppearance: Boolean(document.getElementById("customAppearance")),
+        hasAppearanceSettings: Boolean(document.getElementById("appearanceSettings")) && !document.getElementById("appearanceSettings").hidden,
         hasPositionX: Boolean(document.getElementById("positionX")),
         hasPreview: Boolean(document.getElementById("subtitlePreview")),
         hasPreviewCaptions: Boolean(document.getElementById("previewCaptions")),
@@ -2120,7 +2120,7 @@ async function main() {
     );
     assert.deepEqual(subtitleCheck, {
       hasEnabled: true,
-      hasCustomAppearance: true,
+      hasAppearanceSettings: true,
       hasPositionX: true,
       hasPreview: false,
       hasPreviewCaptions: false,
@@ -2128,20 +2128,12 @@ async function main() {
       cardCount: 3,
       swatchBorderWidth: "1px"
     });
-    const wasCustomAppearance = await evaluate(
-      settings,
-      'document.getElementById("customAppearance").checked'
-    );
-    if (!wasCustomAppearance) {
-      await evaluate(settings, 'document.getElementById("customAppearance").click(); true');
-      await until(() => evaluate(settings, '!document.getElementById("appearanceSettings").hidden'));
-    }
     assert.equal(
       await evaluate(
         settings,
-        'getComputedStyle(document.getElementById("appearanceSettings")).borderInlineStartColor'
+        'getComputedStyle(document.getElementById("appearanceSettings")).borderInlineStartWidth'
       ),
-      "rgba(0, 0, 0, 0)"
+      "0px"
     );
     await command(
       "Emulation.setDeviceMetricsOverride",
@@ -2166,10 +2158,6 @@ async function main() {
       { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false },
       settings
     );
-    if (!wasCustomAppearance) {
-      await evaluate(settings, 'document.getElementById("customAppearance").click(); true');
-      await until(() => evaluate(settings, 'document.getElementById("appearanceSettings").hidden'));
-    }
     await evaluate(settings, 'document.querySelector(\'[data-nav="content"]\').click(); true');
     await until(() => evaluate(settings, '!document.getElementById("section-content").hidden'));
     const promptEditable = await evaluate(
@@ -2351,6 +2339,294 @@ async function main() {
       ),
       true
     );
+    await command("Emulation.clearDeviceMetricsOverride", {}, settings);
+
+    // 验证「翻译服务商」折叠箭头（方案 A）、外链 SVG 与 Chrome 本地翻译 4 项视觉微调
+    await command(
+      "Emulation.setDeviceMetricsOverride",
+      { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false },
+      settings
+    );
+    await command(
+      "Emulation.setEmulatedMedia",
+      { features: [{ name: "prefers-color-scheme", value: "light" }] },
+      settings
+    );
+    await evaluate(settings, 'document.querySelector(\'[data-nav="translation"]\').click(); true');
+    await until(() => evaluate(settings, '!document.getElementById("section-translation").hidden'));
+
+    const providerAudit = await evaluate(
+      settings,
+      `(() => {
+        const ids = ["localProvider", "deepSeekProvider", "geminiProvider"];
+        const items = ids.map((id) => {
+          const details = document.getElementById(id);
+          const summary = details.querySelector("summary");
+          const title = details.querySelector(".provider-heading > span:first-child");
+          const chevron = summary.querySelector(".provider-chevron");
+          return {
+            id,
+            open: details.open,
+            listStyle: getComputedStyle(summary).listStyleType,
+            hasChevron: Boolean(chevron),
+            chevronTransform: chevron ? getComputedStyle(chevron).transform : "",
+            titleLeft: title.getBoundingClientRect().left,
+            chevronLeft: chevron ? chevron.getBoundingClientRect().left : 0
+          };
+        });
+        const uninstallBtn = document.getElementById("openChromeLanguagePacks");
+        return {
+          items,
+          uninstallHasIcon: Boolean(uninstallBtn.querySelector(".local-uninstall-icon")),
+          uninstallHasArrowChar: uninstallBtn.textContent.includes("↗"),
+          installedTitleLeft: document.querySelector(".local-packs-title").getBoundingClientRect().left,
+          searchLeft: document.getElementById("localPackSearch").getBoundingClientRect().left
+        };
+      })()`
+    );
+    for (const item of providerAudit.items) {
+      assert.equal(item.listStyle, "none", `${item.id} native marker must be hidden`);
+      assert.equal(item.hasChevron, true, `${item.id} must have .provider-chevron`);
+      assert(item.chevronLeft > item.titleLeft, `${item.id} chevron must be on the right`);
+      if (item.open) {
+        assert.equal(item.chevronTransform, "matrix(0, 1, -1, 0, 0, 0)", `${item.id} open chevron must rotate 90deg`);
+      } else {
+        assert(
+          item.chevronTransform === "none" || item.chevronTransform === "matrix(1, 0, 0, 1, 0, 0)",
+          `${item.id} closed chevron must not rotate, got ${item.chevronTransform}`
+        );
+      }
+      assert(
+        Math.abs(item.titleLeft - providerAudit.installedTitleLeft) <= 1,
+        `${item.id} title left (${item.titleLeft}) must align with .local-packs-title (${providerAudit.installedTitleLeft})`
+      );
+      assert(
+        Math.abs(item.titleLeft - providerAudit.searchLeft) <= 1,
+        `${item.id} title left (${item.titleLeft}) must align with #localPackSearch (${providerAudit.searchLeft})`
+      );
+    }
+    assert.equal(providerAudit.uninstallHasIcon, true);
+    assert.equal(providerAudit.uninstallHasArrowChar, false);
+
+    // 验证 DeepSeek / Google Gemini 折叠交互正常
+    await evaluate(settings, 'document.querySelector("#deepSeekProvider > summary").click(); true');
+    assert.equal(await evaluate(settings, 'document.getElementById("deepSeekProvider").open'), true);
+    await evaluate(settings, 'document.querySelector("#deepSeekProvider > summary").click(); true');
+    assert.equal(await evaluate(settings, 'document.getElementById("deepSeekProvider").open'), false);
+    await evaluate(settings, 'document.querySelector("#geminiProvider > summary").click(); true');
+    assert.equal(await evaluate(settings, 'document.getElementById("geminiProvider").open'), true);
+    await evaluate(settings, 'document.querySelector("#geminiProvider > summary").click(); true');
+    assert.equal(await evaluate(settings, 'document.getElementById("geminiProvider").open'), false);
+
+    // 注入 mock Translator 验证 6 项折叠、左齐平、安装按钮材质区分、进度/重试、清空按钮与 <bdi> RTL 隔离
+    await evaluate(
+      settings,
+      `(() => {
+        globalThis.__extInstalled = new Set(["ja"]);
+        globalThis.__extPending = new Map();
+        globalThis.__extFailNext = new Map();
+        globalThis.Translator = {
+          async availability({ sourceLanguage, targetLanguage }) {
+            const lang = sourceLanguage === "en" ? targetLanguage : sourceLanguage;
+            return globalThis.__extInstalled.has(lang) ? "available" : "downloadable";
+          },
+          create({ sourceLanguage, targetLanguage, monitor }) {
+            const lang = sourceLanguage === "en" ? targetLanguage : sourceLanguage;
+            if (globalThis.__extFailNext.get(lang)) {
+              globalThis.__extFailNext.delete(lang);
+              return Promise.reject(new Error("mock network error"));
+            }
+            const listeners = [];
+            monitor?.({
+              addEventListener(name, fn) {
+                if (name === "downloadprogress") listeners.push(fn);
+              }
+            });
+            return new Promise((resolve) => {
+              globalThis.__extPending.set(lang, {
+                progress(loaded, total) {
+                  for (const fn of listeners) fn({ loaded, total });
+                },
+                finish() {
+                  globalThis.__extInstalled.add(lang);
+                  resolve({ destroy() {} });
+                }
+              });
+            });
+          }
+        };
+        window.dispatchEvent(new Event("focus"));
+        return true;
+      })()`
+    );
+    await until(() =>
+      evaluate(settings, 'document.querySelectorAll("#localInstalledPills .local-pack-pill").length === 2')
+    );
+
+    const lightPackAudit = await evaluate(
+      settings,
+      `(() => {
+        const rows = document.querySelectorAll("#localPackList .local-pack-row");
+        const firstName = rows[0].querySelector(".local-pack-name");
+        const toggleBtn = document.getElementById("localPackToggle");
+        const pill = document.querySelector("#localInstalledPills .local-pack-pill:not(.is-builtin)");
+        const installBtn = rows[0].querySelector(".local-pack-btn");
+        const pillStyle = getComputedStyle(pill);
+        const btnStyle = getComputedStyle(installBtn);
+        return {
+          rowCount: rows.length,
+          toggleHidden: document.getElementById("localPackToggleRow").hidden,
+          toggleText: toggleBtn.textContent,
+          nameLeft: firstName.getBoundingClientRect().left,
+          toggleLeft: toggleBtn.getBoundingClientRect().left,
+          rowHeight: rows[0].getBoundingClientRect().height,
+          pillBg: pillStyle.backgroundColor,
+          btnBg: btnStyle.backgroundColor,
+          pillBorder: pillStyle.borderTopColor,
+          btnBorder: btnStyle.borderTopColor
+        };
+      })()`
+    );
+    assert.equal(lightPackAudit.rowCount, 6);
+    assert.equal(lightPackAudit.toggleHidden, false);
+    assert.match(lightPackAudit.toggleText, /^展开全部（剩余 \d+ 种）$/);
+    assert(
+      Math.abs(lightPackAudit.toggleLeft - lightPackAudit.nameLeft) <= 1,
+      `toggleLeft (${lightPackAudit.toggleLeft}) must align with nameLeft (${lightPackAudit.nameLeft})`
+    );
+    assert(
+      lightPackAudit.rowHeight >= 38 && lightPackAudit.rowHeight <= 46,
+      `expected compact row height 38-46px, got ${lightPackAudit.rowHeight}`
+    );
+    assert.notEqual(lightPackAudit.btnBg, lightPackAudit.pillBg);
+    assert.notEqual(lightPackAudit.btnBorder, lightPackAudit.pillBorder);
+
+    // 验证展开与收起
+    await evaluate(settings, 'document.getElementById("localPackToggle").click(); true');
+    assert((await evaluate(settings, 'document.querySelectorAll("#localPackList .local-pack-row").length')) > 30);
+    await evaluate(settings, 'document.getElementById("localPackToggle").click(); true');
+    assert.equal(await evaluate(settings, 'document.querySelectorAll("#localPackList .local-pack-row").length'), 6);
+
+    // 验证深色模式下的安装按钮与只读胶囊对比度区分
+    await command(
+      "Emulation.setEmulatedMedia",
+      { features: [{ name: "prefers-color-scheme", value: "dark" }] },
+      settings
+    );
+    await until(() => evaluate(settings, 'document.documentElement.dataset.theme === "dark"'));
+    const darkPackAudit = await evaluate(
+      settings,
+      `(() => {
+        const pill = document.querySelector("#localInstalledPills .local-pack-pill:not(.is-builtin)");
+        const installBtn = document.querySelector("#localPackList .local-pack-btn");
+        return {
+          pillBg: getComputedStyle(pill).backgroundColor,
+          btnBg: getComputedStyle(installBtn).backgroundColor,
+          pillBorder: getComputedStyle(pill).borderTopColor,
+          btnBorder: getComputedStyle(installBtn).borderTopColor
+        };
+      })()`
+    );
+    assert.notEqual(darkPackAudit.btnBg, darkPackAudit.pillBg);
+    assert.notEqual(darkPackAudit.btnBorder, darkPackAudit.pillBorder);
+    await command(
+      "Emulation.setEmulatedMedia",
+      { features: [{ name: "prefers-color-scheme", value: "light" }] },
+      settings
+    );
+    await until(() => evaluate(settings, 'document.documentElement.dataset.theme === "light"'));
+
+    // 验证搜索框清空按钮与阿拉伯语 <bdi> RTL 方向隔离
+    assert.equal(await evaluate(settings, 'document.getElementById("localPackSearchClear").hidden'), true);
+    await evaluate(
+      settings,
+      `(() => {
+        const input = document.getElementById("localPackSearch");
+        input.value = "العربية";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        return true;
+      })()`
+    );
+    const searchAudit = await evaluate(
+      settings,
+      `(() => {
+        const bdi = document.querySelector('#localPackList .local-pack-row[data-pack-code="ar"] .local-pack-meta bdi');
+        return {
+          clearHidden: document.getElementById("localPackSearchClear").hidden,
+          clearLabel: document.getElementById("localPackSearchClear").getAttribute("aria-label"),
+          bdiText: bdi ? bdi.textContent : null
+        };
+      })()`
+    );
+    assert.equal(searchAudit.clearHidden, false);
+    assert.equal(searchAudit.clearLabel, "清空搜索");
+    assert.equal(searchAudit.bdiText, "العربية");
+
+    await evaluate(settings, 'document.getElementById("localPackSearchClear").click(); true');
+    const afterClear = await evaluate(
+      settings,
+      `({
+        value: document.getElementById("localPackSearch").value,
+        clearHidden: document.getElementById("localPackSearchClear").hidden,
+        focused: document.activeElement?.id,
+        rowCount: document.querySelectorAll("#localPackList .local-pack-row").length
+      })`
+    );
+    assert.deepEqual(afterClear, {
+      value: "",
+      clearHidden: true,
+      focused: "localPackSearch",
+      rowCount: 6
+    });
+
+    // 验证安装进度、成功完成与失败重试未回归
+    await evaluate(
+      settings,
+      `(() => {
+        globalThis.__extFailNext.set("fr", true);
+        document.querySelector('#localPackList .local-pack-row[data-pack-code="fr"] .local-pack-btn').click();
+        return true;
+      })()`
+    );
+    await until(() =>
+      evaluate(settings, 'document.querySelector(\'#localPackList .local-pack-row[data-pack-code="fr"] .local-pack-btn\')?.textContent === "重试"')
+    );
+    await evaluate(
+      settings,
+      `(() => {
+        document.querySelector('#localPackList .local-pack-row[data-pack-code="fr"] .local-pack-btn').click();
+        return true;
+      })()`
+    );
+    await until(() => evaluate(settings, 'globalThis.__extPending.has("fr")'));
+    await evaluate(settings, 'globalThis.__extPending.get("fr").progress(50, 100); true');
+    await until(() =>
+      evaluate(settings, 'document.querySelector(\'#localPackList .local-pack-row[data-pack-code="fr"] .local-pack-btn\')?.textContent === "下载中 50%"')
+    );
+    await evaluate(settings, 'globalThis.__extPending.get("fr").finish(); true');
+    await until(() =>
+      evaluate(settings, 'Boolean(document.querySelector(\'#localInstalledPills .local-pack-pill[data-pack-code="fr"]\'))')
+    );
+
+    // 验证四语切换（zh-CN / en / ja / ko）无 ↗ 残留且清空按钮 aria-label 正确更新
+    for (const [lang, expectedClear] of [
+      ["en", "Clear search"],
+      ["ja", "検索をクリア"],
+      ["ko", "검색 지우기"],
+      ["zh-CN", "清空搜索"]
+    ]) {
+      await evaluate(worker, `chrome.storage.local.set({ uiLanguage: ${JSON.stringify(lang)} })`);
+      await until(() =>
+        evaluate(
+          settings,
+          `document.documentElement.lang === ${JSON.stringify(lang)} && document.getElementById("localPackSearchClear")?.getAttribute("aria-label") === ${JSON.stringify(expectedClear)}`
+        )
+      );
+      assert.equal(
+        await evaluate(settings, 'document.getElementById("openChromeLanguagePacks").textContent.includes("↗")'),
+        false
+      );
+    }
     await command("Emulation.clearDeviceMetricsOverride", {}, settings);
 
     console.log("Extension settings coalescing, focus and native Chrome language-pack link passed");
@@ -2704,7 +2980,7 @@ async function main() {
       1
     );
 
-    // 验证 OPEN_LOCAL_RESOURCES 置顶 + 全局目标语言(ko)靠前，且默认仅展示 8 项并显示展开按钮。
+    // 验证 OPEN_LOCAL_RESOURCES 置顶 + 全局目标语言(ko)靠前，且默认仅展示 6 项并显示展开按钮。
     assert.equal((await open([["de", "ko"]])).ok, true);
     await until(() =>
       get('document.querySelector("#localPackList .local-pack-row")?.dataset.packCode === "de"')
@@ -2715,7 +2991,7 @@ async function main() {
       toggleHidden: document.getElementById("localPackToggleRow").hidden,
       toggleText: document.getElementById("localPackToggle").textContent
     })`);
-    assert.equal(folded.count, 8);
+    assert.equal(folded.count, 6);
     assert.equal(folded.codes[0], "de");
     assert.equal(folded.codes[1], "ko");
     assert.equal(folded.toggleHidden, false);
@@ -2731,7 +3007,7 @@ async function main() {
     await get('document.getElementById("localPackToggle").click(); true');
     assert.equal(
       await get('document.querySelectorAll("#localPackList .local-pack-row").length'),
-      8
+      6
     );
 
     // 5. 搜索过滤：按界面语言名、原语名 Français、语言代码 zh-TW 及无匹配空态。

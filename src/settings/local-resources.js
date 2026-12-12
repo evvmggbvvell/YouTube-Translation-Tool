@@ -3,7 +3,7 @@
   const local = YTT.LocalTranslator;
   const t = YTT.UILanguage.text;
   const openType = YTT.Messages.OPEN_LOCAL_RESOURCES;
-  const DEFAULT_VISIBLE_LIMIT = 8;
+  const DEFAULT_VISIBLE_LIMIT = 6;
 
   // 常见语种优先顺序与原语名称（均以英语 en 为中转，不包含 en 本身）。
   const LANGUAGE_METADATA = Object.freeze({
@@ -137,6 +137,7 @@
     const unsupportedNotice = document.getElementById("localUnsupportedNotice");
     const addSection = document.getElementById("localAddSection");
     const searchInput = document.getElementById("localPackSearch");
+    const searchClearBtn = document.getElementById("localPackSearchClear");
     const listContainer = document.getElementById("localPackList");
     const toggleRow = document.getElementById("localPackToggleRow");
     const toggleButton = document.getElementById("localPackToggle");
@@ -589,7 +590,10 @@
       }
       pillsContainer.replaceChildren(pillsFragment);
 
-      // 2. 渲染下方未安装单语言列表（支持搜索、8 项折叠与展开全部）
+      // 2. 渲染下方未安装单语言列表（支持搜索、6 项折叠与展开全部）
+      if (searchClearBtn) {
+        searchClearBtn.hidden = !searchInput.value;
+      }
       const query = searchQuery.trim().toLowerCase();
       const uninstalled = orderedUninstalledEntries();
       const filtered = query
@@ -632,15 +636,16 @@
           nameEl.textContent = primaryName;
 
           const autonym = autonymFor(entry.code);
-          const metaParts = [];
-          if (autonym && autonym.toLowerCase() !== primaryName.toLowerCase()) {
-            metaParts.push(autonym);
-          }
-          metaParts.push(entry.code);
-          const metaEl = document.createElement("bdi");
+          const metaEl = document.createElement("span");
           metaEl.className = "local-pack-meta";
           metaEl.dir = "ltr";
-          metaEl.textContent = metaParts.join(" · ");
+          if (autonym && autonym.toLowerCase() !== primaryName.toLowerCase()) {
+            const autonymEl = document.createElement("bdi");
+            autonymEl.textContent = autonym;
+            metaEl.append(autonymEl, document.createTextNode(` · ${entry.code}`));
+          } else {
+            metaEl.textContent = entry.code;
+          }
 
           nameLine.append(nameEl, metaEl);
           info.append(nameLine);
@@ -708,6 +713,13 @@
     searchInput.addEventListener("input", () => {
       searchQuery = searchInput.value;
       render();
+    });
+
+    searchClearBtn?.addEventListener("click", () => {
+      searchInput.value = "";
+      searchQuery = "";
+      render();
+      searchInput.focus();
     });
 
     toggleButton.addEventListener("click", () => {

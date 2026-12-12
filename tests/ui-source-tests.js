@@ -1370,6 +1370,7 @@ assert(
     "localUnsupportedNotice",
     "localAddSection",
     "localPackSearch",
+    "localPackSearchClear",
     "localPackList",
     "localPackToggleRow",
     "localPackToggle"
@@ -1420,6 +1421,7 @@ assert(
     "localPacks.englishBuiltIn",
     "localPacks.addTitle",
     "localPacks.searchPlaceholder",
+    "localPacks.clearSearch",
     "localPacks.install",
     "localPacks.downloadingPercent",
     "localPacks.preparing",
@@ -1438,6 +1440,43 @@ assert(
       assert(typeof value === "string" && value.trim().length > 0, `missing ${key} in ${lang}`);
     }
   }
+  for (const lang of localeCodes) {
+    assert(
+      !/↗/.test(localeBundles[lang]["localPacks.uninstallManage"]),
+      `localPacks.uninstallManage should not contain unicode arrow in ${lang}`
+    );
+  }
+  for (const providerId of ["localProvider", "deepSeekProvider", "geminiProvider"]) {
+    const summaryBlock = settingsHtml.split(`id="${providerId}"`)[1].split("</summary>")[0];
+    assert(
+      summaryBlock.includes('class="provider-chevron"'),
+      `#${providerId} summary must include .provider-chevron SVG`
+    );
+  }
+  assert(
+    settingsCss.includes(".settings-page .provider-item > summary::-webkit-details-marker") &&
+      settingsCss.includes("list-style: none;") &&
+      settingsCss.includes(".settings-page .provider-item[open] > summary .provider-chevron"),
+    "settings.css must hide native details marker and rotate .provider-chevron under .settings-page"
+  );
+  const uninstallBtnHtml = localProviderHtml
+    .split('id="openChromeLanguagePacks"')[1]
+    .split("</button>")[0];
+  assert(
+    uninstallBtnHtml.includes('class="local-uninstall-icon"') && !uninstallBtnHtml.includes("↗"),
+    "#openChromeLanguagePacks must use inline .local-uninstall-icon SVG without unicode arrow"
+  );
+  assert(
+    localResourcesJs.includes("const DEFAULT_VISIBLE_LIMIT = 6;") &&
+      localResourcesJs.includes('createElement("bdi")'),
+    "local-resources.js must fold at 6 items by default and isolate autonyms with <bdi>"
+  );
+  assert(
+    settingsCss.includes(".settings-page .local-pack-search-clear") &&
+      settingsCss.includes(".settings-page .local-pack-toggle-btn") &&
+      settingsCss.includes(":root[data-theme=\"dark\"] .settings-page .local-pack-btn"),
+    "settings.css must scope search clear, flush toggle, and dark/light install button styles under .settings-page"
+  );
 
   console.log("UI source tests passed");
 })().catch((error) => {

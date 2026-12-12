@@ -320,6 +320,18 @@
                     <span data-i18n="subtitle.chromeOnDevice">Chrome 本地翻译</span>
                     <span id="localProviderStatus" class="setting-desc" role="status"></span>
                   </span>
+                  <svg
+                    class="provider-chevron"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 4l4 4-4 4"></path>
+                  </svg>
                 </summary>
                 <div id="localResources" class="local-resources">
                   <div class="local-packs-section local-packs-installed-section">
@@ -336,9 +348,22 @@
                         id="openChromeLanguagePacks"
                         class="btn-ghost local-uninstall-btn"
                         type="button"
-                        data-i18n="localPacks.uninstallManage"
                       >
-                        卸载管理 ↗
+                        <span data-i18n="localPacks.uninstallManage">卸载管理</span>
+                        <svg
+                          class="local-uninstall-icon"
+                          viewBox="0 0 16 16"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.5"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M6.5 3.5H3.5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3"></path>
+                          <path d="M9.5 2.5h4v4"></path>
+                          <path d="M7.5 8.5l6-6"></path>
+                        </svg>
                       </button>
                     </div>
                     <p
@@ -362,17 +387,38 @@
                     <span class="local-packs-title" data-i18n="localPacks.addTitle"
                       >添加语言包</span
                     >
-                    <input
-                      id="localPackSearch"
-                      class="local-pack-search"
-                      type="search"
-                      autocomplete="off"
-                      spellcheck="false"
-                      data-i18n-placeholder="localPacks.searchPlaceholder"
-                      data-i18n-aria-label="localPacks.searchPlaceholder"
-                      placeholder="搜索语言名称或代码…"
-                      aria-label="搜索语言名称或代码…"
-                    />
+                    <div class="local-pack-search-wrap">
+                      <input
+                        id="localPackSearch"
+                        class="local-pack-search"
+                        type="search"
+                        autocomplete="off"
+                        spellcheck="false"
+                        data-i18n-placeholder="localPacks.searchPlaceholder"
+                        data-i18n-aria-label="localPacks.searchPlaceholder"
+                        placeholder="搜索语言名称或代码…"
+                        aria-label="搜索语言名称或代码…"
+                      />
+                      <button
+                        id="localPackSearchClear"
+                        class="local-pack-search-clear"
+                        type="button"
+                        data-i18n-aria-label="localPacks.clearSearch"
+                        aria-label="清空搜索"
+                        hidden
+                      >
+                        <svg
+                          viewBox="0 0 16 16"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.5"
+                          stroke-linecap="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M4.5 4.5l7 7M11.5 4.5l-7 7"></path>
+                        </svg>
+                      </button>
+                    </div>
                     <div id="localPackList" class="local-pack-list"></div>
                     <div id="localPackToggleRow" class="local-pack-toggle-row" hidden>
                       <button
@@ -390,6 +436,18 @@
                     <span>DeepSeek</span>
                     <span id="keyStatus" class="setting-desc" role="status"></span>
                   </span>
+                  <svg
+                    class="provider-chevron"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 4l4 4-4 4"></path>
+                  </svg>
                 </summary>
                 <div class="setting-list">
                   <div class="setting-row is-stacked">
@@ -432,6 +490,18 @@
                     <span>Google Gemini</span>
                     <span id="geminiKeyStatus" class="setting-desc" role="status"></span>
                   </span>
+                  <svg
+                    class="provider-chevron"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 4l4 4-4 4"></path>
+                  </svg>
                 </summary>
                 <div class="setting-list">
                   <div class="setting-row is-stacked">

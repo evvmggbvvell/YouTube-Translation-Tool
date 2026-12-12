@@ -631,20 +631,52 @@ html:has(.settings-page) {
   outline-offset: 2px;
 }
 
-.provider-item summary {
+.settings-page .provider-item > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   cursor: pointer;
   padding-block: 12px;
   font-size: 14px;
 }
 
-.provider-heading {
-  display: inline-flex;
+.settings-page .provider-item > summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-page .provider-heading {
+  display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
   gap: 4px 12px;
-  width: calc(100% - 24px);
-  vertical-align: top;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.settings-page .provider-chevron {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  color: var(--muted);
+  transform: rotate(0deg);
+  transition: transform 160ms ease, color 160ms ease;
+}
+
+.settings-page .provider-item > summary:hover .provider-chevron {
+  color: var(--ink);
+}
+
+.settings-page .provider-item[open] > summary .provider-chevron {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-page .provider-chevron {
+    transition: none;
+  }
 }
 
 .provider-item > .setting-list {
@@ -1628,11 +1660,20 @@ html:has(.settings-page) {
   line-height: 1.4;
 }
 
-.local-uninstall-btn {
+.settings-page .local-uninstall-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 3px 8px;
   font-size: 12.5px;
   flex: 0 0 auto;
   white-space: nowrap;
+}
+
+.settings-page .local-uninstall-icon {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
 }
 
 .local-pack-pills {
@@ -1667,11 +1708,18 @@ html:has(.settings-page) {
   line-height: 1.55;
 }
 
-.local-pack-search {
+.settings-page .local-pack-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.settings-page .local-pack-search {
   width: 100%;
   box-sizing: border-box;
   min-height: 32px;
-  padding: 5px 10px;
+  padding-block: 5px;
+  padding-inline: 10px 32px;
   border: 1px solid var(--edge);
   border-radius: var(--settings-radius);
   background: var(--settings-input-bg);
@@ -1680,8 +1728,43 @@ html:has(.settings-page) {
   font-size: 13px;
 }
 
-.local-pack-search::placeholder {
+.settings-page .local-pack-search::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.settings-page .local-pack-search::placeholder {
   color: var(--muted);
+}
+
+.settings-page .local-pack-search-clear {
+  position: absolute;
+  inset-inline-end: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.settings-page .local-pack-search-clear[hidden] {
+  display: none;
+}
+
+.settings-page .local-pack-search-clear:hover {
+  color: var(--ink);
+  background: var(--settings-control-bg);
+}
+
+.settings-page .local-pack-search-clear svg {
+  width: 13px;
+  height: 13px;
 }
 
 .local-pack-list {
@@ -1690,13 +1773,14 @@ html:has(.settings-page) {
   min-width: 0;
 }
 
-.local-pack-row {
+.settings-page .local-pack-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 40px;
-  padding: 9px 0;
+  box-sizing: border-box;
+  min-height: 42px;
+  padding: 5px 0;
 }
 
 .local-pack-row + .local-pack-row {
@@ -1778,9 +1862,28 @@ html:has(.settings-page) {
   line-height: 1.4;
 }
 
-.local-pack-btn {
+.settings-page .local-pack-btn {
   flex: 0 0 auto;
   font-variant-numeric: tabular-nums;
+  background: var(--settings-input-bg);
+  border-color: rgba(24, 24, 27, 0.14);
+  box-shadow: 0 1px 1px rgba(24, 24, 27, 0.04);
+}
+
+.settings-page .local-pack-btn:hover:not(:disabled) {
+  background: #f4f4f5;
+  border-color: rgba(24, 24, 27, 0.24);
+}
+
+:root[data-theme="dark"] .settings-page .local-pack-btn {
+  background: #3e3e44;
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .settings-page .local-pack-btn:hover:not(:disabled) {
+  background: #494950;
+  border-color: rgba(255, 255, 255, 0.3);
 }
 
 .local-pack-empty {
@@ -1793,7 +1896,8 @@ html:has(.settings-page) {
   padding-top: 2px;
 }
 
-.local-pack-toggle-btn {
-  padding: 4px 8px;
+.settings-page .local-pack-toggle-btn {
+  padding-block: 6px;
+  padding-inline: 0 8px;
   font-size: 12.5px;
 }
