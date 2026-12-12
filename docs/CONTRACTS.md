@@ -202,6 +202,8 @@
 
 ### 悬浮翻译按钮
 
+- 单次点击按有效任务汇总。正常仅显示正在翻译、翻译完成，内部保留统计。评论已有译文计为成功，混合结果返回 partial。失败优先于空结果，保留已成功内容并仅提示一条必要原因。全部无需翻译、无候选和需展开或滚动分别反馈。导航后丢弃旧回调，切换界面语言不重启翻译或延长提示期限。
+
 - 独立设置页在 `chrome.storage.local` 保存布尔键 `autoDimPageTranslationButton`，只有显式存为 `true` 才启用。Worker 通过现有 `SETTINGS_UPDATED` 通知失效，按钮读取 `GET_RUNTIME_SETTINGS` 响应中的 `settings.autoDimPageTranslationButton`。
 - [按钮脚本](../src/content/page-translation-button.js) 管理同一封闭 Shadow DOM 实例及淡化计时。禁用时保持 100% 不透明；启用后，在按钮可见且结束悬停、拖动、翻译和反馈显示的 8 秒后过渡至 35%。主题和设置更新复用当前实例与位置。离开文档时释放观察器、监听器和计时器，浏览器从往返缓存恢复页面时重新读取设置。
 - 实时直播与普通观看页共用挂载在 `document.documentElement` 下的悬浮按钮及位置。页面翻译分发沿用当前路由和候选筛选，聊天接收翻译由聊天室独立控制。

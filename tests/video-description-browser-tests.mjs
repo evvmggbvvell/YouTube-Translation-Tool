@@ -822,13 +822,13 @@ export async function testVideoDescription({
     )
   );
   assert.equal(await read(`${full}.textContent`), "");
-  assert.equal(await feedbackContains("视频简介翻译完成"), false);
+  assert.equal(await feedbackContains("翻译完成"), false);
   await until(
     () =>
       read(`${preview}.textContent.startsWith("译 Opening notes") && ${toggle}?.hidden === false`),
     10000
   );
-  await until(() => feedbackContains("视频简介翻译完成"));
+  await until(() => feedbackContains("翻译完成"));
   const afterCanonical = await readWorker("longDescCalls.length");
   const batches = await readWorker(`longDescCalls.slice(${beforeCanonical})`);
   const submittedParts = batches.flat();
@@ -1208,7 +1208,7 @@ export async function testVideoDescription({
   await expand();
   await click(collapse);
   await until(() => feedbackContains("暂时无法显示简介译文"));
-  assert.equal(await feedbackContains("视频简介翻译完成"), false);
+  assert.equal(await feedbackContains("翻译完成"), false);
   assert.equal(await read(`${preview}.textContent`), "Unrelated first mount");
   await read(`${preview}.textContent = "Detailed episode opens…"; true`);
   await until(() => read(`${preview}.textContent.startsWith("译 Detailed episode opens")`));
@@ -1218,7 +1218,7 @@ export async function testVideoDescription({
   );
   assert.equal(await readWorker("longDescCalls.length"), afterLegacySeed + 1);
   await floating();
-  await until(() => feedbackContains("视频简介已翻译"));
+  await until(() => feedbackContains("翻译完成"));
   await read(`${full}.textContent = "Mismatched expanded author body"; true`);
   await until(() => read(`${toggle}.hidden === true`));
   await floating();
@@ -1238,8 +1238,8 @@ export async function testVideoDescription({
   await until(() =>
     read(`${preview}.textContent.startsWith("译 Opening notes") && ${toggle}?.hidden === false`)
   );
-  await until(() => feedbackContains("简介预览已翻译"));
-  assert.equal(await feedbackContains("视频简介翻译完成"), false);
+  await until(() => feedbackContains("展开简介后自动翻译"));
+  assert.equal(await feedbackContains("翻译完成"), false);
   const beforeFallbackHover = await readWorker("longDescCalls.length");
   await read(`${preview}.textContent = "Unrelated temporary preview"; true`);
   await delay(60);
@@ -1264,7 +1264,7 @@ export async function testVideoDescription({
   assert.match(await read(`${full}.textContent`), /^Opening notes/);
   assert.doesNotMatch(await read(`${full}.textContent`), /译 Section 21:/);
   assert.equal(await read(`${toggle}.textContent`), "显示简介译文");
-  await until(() => feedbackContains("视频简介翻译完成"));
+  await until(() => feedbackContains("翻译完成"));
   const callsAfterMidToggle = await readWorker("longDescCalls.length");
   assert.ok(callsAfterMidToggle > callsDuringMidToggle);
   // Switching back to translation reuses completed full translation with zero new API calls.
@@ -1288,7 +1288,7 @@ export async function testVideoDescription({
   await expand();
   await until(() => readWorker("sharedTranslationRequests.pending().active === 0"), 10000);
   await until(() => read(`${toggle}.hidden === true && ${full}.textContent.startsWith("Opening notes")`));
-  await until(() => feedbackContains("视频简介翻译失败"));
+  await until(() => feedbackContains("翻译失败"));
   assert.equal(await read(`${collapse}.hidden`), false);
   // Observer must converge with zero retry loops after failure.
   await read(`(() => {
@@ -1320,7 +1320,7 @@ export async function testVideoDescription({
   await readWorker("longDescDelayMs = 250; longDescFailFull = true; true");
   await visitDescription("fixture0097", longFullContent);
   await floating();
-  await until(() => feedbackContains("简介预览已翻译"));
+  await until(() => feedbackContains("展开简介后自动翻译"));
   const beforeDelayedNavigation = await readWorker("longDescCalls.length");
   await expand();
   await until(() => readWorker(`longDescCalls.length > ${beforeDelayedNavigation}`));
@@ -1346,9 +1346,11 @@ export async function testVideoDescription({
   `
   );
   await floating();
-  await until(() => feedbackContains("视频简介无需翻译"));
+  // 简介只有时间戳，无需翻译，其他场景成功时显示统一完成提示。
+  await until(() => feedbackContains("翻译完成"));
+  assert.equal(await (await readIsolated())("YTT.VideoDescriptionTranslation.translateLoaded()"), "unchanged");
   await until(() => readWorker("sharedTranslationRequests.pending().active === 0"));
-  assert.equal(await feedbackContains("视频简介翻译失败"), false);
+  assert.equal(await feedbackContains("翻译失败"), false);
   assert.equal(await readWorker("longDescCalls.length"), beforeDelayedNavigation + 1);
   await readWorker('(async () => { await updateApiKey(""); await clearTranslationCache(); globalThis.fetch = descriptionOriginalFetch2; return true; })()');
   console.log(

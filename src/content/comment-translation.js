@@ -740,6 +740,7 @@
   function collectJobs(candidates, limit, batch) {
     let added = 0;
     let failed = false;
+    let existing = false;
     const results = new Set();
     for (const body of candidates) {
       const owner = body.closest(commentSelector);
@@ -763,6 +764,7 @@
         if (!current) {
           mount(body, owner, id, original, cached);
         }
+        existing ||= cached.phase === "done";
         failed ||= cached.phase === "error";
         if (cached.phase === "pending") {
           results.add(cached.result);
@@ -796,7 +798,7 @@
     if (added) {
       setTimeout(pump, 0);
     }
-    return { failed, results };
+    return { failed, existing, results };
   }
 
   function cancelJob(job) {
@@ -853,7 +855,7 @@
       failed += Number(job.phase === "error");
     }
     if (translated + failed === batch.limit) {
-      stopShortsBatch(failed ? "error" : "done");
+      stopShortsBatch(failed ? (translated ? "partial" : "error") : "done");
       return;
     }
     batch.report({
@@ -962,15 +964,16 @@
     if (!settings) {
       return "error";
     }
-    const { failed, results } = collectJobs(candidates, settings.commentBatchSize);
+    const { failed, existing, results } = collectJobs(candidates, settings.commentBatchSize);
     const phases = await Promise.all(results);
     if (requestedRoute !== route) {
       return;
     }
+    const success = existing || phases.includes("done");
     if (failed || phases.includes("error")) {
-      return "error";
+      return success ? "partial" : "error";
     }
-    return phases.includes("done") ? "done" : "empty";
+    return success ? "done" : "empty";
   }
 
   YTT.CommentTranslation = {

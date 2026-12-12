@@ -376,32 +376,58 @@
     setHovered(button.matches(":hover"));
   }
 
-  const watchDescriptionLabels = {
-    done: "description.videoDescriptionTranslated",
-    existing: "description.videoDescriptionAlreadyTranslated",
-    unchanged: "description.videoDescriptionNeedsNoTranslation",
-    partial: "description.descriptionPreviewTranslated",
-    waiting: "description.expandDescriptionTranslate",
-    unpresentable: "description.descriptionTranslationTemporarilyUnavailableDisplay",
-    error: "description.couldNotTranslateVideoDescription"
-  };
-
-  function watchDescriptionFeedback(outcome, click) {
-    const key = Object.hasOwn(watchDescriptionLabels, outcome)
-      ? watchDescriptionLabels[outcome]
-      : null;
-    const silent = outcome === "no-candidate" || !outcome;
-    const kind = silent ? "none" : key && outcome !== "error" ? outcome : "failed";
-    YTT.VideoDescriptionTranslation.recordDiagnosticFeedback(click, kind);
-    if (kind !== "none") {
-      return key
-        ? { key }
-        : descriptionErrorFeedback(outcome, "description.couldNotTranslateVideoDescription");
+  function summarize(run, outcome) {
+    const { success, failed, unchanged, errorCode, action } = run;
+    const descriptionDone = ["done", "existing"].includes(outcome);
+    const descriptionFailed =
+      outcome &&
+      !descriptionDone &&
+      !["partial", "waiting", "unchanged", "no-candidate", "cancelled", "unpresentable"].includes(
+        outcome
+      );
+    if (run.watch) {
+      const kind =
+        !outcome || outcome === "no-candidate" ? "none" : descriptionFailed ? "failed" : outcome;
+      YTT.VideoDescriptionTranslation.recordDiagnosticFeedback(run.click, kind);
     }
-  }
-
-  function descriptionErrorFeedback(outcome, key) {
-    return YTT.Utils.localTranslationError(outcome, uiLanguage) ? { errorCode: outcome } : { key };
+    if (failed || descriptionFailed || outcome === "unpresentable") {
+      const code = [outcome, errorCode].find(
+        (value) => value && YTT.Utils.localTranslationError(value, uiLanguage)
+      );
+      const partial = success || descriptionDone || outcome === "partial";
+      const messages = partial ? [{ key: "pageTranslation.result.partial" }] : [];
+      if (code) {
+        messages.push({ errorCode: code });
+      } else if (outcome === "unpresentable") {
+        messages.push({ key: "description.descriptionTranslationTemporarilyUnavailableDisplay" });
+      } else if (!partial) {
+        messages.push({ key: "common.error.translationFailedRetry" });
+      }
+      return messages;
+    }
+    if (outcome === "waiting" || outcome === "partial") {
+      return [
+        {
+          key: run.watch
+            ? "description.expandDescriptionTranslate"
+            : "pageTranslation.shortsDescription.expandToTranslate"
+        }
+      ];
+    }
+    if (success || descriptionDone) {
+      return [{ key: "common.status.translationComplete" }];
+    }
+    if (action) {
+      return [{ key: action }];
+    }
+    return [
+      {
+        key:
+          unchanged || outcome === "unchanged"
+            ? "pageTranslation.result.unneeded"
+            : "pageTranslation.result.empty"
+      }
+    ];
   }
 
   async function translatePage() {
@@ -411,27 +437,20 @@
     const run = {};
     translationRun = run;
     latestTranslationRun = run;
-    showFeedback([{ key: "common.status.translating" }], true);
+    showFeedback([{ key: "pageTranslation.result.running" }], true);
 
-    const commentProgress = ({ translated, failed, pending, limit }) => {
+    const commentProgress = ({ translated, failed, pending }) => {
       if (translationRun !== run) {
         return;
       }
-      const key = pending
-        ? failed
-          ? "pageTranslation.progress.translatingWithFailures"
-          : "pageTranslation.progress.translating"
-        : failed
-          ? "pageTranslation.progress.scrollForMoreWithFailures"
-          : "pageTranslation.progress.scrollForMore";
-      const values = [translated, limit, failed];
-      const previous = feedbackMessages?.[0];
-      if (
-        previous?.key !== key ||
-        values.some((value, index) => value !== previous.values[index])
-      ) {
-        showFeedback([{ key, values }], true);
+      const key = pending ? "pageTranslation.result.running" : "pageTranslation.result.scroll";
+      const messages = [{ key }];
+      if (!pending && failed) {
+        messages.unshift({
+          key: translated ? "pageTranslation.result.partial" : "common.error.translationFailedRetry"
+        });
       }
+      showFeedback(messages, true);
     };
 
     const page = YTT.TitleDetector.route()?.pageType;
@@ -448,9 +467,8 @@
         run.descriptionOutcome = outcome;
         return;
       }
-      const message = watchDescriptionFeedback(outcome, descriptionClick);
-      if (message) {
-        showFeedback([message]);
+      if (outcome && outcome !== "cancelled" && outcome !== "no-candidate") {
+        showFeedback(summarize(run, outcome));
       }
     };
     const hasComments =
@@ -511,179 +529,59 @@
       hideFeedback();
       return;
     }
-    const messages = [];
-    const add = (key, ...values) => messages.push({ key, values });
-    const addFailure = (summary, key) => {
-      if (summary.errorCode) {
-        messages.push({ errorCode: summary.errorCode });
-      } else {
-        add(key, summary.failed);
+    run.watch = page === "watch";
+    run.click = descriptionClick;
+    for (const result of [
+      titles,
+      posts,
+      searchChannels,
+      searchChannelDescriptions,
+      searchDescriptions,
+      playlistDescriptions
+    ]) {
+      const summary = result.value;
+      if (
+        result.status === "rejected" ||
+        summary?.failed ||
+        summary?.invalid ||
+        summary?.unresolved
+      ) {
+        run.failed = true;
+        if (summary?.errorCode && YTT.Utils.localTranslationError(summary.errorCode, uiLanguage)) {
+          run.errorCode ||= summary.errorCode;
+        }
       }
-    };
-    if (titles.status === "rejected") {
-      add("pageTranslation.titles.failed");
-    } else if (titles.value) {
-      const {
-        detected,
-        applied,
-        unchanged,
-        invalid,
-        cached,
-        skipped,
-        deferred,
-        filtered,
-        unresolved,
-        failed,
-        existing
-      } = titles.value;
-      const allExisting =
-        existing === detected &&
-        !applied &&
-        !cached &&
-        !unchanged &&
-        !invalid &&
-        !deferred &&
-        !filtered &&
-        !unresolved &&
-        !failed;
-      if (!detected) {
-        add("pageTranslation.titles.empty");
-      } else if (allExisting) {
-        add("pageTranslation.titles.alreadyTranslated");
+      if (summary?.applied || summary?.cached || summary?.existing) {
+        run.success = true;
       }
-      if (applied) {
-        add("pageTranslation.titles.translatedCount", applied);
-      }
-      if (cached) {
-        add("pageTranslation.titles.cachedCount", cached);
-      }
-      if (unchanged) {
-        add("pageTranslation.titles.unchangedCount", unchanged);
-      }
-      if (invalid) {
-        add("pageTranslation.titles.invalidCount", invalid);
-      }
-      if (filtered) {
-        add("pageTranslation.titles.filteredCount", filtered);
-      }
-      if (unresolved) {
-        add("pageTranslation.titles.unresolvedCount", unresolved);
-      }
-      if (skipped && !allExisting) {
-        add("pageTranslation.titles.skippedCount", skipped);
-      }
-      if (deferred) {
-        add("pageTranslation.titles.deferredCount", deferred);
-      }
-      if (failed) {
-        addFailure(titles.value, "pageTranslation.titles.failedCount");
+      if (summary?.unchanged) {
+        run.unchanged = true;
       }
     }
-    if (page === "watch") {
-      const outcome =
-        run.descriptionOutcome ?? (description.status === "rejected" ? "error" : description.value);
-      const message = watchDescriptionFeedback(outcome, descriptionClick);
-      if (message) {
-        messages.push(message);
-      }
-    } else if (description.status === "rejected" || description.value === "error") {
-      add("pageTranslation.shortsDescription.failed");
-    } else if (description.value === "done") {
-      add("pageTranslation.shortsDescription.translated");
-    } else if (description.value === "waiting") {
-      add("pageTranslation.shortsDescription.expandToTranslate");
-    } else if (description.value === "existing") {
-      if (!isShorts || comments.value === "panel-closed") {
-        add("pageTranslation.shortsDescription.alreadyTranslated");
-      }
-    } else if (description.value === "unchanged") {
-      if (!isShorts || comments.value === "panel-closed") {
-        add("pageTranslation.shortsDescription.unchanged");
-      }
-    } else if (description.value) {
-      messages.push(
-        descriptionErrorFeedback(description.value, "pageTranslation.shortsDescription.failed")
-      );
+    const comment = comments.value;
+    if (comments.status === "rejected" || comment === "error" || comment === "partial") {
+      run.failed = true;
     }
-    if (posts.status === "rejected") {
-      add("pageTranslation.posts.failed");
-    } else if (posts.value) {
-      const { applied, failed } = posts.value;
-      if (applied) {
-        add("pageTranslation.posts.processedCount", applied);
-      }
-      if (failed) {
-        addFailure(posts.value, "pageTranslation.posts.failedCount");
-      }
-      if (!applied && !failed && !hasComments && community) {
-        add("pageTranslation.posts.empty");
-      }
+    if (comment === "done" || comment === "partial") {
+      run.success = true;
     }
-    if (comments.status === "rejected" || comments.value === "error") {
-      add("pageTranslation.comments.failed");
-    } else if (comments.value === "done") {
-      add("pageTranslation.comments.translated");
-    } else if (comments.value === "panel-closed") {
-      if (!isShorts || (description.status === "fulfilled" && description.value === undefined)) {
-        add("pageTranslation.comments.openShortsPanel");
-      }
-    } else if (comments.value === "unsupported") {
-      add("pageTranslation.comments.unsupportedPage");
-    } else if (comments.value === "empty" && !page && !community) {
-      add("pageTranslation.comments.empty");
+    if (comment === "panel-closed" && (!isShorts || description.value === undefined)) {
+      run.action = "pageTranslation.comments.openShortsPanel";
+    } else if (comment === "unsupported") {
+      run.action = "pageTranslation.comments.unsupportedPage";
     }
-    if (searchChannels.status === "rejected") {
-      add("pageTranslation.channelNames.failed");
-    } else if (searchChannels.value) {
-      const { applied, failed } = searchChannels.value;
-      if (applied) {
-        add("pageTranslation.channelNames.translatedCount", applied);
-      }
-      if (failed) {
-        addFailure(searchChannels.value, "pageTranslation.channelNames.failedCount");
-      }
-    }
-    if (searchChannelDescriptions.status === "rejected") {
-      add("pageTranslation.channelDescriptions.failed");
-    } else if (searchChannelDescriptions.value) {
-      const { applied, failed } = searchChannelDescriptions.value;
-      if (applied) {
-        add("pageTranslation.channelDescriptions.translatedCount", applied);
-      }
-      if (failed) {
-        addFailure(
-          searchChannelDescriptions.value,
-          "pageTranslation.channelDescriptions.failedCount"
-        );
-      }
-    }
-    if (searchDescriptions.status === "rejected") {
-      add("pageTranslation.descriptionPreviews.failed");
-    } else if (searchDescriptions.value) {
-      const { applied, failed } = searchDescriptions.value;
-      if (applied) {
-        add("pageTranslation.descriptionPreviews.translatedCount", applied);
-      }
-      if (failed) {
-        addFailure(searchDescriptions.value, "pageTranslation.descriptionPreviews.failedCount");
-      }
-    }
-    if (playlistDescriptions.status === "rejected") {
-      add("pageTranslation.playlistDescriptions.failed");
-    } else if (playlistDescriptions.value) {
-      const { applied, failed } = playlistDescriptions.value;
-      if (applied) {
-        add("pageTranslation.playlistDescriptions.translatedCount", applied);
-      }
-      if (failed) {
-        addFailure(playlistDescriptions.value, "pageTranslation.playlistDescriptions.failedCount");
-      }
-    }
-    if (messages.length) {
-      showFeedback(messages);
-    } else {
+    const outcome =
+      run.descriptionOutcome ?? (description.status === "rejected" ? "error" : description.value);
+    if (
+      (comment === "cancelled" || outcome === "cancelled") &&
+      !run.success &&
+      !run.failed &&
+      !["done", "existing", "unchanged"].includes(outcome)
+    ) {
       hideFeedback();
+      return;
     }
+    showFeedback(summarize(run, outcome));
   }
 
   function clearFeedback() {

@@ -1237,7 +1237,7 @@ assert(
   };
   clickFloating();
   reportComments({ translated: 1, failed: 2, pending: 1, limit: 20 });
-  assert.equal(status.textContent, "已翻译 1/20 · 2 条失败 · 正在翻译");
+  assert.equal(status.textContent, "正在翻译");
   localeChange("ja");
   await tick();
   localeChange("ja");
@@ -1248,9 +1248,9 @@ assert(
   await tick();
   assert.equal(floating.fetchCounts.ja, 1);
   assert.equal(trigger.title, "Translate titles and comments");
-  assert.equal(status.textContent, "Translated 1/20 · Failed: 2 · Translating");
+  assert.equal(status.textContent, "Translating");
   reportComments({ translated: 2, failed: 0, pending: 0, limit: 20 });
-  assert.equal(status.textContent, "Translated 2/20 · Scroll for more");
+  assert.equal(status.textContent, "Scroll for more");
   assert.deepEqual(translateCalls, ["titles", "comments", "description"]);
   finishTitles({
     detected: 9,
@@ -1265,12 +1265,14 @@ assert(
     failed: 1
   });
   await tick();
+  assert.equal(status.textContent, "Some content could not be translated");
+  finishDescription("LOCAL_LANGUAGE_PACK_REQUIRED");
   assert.equal(
     status.textContent,
-    "Titles translated: 1, From cache: 1, No translation needed: 1, Invalid responses to retry: 1, Skipped due to restrictions: 1, To retry: 1, Skipped: 1, Pending: 1, Title translations or updates failed: 1, Expand the description to translate it, Comments translated"
+    localeBundles.en["pageTranslation.result.partial"] +
+      localeBundles.en["pageTranslation.feedback.separator"] +
+      localeBundles.en["localTranslation.error.packRequired"]
   );
-  finishDescription("LOCAL_LANGUAGE_PACK_REQUIRED");
-  assert.equal(status.textContent, localeBundles.en["localTranslation.error.packRequired"]);
   const feedbackExpiry = [...timers.entries()].find(([, timer]) => timer.delay === 5000);
   localeChange("ja");
   await tick();
@@ -1278,7 +1280,12 @@ assert(
     trigger.title,
     localeBundles.ja["pageTranslation.action.translateTitlesAndComments"]
   );
-  assert.equal(status.textContent, localeBundles.ja["localTranslation.error.packRequired"]);
+  assert.equal(
+    status.textContent,
+    localeBundles.ja["pageTranslation.result.partial"] +
+      localeBundles.ja["pageTranslation.feedback.separator"] +
+      localeBundles.ja["localTranslation.error.packRequired"]
+  );
   assert.equal(timers.get(feedbackExpiry[0]), feedbackExpiry[1]);
   timers.delete(feedbackExpiry[0]);
   feedbackExpiry[1].fn();
@@ -1302,17 +1309,7 @@ assert(
         channelDescriptions: { applied: 1, failed: 1, errorCode: "LOCAL_TRANSLATION_BUSY" },
         previews: { applied: 1, failed: 1 }
       },
-      [
-        "No titles to translate",
-        "Posts processed: 1",
-        "Posts failed: 1",
-        "Channel names translated: 1",
-        "Channel names failed: 1",
-        "Channel descriptions translated: 1",
-        localeBundles.en["localTranslation.error.busy"],
-        "Description previews translated: 1",
-        "Description previews failed: 1"
-      ]
+      ["Some content could not be translated", localeBundles.en["localTranslation.error.busy"]]
     ],
     [
       "/playlist?list=test",
@@ -1320,20 +1317,16 @@ assert(
         titles: { detected: 1, existing: 1, skipped: 1 },
         playlists: { applied: 1, failed: 1 }
       },
-      [
-        "Loaded titles already translated",
-        "Playlist descriptions translated: 1",
-        "Playlist descriptions failed: 1"
-      ]
+      ["Some content could not be translated"]
     ],
-    ["/@test", { playlists: { applied: 2 } }, ["Playlist descriptions translated: 2"]],
-    ["/@test/posts", { posts: { applied: 0, failed: 0 } }, ["No new post translations"]],
-    ["/post/example", { comments: "error" }, ["Could not translate comments"]],
+    ["/@test", { playlists: { applied: 2 } }, ["Translation complete"]],
+    ["/@test/posts", { posts: { applied: 0, failed: 0 } }, ["Nothing to translate"]],
+    ["/post/example", { comments: "error" }, ["Translation failed. Try again."]],
     ["/shorts/fixture0001", { comments: "panel-closed" }, ["Open Shorts comments first"]],
     [
       "/shorts/fixture0001",
       { comments: "panel-closed", description: "existing" },
-      ["Video description already translated"]
+      ["Translation complete"]
     ],
     [
       "/shorts/fixture0001",
@@ -1341,7 +1334,12 @@ assert(
       ["Expand the description to translate it automatically"]
     ],
     ["/unknown", { comments: "unsupported" }, ["Translation is unavailable on this page"]],
-    ["/unknown", { comments: "empty" }, ["No new comment translations"]],
+    ["/unknown", { comments: "empty" }, ["Nothing to translate"]],
+    ["/", { titles: { cached: 2 } }, ["Translation complete"]],
+    ["/", { titles: { applied: 1, unchanged: 1 } }, ["Translation complete"]],
+    ["/", { titles: { unchanged: 2 } }, ["No translation needed"]],
+    ["/", { titles: { detected: 0 } }, ["Nothing to translate"]],
+    ["/post/example", { comments: "partial" }, ["Some content could not be translated"]],
     ["/shorts/fixture0001", { comments: "cancelled" }, []]
   ]) {
     navigate(route);

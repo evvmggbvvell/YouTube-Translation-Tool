@@ -1048,11 +1048,11 @@ async function testTwelveInterfaceLanguages({ page, worker, origin, targetId, re
     { type: "mouseReleased", x, y, button: "left", clickCount: 1 },
     page
   );
-  await expectFeedback("common.status.translating", "ar", "rtl");
+  await expectFeedback("pageTranslation.result.running", "ar", "rtl");
   await select("hi");
-  await expectFeedback("common.status.translating", "hi", "ltr");
+  await expectFeedback("pageTranslation.result.running", "hi", "ltr");
   await isolated("finishI18nTitle(); true");
-  await expectFeedback("pageTranslation.titles.translatedCount", "hi", "ltr", "2");
+  await expectFeedback("common.status.translationComplete", "hi", "ltr");
   assert.equal(await isolated("i18nMockRequests"), 1);
 
   await read(`window.dispatchEvent(new Event("yt-navigate-start"));
@@ -1168,27 +1168,23 @@ async function testFloatingButtonLanguage({ page, worker, read }) {
     return true;
   })()`);
   await click(afterDrag);
-  assert.equal((await expectFeedback("已翻译 1/20 · 正在翻译")).background, "rgb(36, 36, 36)");
+  assert.equal((await expectFeedback("正在翻译")).background, "rgb(36, 36, 36)");
   await changeLanguage("en");
   await expectLabel("Translate titles and comments");
-  await expectFeedback("Translated 1/20 · Translating");
+  await expectFeedback("Translating");
   await read('document.documentElement.setAttribute("dark", ""); true');
   await until(async () => (await buttonState()).background === "rgb(245, 245, 245)");
   await changeLanguage("ja");
   await expectLabel("タイトルとコメントを翻訳");
-  await expectFeedback("翻訳済み 1/20 · 翻訳中");
+  await expectFeedback("翻訳中");
   await changeLanguage("ko");
   await expectLabel("제목과 댓글 번역");
-  await expectFeedback("번역 1/20 · 번역 중");
+  await expectFeedback("번역 중");
   await isolated("floatingFixture.finish(); true");
-  await expectFeedback(
-    "제목 1개 번역 완료 · 캐시 사용 1개 · 동영상 설명을 번역했습니다 · 댓글 번역 완료"
-  );
+  await expectFeedback("번역 완료");
   await changeLanguage("en");
   await expectLabel("Translate titles and comments");
-  await expectFeedback(
-    "Titles translated: 1, From cache: 1, Video description translated, Comments translated"
-  );
+  await expectFeedback("Translation complete");
   assert.deepEqual(await isolated("floatingFixture.dispatches"), [
     { kind: "titles", includeErrorCode: true },
     { kind: "comments" },
@@ -1226,7 +1222,7 @@ async function testFloatingButtonLanguage({ page, worker, read }) {
   await click(afterDrag);
   await expectFeedback("Translating");
   await isolated("floatingFixture.finish(); true");
-  await expectFeedback("Titles translated: 1, From cache: 1");
+  await expectFeedback("Translation complete");
   assert.equal(await isolated("floatingFixture.dispatches.length"), 4);
   await command("Page.reload", {}, page);
   await until(() =>
@@ -1472,7 +1468,7 @@ async function testShortsComments(page, worker) {
   const nextPaint = () =>
     read("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
   const player = 'document.querySelector("#fixture-short-player")';
-  const waiting = (count) => `已翻译 ${count}/20 · 继续滚动可翻译更多`;
+  const waiting = "继续滚动可翻译更多";
   await command("DOM.enable", {}, page);
 
   async function click() {
@@ -1570,7 +1566,7 @@ async function testShortsComments(page, worker) {
     await updateList("");
     await setPanel(true);
     await click();
-    await expectFeedback(waiting(0));
+    await expectFeedback(waiting);
     assert.deepEqual(await requests(), []);
 
     const mainWithExpander = shortsComment("main", "Short main").replace(
@@ -1586,7 +1582,8 @@ async function testShortsComments(page, worker) {
       </ytd-comment-replies-renderer>
       ${shortsComment("foreign", "Previous video comment", "fixture0002")}
       <div style="height:240px"></div><div id="fixture-continuation"></div>`);
-    await expectFeedback(waiting(1));
+    await until(() => read(`${text("main")} === "翻訳 Short main"`));
+    await expectFeedback(waiting);
     assert.equal(await read(text("main")), "翻訳 Short main");
     assert.equal(
       await read(`${view("main")}.querySelector(".ytt-comment-translation-text").lang`),
@@ -1633,13 +1630,13 @@ async function testShortsComments(page, worker) {
     await read(`${view("main")}.querySelector("button").click(); true`);
     assert.equal(await read(`getComputedStyle(${original}).visibility`), "hidden");
     await click();
-    await expectFeedback(waiting(1));
+    await expectFeedback(waiting);
     assert.deepEqual(await requests(), [{ comment: "Short main", model: "deepseek-flash" }]);
 
     await workerRead('chrome.storage.local.set({ commentDisplayMode: "below" })');
     await until(() => read(`getComputedStyle(${original}).visibility === "visible"`));
     await read('document.querySelector("#fixture-replies").hidden = false; true');
-    await expectFeedback("已翻译 1/20 · 1 条失败 · 继续滚动可翻译更多");
+    await expectFeedback("部分内容翻译失败，继续滚动可翻译更多");
     assert.equal(await read(`${view("reply")}.dataset.phase`), "error");
     await read(`window.shortsRetry = ${view("reply")}.querySelector("button"); true`);
     await workerRead('chrome.storage.local.set({ uiLanguage: "en" })');
@@ -1655,11 +1652,12 @@ async function testShortsComments(page, worker) {
       "none"
     );
 
-    await expectFeedback(waiting(2));
+    await expectFeedback(waiting);
     await read(
       `document.getElementById("fixture-continuation").innerHTML = ${JSON.stringify(shortsComment("lazy", "Newly loaded comment"))}; true`
     );
-    await expectFeedback(waiting(3));
+    await until(() => read(`${text("lazy")} === "翻訳 Newly loaded comment"`));
+    await expectFeedback(waiting);
     assert.equal(await read(text("lazy")), "翻訳 Newly loaded comment");
     assert.equal(await requestCount(), 4);
     assert.equal(await read(`${list}.scrollTop`), 0);
@@ -1676,11 +1674,12 @@ async function testShortsComments(page, worker) {
     );
     await expectFeedback(null);
     await click();
-    await expectFeedback(waiting(0));
+    await expectFeedback(waiting);
     await read(
       `${comment("reused")}.querySelector("a").href = "${shortsPath(nextId)}?lc=reused"; true`
     );
-    await expectFeedback(waiting(1));
+    await until(() => read(`${text("reused")} === "翻訳 Reused comment text"`));
+    await expectFeedback(waiting);
     await workerRead("releaseOldShortsComment(); true");
     await until(() => workerRead("sharedTranslationRequests.pending().flights === 0"));
     await nextPaint();
@@ -1688,12 +1687,12 @@ async function testShortsComments(page, worker) {
     await read("history.back(); true");
     await until(() => read(`location.pathname === ${JSON.stringify(shortsPath(currentId))}`));
     await click();
-    await expectFeedback(waiting(0));
+    await expectFeedback(waiting);
     assert.equal(await read(`Boolean(${view("reused")})`), false);
     await read("history.forward(); true");
     await until(() => read(`location.pathname === ${nextPath}`));
     await click();
-    await expectFeedback(waiting(1));
+    await expectFeedback(waiting);
     assert.equal(await read(text("reused")), "翻訳 Reused comment text");
     assert.equal(await requestCount(), 6);
 
@@ -1717,7 +1716,7 @@ async function testShortsComments(page, worker) {
     })()`);
     assert.equal(visibleRows, 3);
     await click();
-    await expectFeedback("评论翻译完成");
+    await expectFeedback("翻译完成");
     assert.equal(await requestCount(), 26);
     assert.equal(await read(text("batch-19")), "翻訳 Batch 19");
     assert.equal(await read(`${list}.scrollTop`), 0);
@@ -1726,7 +1725,7 @@ async function testShortsComments(page, worker) {
     assert.equal(await requestCount(), 26);
     assert.equal(await read(`Boolean(${view("batch-20")})`), false);
     await click();
-    await expectFeedback(waiting(1));
+    await expectFeedback(waiting);
     assert.equal(await read(text("batch-20")), "翻訳 Batch 20");
     await read(`${panel}.setAttribute("visibility", "ENGAGEMENT_PANEL_VISIBILITY_HIDDEN");
       ${panel}.setAttribute("visibility", "ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"); true`);
@@ -1745,7 +1744,7 @@ async function testShortsComments(page, worker) {
       )
     );
     await workerRead("releaseRepeatedComment(); true");
-    await expectFeedback(waiting(5));
+    await expectFeedback(waiting);
     assert.equal(await requestCount(), 32);
     const recycled = `document.querySelector('[data-fixture-comment="continued-0"]:last-child')`;
     await read(`${recycled}.querySelector("a").href = "/watch?v=${nextId}&lc=continued-1";
@@ -1765,7 +1764,7 @@ async function testShortsComments(page, worker) {
       list.scrollTop = 50;
       return true;
     })()`);
-    await expectFeedback("评论翻译完成");
+    await expectFeedback("翻译完成");
     assert.equal(await requestCount(), 47);
     assert.equal(await read(text("continued-19")), "翻訳 Continue 19");
     assert.equal(await read(`Boolean(${view("continued-20")})`), false);
@@ -9160,17 +9159,17 @@ async function main() {
   await clickFloating();
   await until(async () => (await requests()) === 11);
   await until(() => evaluate(worker, 'typeof replyToComment === "function"'));
-  assert.equal(await feedback(), "翻译中");
+  assert.equal(await feedback(), "正在翻译");
   await command("Input.dispatchMouseEvent", away, page);
   await delay(8300);
   assert.equal((await buttonState()).opacity, 1);
-  assert.equal(await feedback({ visibleOnly: true }), "翻译中");
+  assert.equal(await feedback({ visibleOnly: true }), "正在翻译");
   await reply();
   await until(() => read(`${sidebarTitle}.innerText === "译文 Legacy title"`));
-  assert.equal(await feedback(), "翻译中");
+  assert.equal(await feedback(), "正在翻译");
   await evaluate(worker, "replyToComment(); true");
-  await waitForFeedback("已翻译 2 个标题，1 个已跳过，评论翻译完成");
-  assert.equal(await feedback({ visibleOnly: true }), "已翻译 2 个标题，1 个已跳过，评论翻译完成");
+  await waitForFeedback("翻译完成");
+  assert.equal(await feedback({ visibleOnly: true }), "翻译完成");
   assert.equal((await buttonState()).opacity, 1);
   await delay(5100);
   assert.equal(await feedback({ visibleOnly: true }), null);
@@ -9198,7 +9197,7 @@ async function main() {
   await until(() => read(`${commentTranslation}?.innerText === "评论译文"`));
   assert.equal(await evaluate(worker, "commentTestFetches"), 1);
   assert.equal(await requests(), 11);
-  await until(async () => (await feedback())?.endsWith("评论翻译完成"));
+  await until(async () => (await feedback())?.endsWith("翻译完成"));
   await restore(2);
 
   async function browse(path, cold = true) {
@@ -9278,10 +9277,10 @@ async function main() {
   await detect(3);
   await translateTitles(["Live news", "Legacy title", "Live replay"]);
   await reply(false, ["Live news"]);
-  await waitForFeedback("已翻译 2 个标题，1 个无需翻译");
+  await waitForFeedback("翻译完成");
   const priorRequests = await requests();
   await clickFloating();
-  await waitForFeedback("1 个无需翻译，2 个已跳过");
+  await waitForFeedback("翻译完成");
   assert.equal(await requests(), priorRequests);
   await read(`const card = document.querySelector("ytd-video-renderer");
     const clone = card.cloneNode(true);
@@ -9291,14 +9290,14 @@ async function main() {
     card.replaceWith(clone); true`);
   await until(async () => (await lines()).includes("译文 Legacy title"));
   await clickFloating();
-  await waitForFeedback("1 个无需翻译，2 个已跳过");
+  await waitForFeedback("翻译完成");
   assert.equal(await requests(), priorRequests);
   await read(`const later = document.querySelector("#continuation");
     later.innerHTML = ${JSON.stringify(lockup("ytLockupMetadataViewModelTitle", "New video"))};
     later.scrollIntoView(); true`);
   await translateTitles(["New video"]);
   await reply();
-  await waitForFeedback("已翻译 1 个标题，1 个无需翻译，2 个已跳过");
+  await waitForFeedback("翻译完成");
 
   await browse("/@KBSKpop");
   await detect(4);
@@ -9316,7 +9315,7 @@ async function main() {
     "Carousel video"
   ]);
   await reply("Carousel video");
-  await waitForFeedback("已翻译 4 个标题，1 个标题翻译或更新失败");
+  await waitForFeedback("部分内容翻译失败");
   assert.equal(
     await read('document.querySelector("#shelf-playlist-link #title").textContent'),
     "译文 Featured playlist section"
@@ -9332,7 +9331,7 @@ async function main() {
   );
   await translateTitles(["Carousel video"]);
   await reply();
-  await waitForFeedback("已翻译 1 个标题，4 个已跳过");
+  await waitForFeedback("翻译完成");
 
   await evaluate(worker, 'chrome.storage.local.set({ targetLanguage: "en" })');
   await browse("/@KBSKpop/videos");
@@ -9343,7 +9342,7 @@ async function main() {
   await translateTitles(["Modern title"]);
   assert.match(await evaluate(worker, "titleTestFetches.at(-1).prompt"), /English \(en\)/);
   await reply();
-  await waitForFeedback("已翻译 1 个标题");
+  await waitForFeedback("翻译完成");
   assert.equal(
     await read('document.querySelector(".ytLockupMetadataViewModelTitle span") === originalSpan'),
     true
@@ -9355,9 +9354,9 @@ async function main() {
   await translateTitles(["Live replay"]);
   await read('document.querySelector("yt-lockup-view-model").remove(); true');
   await reply();
-  await waitForFeedback("1 个标题翻译或更新失败");
+  await waitForFeedback("翻译失败，请重试");
   await clickFloating();
-  await waitForFeedback("当前没有检测到可翻译的标题");
+  await waitForFeedback("暂无可翻译内容");
 
   await evaluate(worker, "chrome.storage.local.set({ titleTranslateMain: true })");
   await browse(playlist);
@@ -9365,20 +9364,20 @@ async function main() {
   assert.deepEqual(await marks(), ["Playlist name", "Legacy title", "Modern title"]);
   await translateTitles(["Playlist name", "Legacy title", "Modern title"]);
   await reply("Legacy title");
-  await waitForFeedback("已翻译 2 个标题，1 个标题翻译或更新失败");
+  await waitForFeedback("部分内容翻译失败");
   assert.equal(
     await read('document.querySelector("yt-page-header-view-model h1").innerText'),
     "译文 Playlist name"
   );
   await translateTitles(["Legacy title"]);
   await reply();
-  await waitForFeedback("已翻译 1 个标题，2 个已跳过");
+  await waitForFeedback("翻译完成");
   await read(`const container = document.querySelector("#playlist-continuation");
     container.innerHTML = '<ytd-playlist-video-renderer><a id="video-title" href="/watch?v=fixture0009">Later playlist video</a></ytd-playlist-video-renderer>';
     container.scrollIntoView(); true`);
   await translateTitles(["Later playlist video"]);
   await reply();
-  await waitForFeedback("已翻译 1 个标题，3 个已跳过");
+  await waitForFeedback("翻译完成");
   const beforePlaylistNavigation = await requests();
   await read(`window.dispatchEvent(new Event("yt-navigate-start"));
     history.pushState({}, "", ${JSON.stringify(watchPlaylist)});
@@ -9397,7 +9396,7 @@ async function main() {
   );
   await translateTitles(["Main title #tag", "Main title"]);
   await reply();
-  await waitForFeedback("已翻译 2 个标题，2 个已跳过");
+  await waitForFeedback("翻译完成");
   assert.equal(
     await read('document.querySelector("ytd-playlist-panel-renderer > a").innerText'),
     "译文 Playlist name"
@@ -9497,7 +9496,7 @@ async function main() {
   await until(() => read('document.querySelector("h1 span").textContent === "译文 Main title "'));
   assert.deepEqual(await mainToggleStyle(), ["rgb(179, 179, 179)", "none"]);
   await clickFloating();
-  await waitForFeedback("当前已加载标题已翻译完成");
+  await waitForFeedback("翻译完成");
   assert.equal(await requests(), beforePlaylistNavigation + 1);
   await restore(4);
   assert.equal(await read('document.querySelector("h1 span").textContent'), "Main title ");
@@ -9517,7 +9516,7 @@ async function main() {
   await detect(14);
   await translateTitles(Array.from({ length: 10 }, (_, i) => "Visible " + i));
   await reply("Visible 4");
-  await waitForFeedback("已翻译 9 个标题，5 个待处理，1 个标题翻译或更新失败");
+  await waitForFeedback("部分内容翻译失败");
   await translateTitles([
     "Visible 10",
     "Visible 11",
@@ -9527,7 +9526,7 @@ async function main() {
     "Visible 4"
   ]);
   await reply();
-  await waitForFeedback("已翻译 6 个标题，9 个已跳过");
+  await waitForFeedback("翻译完成");
 
   await browse("/");
   const navigateTitleFixture = (path, markup) =>
@@ -9544,7 +9543,7 @@ async function main() {
   await clearMarkers();
   await translateTitles(historySources);
   await reply();
-  await waitForFeedback("已翻译 3 个标题");
+  await waitForFeedback("翻译完成");
   assert.deepEqual(await lines(), historyTranslations);
   const historyTitle = 'document.querySelector("#history-items h3 a")';
   const historyToggle = 'document.querySelector("#history-items .ytt-video-title-original-toggle")';
@@ -9578,7 +9577,7 @@ async function main() {
   await read(`${laterTitle}.href = "/shorts/history0005";
     ${laterTitle}.querySelector("span").textContent = "Reused history card"; true`);
   await reply();
-  await until(async () => (await feedback())?.includes("1 个标题翻译或更新失败"));
+  await until(async () => (await feedback())?.includes("翻译失败"));
   assert.equal(await read(`${laterHistory}.querySelector(".ytt-video-title-replacement")`), null);
   await translateTitles(["Reused history card"]);
   await reply();
@@ -9611,10 +9610,10 @@ async function main() {
   );
   await translateTitles(batchTitles.slice(0, 10));
   await reply();
-  await waitForFeedback("已翻译 10 个标题，1 个待处理");
+  await waitForFeedback("翻译完成");
   await read('document.querySelector("#history-items").replaceChildren(); true');
   await clickFloating();
-  await waitForFeedback("当前没有检测到可翻译的标题");
+  await waitForFeedback("暂无可翻译内容");
   console.log("History title translation, identity, filters, cache and navigation passed");
 
   await browse("/");
@@ -9646,7 +9645,7 @@ async function main() {
   await emulateOffline(true);
   await until(() => read("!navigator.onLine"));
   await clickFloating();
-  await waitForFeedback("2 个标题翻译或更新失败");
+  await waitForFeedback("翻译失败，请重试");
   assert.equal(await requests(), beforeDownloads);
   assert.deepEqual(await lines(), []);
   await emulateOffline(false);
@@ -9654,7 +9653,7 @@ async function main() {
 
   await translateTitles([cssClippedTitle, fullDownloadTitle]);
   await reply();
-  await waitForFeedback("已翻译 2 个标题");
+  await waitForFeedback("翻译完成");
   assert.deepEqual(await lines(), ["译文 " + cssClippedTitle, "译文 " + fullDownloadTitle]);
   assert.equal(await read(`${shortened}.textContent`), "译文 " + fullDownloadTitle);
   const downloadToggle = `${shortened}.closest("h3").nextElementSibling`;
@@ -9670,7 +9669,7 @@ async function main() {
   );
   await emulateOffline(true);
   await clickFloating();
-  await waitForFeedback("当前已加载标题已翻译完成");
+  await waitForFeedback("翻译完成");
   assert.equal(await requests(), beforeDownloads + 1);
   await emulateOffline(false);
 
@@ -9699,7 +9698,7 @@ async function main() {
   await read(`${reused}.href = "/watch?v=download010&list=PPSV";
     ${reused}.title = "Downloaded title after card reuse"; true`);
   await reply();
-  await until(async () => (await feedback())?.includes("1 个标题翻译或更新失败"));
+  await until(async () => (await feedback())?.includes("翻译失败"));
   assert.deepEqual(await lines(), ["译文 " + cssClippedTitle]);
   await translateTitles(["Downloaded title after card reuse"]);
   await reply();
@@ -9718,10 +9717,10 @@ async function main() {
   );
   await translateTitles(downloadsBatch.slice(0, 10));
   await reply();
-  await waitForFeedback("已翻译 10 个标题，1 个已跳过，1 个待处理");
+  await waitForFeedback("翻译完成");
   await translateTitles(downloadsBatch.slice(10));
   await reply();
-  await waitForFeedback("已翻译 1 个标题，11 个已跳过");
+  await waitForFeedback("翻译完成");
   await restore(12);
   assert.deepEqual(await lines(), []);
   console.log("Downloads title IDs, complete metadata, offline cache and list lifecycle passed");
@@ -9732,7 +9731,7 @@ async function main() {
   await browse("/@KBSKpop/playlists");
   await translateTitles(["Playlist name"]);
   await reply();
-  await waitForFeedback("已翻译 1 个标题");
+  await waitForFeedback("翻译完成");
 
   await browse(watch);
   await read(`document.querySelector("#primary").insertAdjacentHTML("afterbegin",
@@ -10319,7 +10318,7 @@ async function main() {
   );
   await browse("/feed/you", false);
   await clickFloating();
-  await waitForFeedback("已翻译 1 个标题");
+  await waitForFeedback("翻译完成");
   assert.equal(
     await read(`document.querySelector('a[href="/playlist?list=LL"]').innerText`),
     "Liked videos"
@@ -10332,7 +10331,7 @@ async function main() {
   await browse("/feed/playlists", false);
   await until(async () => (await lines()).includes("译文 Modern title"));
   await clickFloating();
-  await waitForFeedback("已翻译 2 个标题");
+  await waitForFeedback("翻译完成");
   assert.equal(
     await read(`document.querySelector('a[href="/playlist?list=LL"]').innerText`),
     "译文 Liked videos"
@@ -10344,12 +10343,12 @@ async function main() {
   await browse("/playlist?list=LL", false);
   await until(async () => (await lines()).includes("译文 Modern title"));
   await clickFloating();
-  await waitForFeedback("已翻译 2 个标题，1 个已跳过");
+  await waitForFeedback("翻译完成");
   await read(`const container = document.querySelector("#playlist-continuation");
     container.innerHTML = '<ytd-playlist-video-renderer><a id="video-title" href="/watch?v=fixture0009">Later liked video</a></ytd-playlist-video-renderer>';
     container.scrollIntoView(); true`);
   await clickFloating();
-  await waitForFeedback("已翻译 1 个标题，3 个已跳过");
+  await waitForFeedback("翻译完成");
   const likedRequests = await evaluate(worker, "libraryRequests.length");
   await browse(watchPlaylist, false);
   await browse("/playlist?list=LL", false);
