@@ -148,6 +148,8 @@
 
 ### Chrome 工具栏与独立设置
 
+- `settingsBoldText` 为独立设置页的本地布尔偏好，缺省关闭，恢复默认时复位。现有偏好写入与存储事件同步界面。字重变量限于设置页，预览字幕沿用字幕外观显式字重。
+
 - Worker 仅在首次安装事件中调用后台设置模块，在共享写入锁内按 Chrome 界面语言补齐缺失或无效的 `uiLanguage` 与 `targetLanguage`，逐项保留合法偏好。地区变体优先匹配，中文 `Hans` / `Hant` 优先于地区，港澳台归繁体；葡语界面为 `pt-BR`、目标语为 `pt`。两者按各自的支持表向基础语种及英语回退（如 `it-IT` 对应 `en` 界面及 `it` 目标语）。升级和启动不重配。发送前语言各自独立，设置选择器采用语言自称。
 - 新版通用页的 `settingsWideLayout` 是 `chrome.storage.local` 布尔界面偏好。默认紧凑布局按最大 800 CSS px 居中，显式 `true` 启用宽屏布局并从左侧安全边距展开。新版根布局随用户操作、存储变更及复位同步，子页沿用同一布局。独立扩展设置页的 `uiTheme`（`"system" | "light" | "dark"`，默认 `"system"`）由 `YTT.Constants.uiTheme` 规范化并在已打开的新版设置页间实时同步（`system` 实时响应 `prefers-color-scheme`，`light`/`dark` 固定主题且不作用于 YouTube 内容端与字幕外观），随恢复默认设置复位为 `"system"`。历史 `settingsPageWidth` 及其原有显式复位值保留，新版布局忽略该键。
 - 工具栏和播放器字幕面板通过 Worker 打开新版 `src/settings/settings.html`，并发调用共享同一打开请求，已存在的设置页会激活标签及聚焦所在窗口。Chrome 扩展选项通过 `options_ui` 打开同一页面。直接访问旧版 `src/settings/legacy-settings.html` 时在当前标签页转到新版，旧界面、样式和脚本保持停用。设置、凭据和缓存沿用原有数据路径。标题检测与清除标记保留开发调试消息。

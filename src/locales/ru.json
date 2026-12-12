@@ -285,6 +285,7 @@
   "settings.content.replaceOriginalComment": "Заменять исходный комментарий",
   "settings.content.showBelowOriginalComment": "Показывать под исходным комментарием",
   "settings.general.hideYoutubeSBuiltTranslate": "Скрывать встроенную кнопку перевода YouTube",
+  "settings.general.boldText": "Полужирный текст",
   "settings.theme.system": "Как в системе",
   "settings.theme.light": "Светлая тема",
   "settings.theme.dark": "Тёмная тема",

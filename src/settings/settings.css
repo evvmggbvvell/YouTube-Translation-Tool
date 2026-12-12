@@ -135,7 +135,7 @@ html:has(.settings-page) {
   color: var(--ink);
   font-family: var(--settings-font-sans);
   font-size: 14px;
-  font-weight: 400;
+  font-weight: var(--settings-weight-body, 400);
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
 }
@@ -232,7 +232,7 @@ html:has(.settings-page) {
   color: var(--ink);
   font: inherit;
   font-size: 14px;
-  font-weight: 400;
+  font-weight: var(--settings-weight-label, 400);
   text-align: start;
   cursor: pointer;
 }
@@ -243,7 +243,7 @@ html:has(.settings-page) {
 
 .nav-item.is-active {
   background: var(--settings-nav-active);
-  font-weight: 500;
+  font-weight: var(--settings-weight-strong, 500);
 }
 
 .nav-icon {
@@ -311,7 +311,7 @@ html:has(.settings-page) {
 .settings-topbar h1 {
   margin: 0;
   font-size: 26px;
-  font-weight: 500;
+  font-weight: var(--settings-weight-heading, 500);
   line-height: 1.25;
 }
 
@@ -321,7 +321,7 @@ html:has(.settings-page) {
   color: var(--muted);
   font: inherit;
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--settings-weight-label, 400);
   padding: 6px 10px;
   border-radius: var(--settings-radius);
   cursor: pointer;
@@ -370,7 +370,7 @@ html:has(.settings-page) {
 .group-title {
   margin: 0;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--settings-weight-strong, 500);
   color: var(--muted);
   line-height: 1.4;
 }
@@ -378,14 +378,14 @@ html:has(.settings-page) {
 .subgroup-title {
   margin: 0;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--settings-weight-strong, 500);
   color: var(--muted);
 }
 
 .group-desc {
   margin: 0 0 2px;
   font-size: 12.5px;
-  font-weight: 400;
+  font-weight: var(--settings-weight-body, 400);
   color: var(--muted);
   line-height: 1.5;
 }
@@ -453,14 +453,14 @@ html:has(.settings-page) {
 
 .setting-label {
   font-size: 14px;
-  font-weight: 400;
+  font-weight: var(--settings-weight-label, 400);
   line-height: 1.4;
 }
 
 .setting-desc {
   margin: 0;
   font-size: 12.5px;
-  font-weight: 400;
+  font-weight: var(--settings-weight-body, 400);
   color: var(--muted);
   line-height: 1.5;
 }
@@ -543,7 +543,7 @@ html:has(.settings-page) {
   color: var(--ink);
   font: inherit;
   font-size: 14px;
-  font-weight: 400;
+  font-weight: var(--settings-weight-body, 400);
   padding: 4px 10px;
 }
 
@@ -595,7 +595,7 @@ html:has(.settings-page) {
   color: var(--ink);
   font: inherit;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--settings-weight-strong, 500);
   text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
@@ -605,7 +605,7 @@ html:has(.settings-page) {
   min-height: 26px;
   padding: 3px var(--settings-compact-btn-pad-x);
   font-size: 12.5px;
-  font-weight: 400;
+  font-weight: var(--settings-weight-label, 400);
 }
 
 .btn-secondary:hover:not(:disabled),
@@ -735,7 +735,7 @@ html:has(.settings-page) {
   border-radius: 6px;
   color: var(--muted);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--settings-weight-label, 400);
   white-space: nowrap;
   transition:
     background-color 140ms ease,
@@ -745,7 +745,7 @@ html:has(.settings-page) {
 .settings-page .segments input:checked + span {
   background: var(--selected);
   color: var(--ink);
-  font-weight: 500;
+  font-weight: var(--settings-weight-strong, 500);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
@@ -790,7 +790,7 @@ html:has(.settings-page) {
 .compact-segments .segments span {
   padding: 3px 12px;
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--settings-weight-label, 400);
   white-space: nowrap;
 }
 
@@ -950,7 +950,7 @@ html:has(.settings-page) {
   min-height: 46px;
   padding: 13px 0;
   font-size: 14px;
-  font-weight: 400;
+  font-weight: var(--settings-weight-label, 400);
 }
 
 .subtitle-mount .menu-list .switch-row + .switch-row {
@@ -964,7 +964,7 @@ html:has(.settings-page) {
 
 .subtitle-mount .switch-summary > span:last-child {
   font-size: 12.5px;
-  font-weight: 400;
+  font-weight: var(--settings-weight-body, 400);
   color: var(--muted);
   line-height: 1.5;
 }
@@ -1025,7 +1025,7 @@ html:has(.settings-page) {
 .subtitle-mount .size-field label,
 .subtitle-mount #appearanceSettings .switch-row {
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--settings-weight-label, 400);
   color: var(--muted);
 }
 
@@ -1063,7 +1063,7 @@ html:has(.settings-page) {
 
 .help-item summary {
   font-size: 14px;
-  font-weight: 500;
+  font-weight: var(--settings-weight-strong, 500);
   cursor: pointer;
   padding-block: 2px;
 }
@@ -1090,7 +1090,7 @@ html:has(.settings-page) {
 .about-name {
   margin: 0;
   font-size: 18px;
-  font-weight: 500;
+  font-weight: var(--settings-weight-strong, 500);
 }
 
 .about-version {
@@ -1306,7 +1306,7 @@ html:has(.settings-page) {
   color: var(--muted);
   font: inherit;
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--settings-weight-label, 400);
   line-height: 1.4;
   text-decoration: none;
   cursor: pointer;
@@ -1565,4 +1565,17 @@ html:has(.settings-page) {
   #releaseCheck[aria-busy="true"]::after {
     animation: none;
   }
+}
+
+:root[data-ytt-bold-text] .settings-page {
+  --settings-weight-body: 600;
+  --settings-weight-label: 650;
+  --settings-weight-strong: 700;
+  --settings-weight-heading: 700;
+
+  font-weight: var(--settings-weight-body);
+}
+
+:root[data-ytt-bold-text] .settings-page :is(select, input[type="text"], textarea) {
+  font-weight: var(--settings-weight-body);
 }

@@ -285,6 +285,7 @@
   "settings.content.replaceOriginalComment": "直接覆蓋原留言",
   "settings.content.showBelowOriginalComment": "在原留言下方顯示翻譯",
   "settings.general.hideYoutubeSBuiltTranslate": "隱藏 YouTube 自帶翻譯按鈕",
+  "settings.general.boldText": "粗體文字",
   "settings.theme.system": "跟隨系統",
   "settings.theme.light": "淺色模式",
   "settings.theme.dark": "深色模式",

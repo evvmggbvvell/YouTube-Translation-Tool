@@ -2828,6 +2828,47 @@ async function main() {
         return true;
       })()`);
     const view = (id) => click(`[data-nav="${id}"]`);
+    await until(() => readSettings('document.querySelector("#settingsBoldText")?.disabled === false'));
+    const font = () => readSettings(`(() => {
+      const element = document.querySelector("#settingsBoldTextLabel");
+      const style = getComputedStyle(element);
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d");
+      context.font = style.fontWeight + " 20px " + style.fontFamily;
+      context.fillText("Settings 阅读", 1, 25);
+      return [style.fontWeight, context.getImageData(0, 0, 250, 40).data.reduce((sum, value) => sum + value, 0)];
+    })()`);
+    assert.equal(await readSettings('document.querySelector("#settingsBoldText").checked'), false);
+    const regular = await font();
+    await click("#settingsBoldText");
+    const bold = await font();
+    assert.ok(Number(bold[0]) > Number(regular[0]));
+    assert.ok(bold[1] > regular[1], "the rendered text must have visibly heavier strokes");
+    await until(() => work("chrome.storage.local.get('settingsBoldText').then(s => s.settingsBoldText)"));
+    await command("Page.reload", { ignoreCache: true }, session);
+    await until(() => readSettings('document.querySelector("#settingsBoldText")?.checked'));
+    assert.deepEqual(await font(), bold);
+    await click("#settingsBoldText");
+    assert.deepEqual(await font(), regular);
+    await until(() => work("chrome.storage.local.get('settingsBoldText').then(s => s.settingsBoldText === false)"));
+    for (const [width, theme] of [[390, "dark"], [920, "light"]]) {
+      await command(
+        "Emulation.setDeviceMetricsOverride",
+        { width, height: 900, deviceScaleFactor: 1, mobile: false },
+        session
+      );
+      await store({ settingsBoldText: true, uiTheme: theme });
+      await until(() => readSettings(`document.documentElement.hasAttribute("data-ytt-bold-text") &&
+        document.documentElement.dataset.theme === "${theme}"`));
+      assert.equal(await readSettings(`(() => {
+        const row = document.querySelector("#settingsBoldText").closest(".setting-row");
+        const wideRow = document.querySelector("#settingsWideLayout").closest(".setting-row");
+        return row.scrollWidth <= row.clientWidth &&
+          document.documentElement.scrollWidth <= innerWidth &&
+          row.getBoundingClientRect().height === wideRow.getBoundingClientRect().height;
+      })()`), true, `bold text in ${theme} at ${width}px`);
+    }
+    await store({ settingsBoldText: false, uiTheme: "system" });
     const fits = () =>
       readSettings(`(() => {
       const main = document.querySelector(".settings-main");

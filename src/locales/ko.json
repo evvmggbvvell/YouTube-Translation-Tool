@@ -285,6 +285,7 @@
   "settings.content.replaceOriginalComment": "원본 댓글 대체",
   "settings.content.showBelowOriginalComment": "원본 댓글 아래에 번역 표시",
   "settings.general.hideYoutubeSBuiltTranslate": "YouTube 기본 번역 버튼 숨기기",
+  "settings.general.boldText": "굵은 텍스트",
   "settings.theme.system": "시스템 설정 따르기",
   "settings.theme.light": "라이트 모드",
   "settings.theme.dark": "다크 모드",

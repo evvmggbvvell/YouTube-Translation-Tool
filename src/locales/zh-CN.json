@@ -285,6 +285,7 @@
   "settings.content.replaceOriginalComment": "直接覆盖原评论",
   "settings.content.showBelowOriginalComment": "在原评论下方显示翻译",
   "settings.general.hideYoutubeSBuiltTranslate": "隐藏 YouTube 自带翻译按钮",
+  "settings.general.boldText": "粗体文本",
   "settings.theme.system": "跟随系统",
   "settings.theme.light": "浅色模式",
   "settings.theme.dark": "深色模式",

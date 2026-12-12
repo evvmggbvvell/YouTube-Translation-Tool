@@ -285,6 +285,7 @@
   "settings.content.replaceOriginalComment": "Replace original comment",
   "settings.content.showBelowOriginalComment": "Show below original comment",
   "settings.general.hideYoutubeSBuiltTranslate": "Hide YouTube’s built-in translate button",
+  "settings.general.boldText": "Bold text",
   "settings.theme.system": "Follow system",
   "settings.theme.light": "Light mode",
   "settings.theme.dark": "Dark mode",

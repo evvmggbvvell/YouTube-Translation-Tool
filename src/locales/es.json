@@ -285,6 +285,7 @@
   "settings.content.replaceOriginalComment": "Sustituir el comentario original",
   "settings.content.showBelowOriginalComment": "Mostrar debajo del comentario original",
   "settings.general.hideYoutubeSBuiltTranslate": "Ocultar el botón de traducción de YouTube",
+  "settings.general.boldText": "Texto en negrita",
   "settings.theme.system": "Usar el tema del sistema",
   "settings.theme.light": "Modo claro",
   "settings.theme.dark": "Modo oscuro",

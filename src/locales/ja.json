@@ -285,6 +285,7 @@
   "settings.content.replaceOriginalComment": "元のコメントを置き換える",
   "settings.content.showBelowOriginalComment": "元のコメントの下に翻訳を表示",
   "settings.general.hideYoutubeSBuiltTranslate": "YouTube 標準の翻訳ボタンを非表示にする",
+  "settings.general.boldText": "太字テキスト",
   "settings.theme.system": "システムに合わせる",
   "settings.theme.light": "ライトモード",
   "settings.theme.dark": "ダークモード",

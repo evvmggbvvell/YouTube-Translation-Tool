@@ -17,6 +17,7 @@
     ...constants.DEFAULT_CHAT_COMPOSER_SETTINGS,
     settingsWideLayout: constants.DEFAULT_SETTINGS_UI_PREFERENCES.settingsWideLayout,
     uiTheme: constants.DEFAULT_SETTINGS_UI_PREFERENCES.uiTheme,
+    settingsBoldText: constants.DEFAULT_SETTINGS_UI_PREFERENCES.settingsBoldText,
     ...constants.DEFAULT_BUTTON_SETTINGS,
     ...constants.DEFAULT_YOUTUBE_INTERFACE_SETTINGS,
     ...constants.DEFAULT_COMMENT_SETTINGS,
@@ -59,6 +60,7 @@
 
   const uiLanguage = document.getElementById("uiLanguage");
   const uiThemeSelect = document.getElementById("uiTheme");
+  const boldText = document.getElementById("settingsBoldText");
   const settingsWideLayout = document.getElementById("settingsWideLayout");
   const settingsApp = document.querySelector(".settings-app");
   const UI_THEME_LABELS = {
@@ -86,6 +88,27 @@
       showError("subtitle.couldNotLoadSettings");
     } finally {
       uiThemeSelect.disabled = false;
+    }
+  });
+
+  function renderBoldText(value) {
+    boldText.checked = value === true;
+    document.documentElement.toggleAttribute("data-ytt-bold-text", boldText.checked);
+  }
+
+  boldText.addEventListener("change", async () => {
+    const enabled = boldText.checked;
+    renderBoldText(enabled);
+    boldText.disabled = true;
+    try {
+      if (!(await savePreferences({ settingsBoldText: enabled }))) {
+        await refreshStoredSettings();
+      }
+    } catch {
+      renderBoldText(!enabled);
+      showError("subtitle.couldNotLoadSettings");
+    } finally {
+      boldText.disabled = false;
     }
   });
 
@@ -1440,6 +1463,9 @@
   testGeminiGeneration.addEventListener("click", () => runGeminiTest(true));
 
   function renderSettings(changes) {
+    if (changes.settingsBoldText) {
+      renderBoldText(changes.settingsBoldText.newValue);
+    }
     if (changes.uiTheme) {
       renderUiTheme(changes.uiTheme.newValue);
     }
@@ -1750,6 +1776,7 @@
       uiLanguage,
       uiThemeSelect,
       settingsWideLayout,
+      boldText,
       model,
       commentComposerModel,
       target,

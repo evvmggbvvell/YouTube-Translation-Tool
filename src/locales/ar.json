@@ -285,6 +285,7 @@
   "settings.content.replaceOriginalComment": "استبدال التعليق الأصلي",
   "settings.content.showBelowOriginalComment": "عرض الترجمة أسفل التعليق الأصلي",
   "settings.general.hideYoutubeSBuiltTranslate": "إخفاء زر الترجمة المدمج في YouTube",
+  "settings.general.boldText": "نص عريض",
   "settings.theme.system": "حسب إعداد النظام",
   "settings.theme.light": "الوضع الفاتح",
   "settings.theme.dark": "الوضع الداكن",

@@ -216,8 +216,10 @@ export async function testResetSettings({
     }
     assert.deepEqual(await work("auditReset()"), expected);
 
-    await work("chrome.storage.local.set({ settingsWideLayout: true })");
-    await until(() => mirror.read('document.getElementById("settingsWideLayout").checked'));
+    await work("chrome.storage.local.set({ settingsWideLayout: true, settingsBoldText: true })");
+    await until(() =>
+      mirror.read('document.getElementById("settingsWideLayout").checked && document.getElementById("settingsBoldText").checked')
+    );
     await click("openResetSettings");
     await read(`(() => {
       const confirm = document.getElementById("confirmResetSettings");
@@ -234,19 +236,21 @@ export async function testResetSettings({
     assert.equal(await visible(), true);
     await until(() =>
       mirror.read(`document.getElementById("targetLanguage").value === ${targetLiteral} &&
-      !document.getElementById("settingsWideLayout").checked`)
+      !document.getElementById("settingsWideLayout").checked &&
+      !document.getElementById("settingsBoldText").checked`)
     );
     assert.deepEqual(
       await work(`chrome.storage.local.get([
       "uiLanguage", "modelId", "targetLanguage", "hideYouTubeGuideShorts",
-      "settingsWideLayout", "pageTranslationButtonPosition"
+      "settingsWideLayout", "settingsBoldText", "pageTranslationButtonPosition"
     ])`),
       {
         uiLanguage: "en",
         modelId: "chrome-local-translator",
         targetLanguage: installedTarget,
         hideYouTubeGuideShorts: false,
-        settingsWideLayout: false
+        settingsWideLayout: false,
+        settingsBoldText: false
       }
     );
     assert.deepEqual(await work("auditReset()"), expected);

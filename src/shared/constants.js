@@ -327,6 +327,7 @@
       developerMode: false,
       settingsPageWidth: 1000,
       settingsWideLayout: false,
+      settingsBoldText: false,
       uiTheme: DEFAULT_UI_THEME
     }),
     DEFAULT_YOUTUBE_INTERFACE_SETTINGS: Object.freeze({

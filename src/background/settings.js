@@ -110,6 +110,7 @@
       settingsPageWidth: c.DEFAULT_SETTINGS_UI_PREFERENCES.settingsPageWidth,
       settingsWideLayout: c.DEFAULT_SETTINGS_UI_PREFERENCES.settingsWideLayout,
       uiTheme: c.DEFAULT_SETTINGS_UI_PREFERENCES.uiTheme,
+      settingsBoldText: c.DEFAULT_SETTINGS_UI_PREFERENCES.settingsBoldText,
       [appearance.key]: appearance.normalize(),
       titleTranslateEnabled: c.DEFAULT_TITLE_SETTINGS.titleTranslateEnabled,
       titleTranslateMain: c.DEFAULT_TITLE_SETTINGS.titleTranslateMain,
