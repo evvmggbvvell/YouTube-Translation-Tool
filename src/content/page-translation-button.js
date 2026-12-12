@@ -257,6 +257,10 @@
     if (feedback.textContent !== text) {
       feedback.textContent = text;
     }
+    const code = feedbackMessages.find((item) => item.errorCode)?.errorCode;
+    if (code) {
+      YTT.LocalResourceActions?.link(feedback, code, "page", uiLanguage);
+    }
     feedback.hidden = !text;
   }
 
@@ -434,6 +438,8 @@
     if (translationRun) {
       return;
     }
+    YTT.LocalResourceActions?.clear("page");
+    YTT.LocalResourceActions?.clear("comment");
     const run = {};
     translationRun = run;
     latestTranslationRun = run;
@@ -561,6 +567,9 @@
     const comment = comments.value;
     if (comments.status === "rejected" || comment === "error" || comment === "partial") {
       run.failed = true;
+    }
+    if (run.failed && YTT.LocalResourceActions?.hasPageFailure()) {
+      run.errorCode ||= YTT.Messages.LOCAL_LANGUAGE_PACK_REQUIRED;
     }
     if (comment === "done" || comment === "partial") {
       run.success = true;

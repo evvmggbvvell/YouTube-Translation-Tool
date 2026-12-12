@@ -391,8 +391,12 @@
     if (current.button.getAttribute("aria-disabled") !== disabled) {
       current.button.setAttribute("aria-disabled", disabled);
     }
-    if (current.status.textContent !== status) {
+    if ((current.status.firstChild?.nodeValue || "") !== status || current.status.lang !== locale) {
+      current.status.lang = locale;
       current.status.textContent = status;
+      if (current.errorCode) {
+        YTT.LocalResourceActions?.link(current.status, current.errorCode, "page", locale);
+      }
     }
     alignCurrent();
   }

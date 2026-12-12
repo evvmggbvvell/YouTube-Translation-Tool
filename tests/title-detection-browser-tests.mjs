@@ -102,6 +102,7 @@ async function launchChrome() {
           arg === "--cache-management-settings-only" ||
           arg === "--settings-2a-only" ||
           arg === "--settings-2b-only" ||
+          arg === "--local-resources-only" ||
           arg === "--settings-2c-only" ||
           arg === "--settings-2d-only" ||
           arg === "--settings-2f-only" ||
@@ -2567,6 +2568,160 @@ async function main() {
     await testTwelveInterfaceLanguages({ page, worker, origin, targetId, read });
     return;
   }
+  if (process.argv.includes("--local-resources-only")) {
+    await command("Page.navigate", { url: youtube + watch }, page);
+    const content = await extensionWorld(page);
+    const open = (pairs) =>
+      content(
+        `chrome.runtime.sendMessage({type:YTT.Messages.OPEN_LOCAL_RESOURCES,pairs:${JSON.stringify(pairs)},detector:false,videoId:"${currentId}"})`
+      );
+    const pair = ["ja", "zh-CN"];
+    // 从真实隔离文档的错误入口进入，只有可信点击才能打开管理器。
+    await content(`(()=>{
+      YTT.LocalResourceActions.remember("page",{code:"NEEDS_DOWNLOAD",sourceLanguage:"ja"},"zh-CN");
+      const host=document.createElement("div");
+      host.style.cssText="position:fixed;inset:0 auto auto 0;z-index:2147483647";
+      document.body.append(host);
+      YTT.LocalResourceActions.link(host,YTT.Messages.LOCAL_LANGUAGE_PACK_REQUIRED,"page","en");
+      return true;
+    })()`);
+    const point = await read(
+      `(()=>{const r=document.querySelector(".ytt-resource-link").getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`
+    );
+    for (const type of ["mousePressed", "mouseReleased"]) {
+      await command(
+        "Input.dispatchMouseEvent",
+        { type, ...point, button: "left", clickCount: 1 },
+        page
+      );
+    }
+    const url = origin + "/src/settings/settings.html";
+    const tab = await until(async () =>
+      (await command("Target.getTargets")).targetInfos.find((item) => item.url === url)
+    );
+    const session = await attach(tab.targetId);
+    const get = (expression) => evaluate(session, expression);
+    await until(() =>
+      get('document.querySelector("#localResources")?.innerText.includes("en-ja")')
+    );
+    assert.equal(await get('document.querySelector("#section-translation").hidden'), false);
+    await get(`globalThis.created=[];
+      globalThis.Translator={
+        availability: async()=>"downloadable",
+        async create(options){
+          created.push(options.sourceLanguage);
+          if(created.length===1)throw new DOMException("gesture","NotAllowedError");
+          return {destroy(){}};
+        }
+      };true`);
+    assert.equal((await open([pair, ["ko", "zh-CN"], ["de", "ja"], ["zh-TW", "ja"]])).ok, true);
+    const ids =
+      'Array.from(document.querySelectorAll("#localResources button[dir=ltr]"),b=>b.textContent)';
+    await until(() => get(ids + '.includes("en-zh-Hant")'));
+    const values = await get(ids);
+    assert.deepEqual(values, [
+      "en-ja",
+      "en - ja",
+      "en-zh",
+      "en - zh",
+      "en-ko",
+      "en - ko",
+      "de-en",
+      "de - en",
+      "en-zh-Hant",
+      "en - zh-Hant"
+    ]);
+    await command(
+      "Emulation.setDeviceMetricsOverride",
+      { width: 380, height: 800, deviceScaleFactor: 1, mobile: false },
+      session
+    );
+    for (const lang of await get("Object.keys(YTT.Constants.UI_LANGUAGES)")) {
+      await evaluate(worker, `chrome.storage.local.set({uiLanguage:"${lang}"})`);
+      await until(() =>
+        get(
+          `document.documentElement.lang==="${lang}" && document.querySelector("#localResources select").ariaLabel===YTT.UILanguage.text("resources.source")`
+        )
+      );
+      assert.deepEqual(await get(ids), values);
+      assert.equal(
+        await get('document.querySelectorAll("#localResources select")[1].value'),
+        "zh-CN"
+      );
+      assert.equal(
+        await get(
+          'document.querySelector("#localResources").scrollWidth<=document.querySelector("#localResources").clientWidth+1'
+        ),
+        true,
+        lang
+      );
+    }
+    assert.deepEqual(await get("created"), []);
+    await evaluate(worker, 'chrome.storage.local.set({uiLanguage:"en"})');
+    await until(() =>
+      get('document.getElementById("localResources").innerText.includes("Prepare all")')
+    );
+    async function press() {
+      const { x, y } = await get(
+        `(()=>{const b=document.querySelector(".resource-actions button:last-child");b.scrollIntoView({block:"center"});const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`
+      );
+      for (const type of ["mousePressed", "mouseReleased"]) {
+        await command(
+          "Input.dispatchMouseEvent",
+          { type, x, y, button: "left", clickCount: 1 },
+          session
+        );
+      }
+    }
+    await press();
+    await until(() =>
+      get('document.getElementById("localResources").innerText.includes("Continue setup")')
+    );
+    assert.deepEqual(await get("created"), ["ja"]);
+    await press();
+    await until(() => get("created.length===5"));
+    assert.equal(
+      await get('document.getElementById("localResources").innerText.includes("Unknown status")'),
+      true
+    );
+    assert.equal(
+      (await command("Target.getTargets")).targetInfos.filter((item) => item.url === url).length,
+      1
+    );
+    const recheck =
+      'document.querySelector(".resource-actions button:nth-of-type(2)").click();true';
+    const has = (text) =>
+      get(`document.getElementById("localResources").innerText.includes(${JSON.stringify(text)})`);
+    await get(`globalThis.destroyCount=0;
+      Translator.create=async()=>new Promise(resolve=>{globalThis.release=()=>resolve({destroy(){destroyCount++}})});
+      ${recheck}`);
+    await until(() => has("Setup or confirmation needed"));
+    await press();
+    await until(() => get('typeof release==="function"'));
+    assert.equal(await get('document.querySelector("#localResources progress")'), null);
+    await press();
+    await get("release();true");
+    await until(() => get("destroyCount===1"));
+    assert.equal(await has("Available here"), false);
+    await get(`Translator.create=async()=>{throw new Error("offline")};${recheck}`);
+    await until(() => has("Setup or confirmation needed"));
+    await press();
+    await until(() => has("Setup failed"));
+    await get(
+      `Translator.availability=async ({sourceLanguage,targetLanguage})=>sourceLanguage==="en" && targetLanguage==="ja"?"available":"downloadable";${recheck}`
+    );
+    await until(() => has("Single-pack pair verified here"));
+    await get('document.querySelector("#localResources input[type=checkbox]").click();true');
+    assert.equal(await get('document.querySelector("#localResources input:checked")!==null'), true);
+    await get(`globalThis.Translator=undefined;${recheck}`);
+    await until(() => has("Unavailable here"));
+    assert.equal(await get('document.querySelector("#localResources input:checked")'), null);
+    assert.equal(await has("Single-pack pair verified here"), false);
+    console.log(
+      "Resource manager: cold and warm navigation, pack order, sharing, 12 locales, narrow UI and gesture retry passed"
+    );
+    return;
+  }
   if (process.argv.includes("--floating-button-i18n-only")) {
     await testFloatingButtonLanguage({ page, worker, read });
     return;
@@ -3344,7 +3499,20 @@ async function main() {
     assert.equal(await pageRead('Boolean(document.querySelector("svg.language-icon"))'), true);
     assert.deepEqual(
       await pageRead('[...document.getElementById("uiLanguage").options].map(({text}) => text)'),
-      ["简体中文", "English", "日本語", "한국어"]
+      [
+        "简体中文",
+        "繁體中文",
+        "English",
+        "日本語",
+        "한국어",
+        "Deutsch",
+        "Français",
+        "Español",
+        "Português (Brasil)",
+        "Русский",
+        "العربية",
+        "हिन्दी"
+      ]
     );
     const { targetId: mirror, session: mirrorSession } = await openSettings();
     await command("Target.activateTarget", { targetId: options });
@@ -3485,7 +3653,7 @@ async function main() {
         pageRead('Array.from(document.querySelectorAll(".provider-item"), item => item.open)');
       const status = (id, configured) =>
         pageRead(
-          `document.getElementById("${id}").textContent === YTT.UILanguage.text("${configured ? "已配置" : "未配置"}")`
+          `document.getElementById("${id}").textContent === YTT.UILanguage.text("${configured ? "settings.label.configured" : "subtitle.notConfigured"}")`
         );
       const setInput = (id, value) =>
         pageRead(`(() => {
@@ -3551,7 +3719,7 @@ async function main() {
       await until(() =>
         evaluate(
           mirrorSession,
-          'document.getElementById("geminiKeyStatus").textContent === YTT.UILanguage.text("已配置")'
+          'document.getElementById("geminiKeyStatus").textContent === YTT.UILanguage.text("settings.label.configured")'
         )
       );
       await click("#testDeepSeekConnection");
@@ -3563,13 +3731,13 @@ async function main() {
       await click("#testGeminiConnection");
       await until(() =>
         pageRead(
-          'document.getElementById("geminiTestResult").textContent === YTT.UILanguage.text("已连接（模型可访问）")'
+          'document.getElementById("geminiTestResult").textContent === YTT.UILanguage.text("settings.engine.connectedModelAccessible")'
         )
       );
       await click("#testGeminiGeneration");
       await until(() =>
         pageRead(
-          'document.getElementById("geminiTestResult").textContent === YTT.UILanguage.text("生成测试通过")'
+          'document.getElementById("geminiTestResult").textContent === YTT.UILanguage.text("settings.provider.generationTestPassed")'
         )
       );
       assert.deepEqual(await work("providerTestPaths"), [

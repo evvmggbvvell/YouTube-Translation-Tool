@@ -88,6 +88,15 @@
     ) {
       return "zh-TW";
     }
+    if (normalized === "iw" || normalized.startsWith("iw-")) {
+      return "he";
+    }
+    if (/^zh-hant-/.test(normalized)) {
+      return "zh-TW";
+    }
+    if (/^zh-hans-/.test(normalized)) {
+      return "zh-CN";
+    }
     return normalized.split("-")[0];
   }
 
@@ -97,11 +106,61 @@
       return ["zh-CN", "zh-Hans", "zh"];
     }
     if (canonical === "zh-TW") {
-      return ["zh-TW", "zh-Hant"];
+      // Chrome 158 将 zh-TW 最佳匹配到 zh，必须显式指定繁体脚本。
+      return ["zh-Hant"];
+    }
+    if (canonical === "he") {
+      return ["he"];
     }
     const raw = String(code || "").trim();
     const base = canonical || raw;
     return raw && raw !== base ? [raw, base] : [base];
+  }
+
+  // Chromium 140.0.7339.80 language_pack_util.h 与 158.0.8127.108 language_pack.h。
+  // 配置顺序决定原生名称，不能根据翻译方向拼接。
+  const components =
+    "en-es en-ja ar-en bn-en de-en en-fr en-hi en-it en-ko en-nl en-pl en-pt en-ru en-th en-tr en-vi en-zh en-zh-Hant bg-en cs-en da-en el-en en-fi en-hr en-hu en-id en-iw en-lt en-no en-ro en-sk en-sl en-sv en-uk en-kn en-ta en-te en-mr"
+      .split(" ")
+      .map((id) => {
+        const sides = id.startsWith("en-") ? ["en", id.slice(3)] : [id.slice(0, -3), "en"];
+        return Object.freeze({ id, native: sides.join(" - "), first: sides[0], second: sides[1] });
+      });
+  const packByLanguage = new Map(
+    components.map((pack) => [
+      canonicalLanguage(pack.first === "en" ? pack.second : pack.first),
+      pack
+    ])
+  );
+  const languages = Object.freeze(["en", ...packByLanguage.keys()]);
+  const verifiedVersions = ["158.0.8127.108", "140.0.7339.80"];
+  async function resourceVersion() {
+    try {
+      const info = await globalThis.navigator?.userAgentData?.getHighEntropyValues([
+        "fullVersionList"
+      ]);
+      const version = info?.fullVersionList?.find(
+        (item) => item.brand === "Google Chrome"
+      )?.version;
+      return verifiedVersions.includes(version) ? version : null;
+    } catch {
+      return null;
+    }
+  }
+  function requiredPacks(source, target, version) {
+    const pair = [source, target].map(canonicalLanguage);
+    const known = pair.every((value) => languages.includes(value));
+    const same = known && pair[0] === pair[1];
+    const verified = known && verifiedVersions.includes(version);
+    return {
+      same,
+      known,
+      verified,
+      packs:
+        !known || same
+          ? []
+          : pair.filter((code) => code !== "en").map((code) => packByLanguage.get(code))
+    };
   }
 
   function stripNonSpeech(text) {
@@ -302,8 +361,8 @@
                   m.addEventListener("downloadprogress", (event) => {
                     onProgress({
                       kind: "detector",
-                      loaded: Number(event?.loaded ?? 0),
-                      total: Number(event?.total ?? 1)
+                      loaded: Number(event?.loaded),
+                      total: Number(event?.total)
                     });
                   });
                 }
@@ -570,8 +629,8 @@
                           targetLanguage: canonicalTarget,
                           resolvedSource: src,
                           resolvedTarget: tgt,
-                          loaded: Number(event?.loaded ?? 0),
-                          total: Number(event?.total ?? 1)
+                          loaded: Number(event?.loaded),
+                          total: Number(event?.total)
                         });
                       });
                     }
@@ -911,6 +970,9 @@
     createEngine,
     canonicalLanguage,
     languageCandidates,
+    languages,
+    requiredPacks,
+    resourceVersion,
     normalizeAvailability,
     isTranslatableMessage,
     heuristicLanguage

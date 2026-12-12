@@ -526,8 +526,12 @@
             ? text("channel.setUpApiKeyFirst", "Set up an API key first")
             : text("common.error.translationFailedRetry", "Translation failed. Try again."))
         : "";
-    if (status.textContent !== message) {
+    if ((status.firstChild?.nodeValue || "") !== message || status.lang !== locale) {
       status.textContent = message;
+      status.lang = locale;
+      if (errorCode && !expanded) {
+        YTT.LocalResourceActions?.link(status, errorCode, "page", locale);
+      }
     }
     status.hidden = !status.textContent;
     position(current);

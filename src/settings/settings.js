@@ -998,6 +998,7 @@
     }
   });
 
+  let resources;
   const languagePacksError = document.getElementById("chromeLanguagePacksError");
   const languagePacksErrorText = "settings.engine.thisVersionChromeCouldnT";
   document.getElementById("openChromeLanguagePacks").addEventListener("click", async function () {
@@ -1136,6 +1137,7 @@
 
   locale.onChange(function (language) {
     uiLanguage.value = language;
+    resources?.render();
     for (const option of uiThemeSelect.options) {
       option.textContent = locale.text(UI_THEME_LABELS[option.value]);
     }
@@ -1500,6 +1502,7 @@
     if (changes.targetLanguage) {
       const code = changes.targetLanguage.newValue;
       target.value = constants.TARGET_LANGUAGES.includes(code) ? code : defaults.targetLanguage;
+      resources?.setTarget(target.value);
     }
     if (changes.commentComposerTargetLanguage) {
       const code = changes.commentComposerTargetLanguage.newValue;
@@ -1827,6 +1830,10 @@
       listenerOptions
     );
     showView("general");
+    resources = YTT.LocalResources.create({
+      target: target.value,
+      show: () => showView("translation")
+    });
   }
 
   initialize().catch(() => {

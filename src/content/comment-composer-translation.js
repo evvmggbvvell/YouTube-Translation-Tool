@@ -479,6 +479,9 @@
       if (feedback.textContent !== message) {
         feedback.textContent = message;
       }
+      if (feedbackContent?.code) {
+        YTT.LocalResourceActions?.link(feedback, feedbackContent.code, "draft", uiLanguage);
+      }
       feedback.hidden = !message;
       syncAreaVisibility();
     }
@@ -1110,6 +1113,7 @@
       };
       renderButtons();
 
+      YTT.LocalResourceActions?.clear("draft");
       const response = await request(draft);
       while (enabledCheck) {
         await enabledCheck;

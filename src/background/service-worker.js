@@ -1427,6 +1427,7 @@ async function savePageTranslationButtonPosition(position, resetRevision) {
 
 const codes = YTT.Messages;
 const contentRequestFields = {
+  [codes.OPEN_LOCAL_RESOURCES]: ["pairs", "detector", "videoId"],
   [codes.GET_RUNTIME_SETTINGS]: [],
   [codes.GET_YOUTUBE_INTERFACE_SETTINGS]: [],
   [codes.GET_SUBTITLE_APPEARANCE]: [],
@@ -1577,8 +1578,65 @@ async function getVideoTitleSettings() {
   };
 }
 
+// 只向聚焦的新版设置文档交付一次，不将语言上下文广播给其他扩展页面。
+let resourceNavigation;
+function openLocalResources(message, sender, videoId) {
+  const { pairs, detector } = message;
+  if (
+    !hasOnlyFields(message, ["type", "pairs", "detector", "videoId"]) ||
+    typeof sender.documentId !== "string" ||
+    !sender.documentId ||
+    (sender.documentLifecycle && sender.documentLifecycle !== "active") ||
+    (message.videoId ?? "") !== (videoId || "") ||
+    typeof detector !== "boolean" ||
+    !Array.isArray(pairs) ||
+    pairs.length > 40 ||
+    pairs.some(
+      (pair) =>
+        !Array.isArray(pair) ||
+        pair.length !== 2 ||
+        typeof pair[0] !== "string" ||
+        !/^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,3}$/i.test(pair[0]) ||
+        !YTT.Constants.TARGET_LANGUAGES.includes(pair[1])
+    )
+  ) {
+    return null;
+  }
+  return openSettings().then(async () => {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const [context] = await chrome.runtime.getContexts({
+        contextTypes: ["TAB"],
+        documentUrls: [chrome.runtime.getURL(settingsPath)]
+      });
+      if (context?.documentId) {
+        resourceNavigation = {
+          documentId: context.documentId,
+          pairs,
+          detector,
+          expires: Date.now() + 15000
+        };
+        await chrome.runtime.sendMessage({ type: codes.OPEN_LOCAL_RESOURCES }).catch(() => {});
+        return { ok: true };
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    return { ok: false };
+  });
+}
+
 function settingsRequest(message, sender) {
   switch (message.type) {
+    case codes.OPEN_LOCAL_RESOURCES: {
+      if (sender.url !== chrome.runtime.getURL(settingsPath) || !hasOnlyFields(message, ["type"])) {
+        return null;
+      }
+      const request = resourceNavigation;
+      if (!request || request.documentId !== sender.documentId || request.expires < Date.now()) {
+        return Promise.resolve({ ok: false });
+      }
+      resourceNavigation = undefined;
+      return Promise.resolve({ ok: true, pairs: request.pairs, detector: request.detector });
+    }
     case codes.GET_EXTENSION_UPDATE:
     case codes.CHECK_EXTENSION_UPDATE:
     case codes.DOWNLOAD_EXTENSION_UPDATE:
@@ -1730,6 +1788,8 @@ function settingsRequest(message, sender) {
 
 function panelRequest(message, sender) {
   switch (message.type) {
+    case codes.OPEN_LOCAL_RESOURCES:
+      return openLocalResources(message, sender, YTT.Utils.youtubeWatchId(new URL(sender.tab.url)));
     case codes.OPEN_EXTENSION_SETTINGS:
       return openSettings();
     case codes.GET_PANEL_TAB:
@@ -1758,6 +1818,7 @@ function chatRequest(message, sender) {
     message.type !== codes.SAVE_LIVE_CHAT_TRANSLATION_SETTINGS &&
     message.type !== codes.TRANSLATE_LIVE_CHAT_RECEIVE_BATCH &&
     message.type !== codes.CANCEL_LIVE_CHAT_RECEIVE_BATCH &&
+    message.type !== codes.OPEN_LOCAL_RESOURCES &&
     message.type !== codes.OPEN_EXTENSION_SETTINGS
   ) {
     return null;
@@ -1797,6 +1858,12 @@ function chatRequest(message, sender) {
   const key = "chatComposerTargetLanguage";
   const validLanguage = YTT.Constants.TARGET_LANGUAGES.includes(message.targetLanguage);
   switch (message.type) {
+    case codes.OPEN_LOCAL_RESOURCES:
+      return openLocalResources(
+        message,
+        sender,
+        frameVideo || (sender.frameId === 0 ? videoId : "")
+      );
     case codes.GET_CHAT_COMPOSER_LANGUAGE:
       return !replay && hasOnlyFields(message, ["type"]) ? getCommentComposerLanguage(key) : null;
     case codes.SAVE_CHAT_COMPOSER_LANGUAGE:
@@ -1977,6 +2044,10 @@ function contentRequest(message, sender) {
     return invalid();
   }
   switch (message.type) {
+    case codes.OPEN_LOCAL_RESOURCES:
+      return url.pathname.startsWith("/live_chat")
+        ? null
+        : openLocalResources(message, sender, videoId);
     case codes.GET_RUNTIME_SETTINGS:
       return runtimeSettings();
     case codes.GET_YOUTUBE_INTERFACE_SETTINGS: {

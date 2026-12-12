@@ -1,6 +1,6 @@
 # 计划：翻译反馈简化与 Chrome 本地语言包管理
 
-- **状态**：已确认，执行中
+- **状态**：两步已实现，验证边界见第 6 节
 - **创建日期**：2026-12-12
 - **目标范围**：简化按钮反馈并列出本次必需的原生语言包编号、名称、证据状态及准备方式。产品分两个独立提交。保留按钮位置、触发方式、各场景翻译策略及原生管理入口。无云端回退、付费调用、打包或推送。
 
@@ -37,7 +37,7 @@
 - settings.html 在管理器前加载 local-translator.js，设置页及原页面共用其语言匹配规则，复用 createEngine、checkPairAvailability、ensureTranslator 及检测器接口。无新增存储或缓存键、权限、后台脚本或页面注入需求。
 - 仅用户操作触发准备，防重复并限制并发，激活失效时明确提示再次点击继续。按组合独立处理结果，仅使用有效 downloadprogress 事件，缺失时显示不定进度，以创建成功为准。切换选择、关闭页面时停止派发 YTT 队列，递增任务代次并忽略迟到结果。仅向支持 signal 的调用请求中止，释放监听并由引擎 destroy() 释放所属实例，迟到实例也须销毁。以上均不保证取消 Chrome 底层下载，未获公开依据和实测前只提示「已停止本次准备任务」。聚焦时只复查。准备后提示返回原页点击原操作重试，在原上下文复核，禁止跨导航重放。
 
-## 3. 原生语言包清单与准备方式（待确认）
+## 3. 原生语言包清单与准备方式
 
 ### 3.1 版本依据与计算规则
 
@@ -61,9 +61,9 @@
 
 ### 3.2 Chrome 140–158 兼容边界
 
-manifest 最低版本仍为 140。本轮对照 140.0.7339.80 的 [计算函数](https://chromium.googlesource.com/chromium/src/+/refs/tags/140.0.7339.80/chrome/browser/on_device_translation/language_pack_util.cc)、[支持语言和配置](https://chromium.googlesource.com/chromium/src/+/refs/tags/140.0.7339.80/chrome/browser/on_device_translation/language_pack_util.h)、[最佳匹配](https://chromium.googlesource.com/chromium/src/+/refs/tags/140.0.7339.80/chrome/browser/on_device_translation/translation_manager_impl.cc) 及[原生名称拼接](https://chromium.googlesource.com/chromium/src/+/refs/tags/140.0.7339.80/chrome/browser/ui/webui/on_device_translation_internals/on_device_translation_internals_page_handler_impl.cc)。该标签与 158.0.8127.108 在上述四例所用键、英语分支与集合逻辑、简繁分键、he 转 iw 后最佳匹配、原生名称分隔符上相符。140 的计算和配置位于 chrome/browser，158 已移至 components。内部读取已安装列表的代码不向扩展开放。
+manifest 最低版本仍为 140。设计阶段对照 140.0.7339.80 的 [计算函数](https://chromium.googlesource.com/chromium/src/+/refs/tags/140.0.7339.80/chrome/browser/on_device_translation/language_pack_util.cc)、[支持语言和配置](https://chromium.googlesource.com/chromium/src/+/refs/tags/140.0.7339.80/chrome/browser/on_device_translation/language_pack_util.h)、[最佳匹配](https://chromium.googlesource.com/chromium/src/+/refs/tags/140.0.7339.80/chrome/browser/on_device_translation/translation_manager_impl.cc) 及[原生名称拼接](https://chromium.googlesource.com/chromium/src/+/refs/tags/140.0.7339.80/chrome/browser/ui/webui/on_device_translation_internals/on_device_translation_internals_page_handler_impl.cc)。该标签与 158.0.8127.108 在上述四例所用键、英语分支与集合逻辑、简繁分键、he 转 iw 后最佳匹配、原生名称分隔符上相符。140 的计算和配置位于 chrome/browser，158 已移至 components。内部读取已安装列表的代码不向扩展开放。
 
-- 仅两份标签做了针对性静态对照，未验证其他补丁、141–157、全部语言或任何真实版本的下载行为。每份配置记录精确标签、文件、语言表、键顺序、别名证据、测试夹具与运行验证范围。扩展覆盖范围前比较相关实现及变更边界，再做对应实测。
+- 设计时仅对两份标签做了针对性静态对照，未验证其他补丁、141–157、全部语言或任何真实版本的下载行为。每份配置记录精确标签、文件、语言表、键顺序、别名证据、测试夹具与运行验证范围。扩展覆盖范围前比较相关实现及变更边界，再做对应实测。
 - 无可靠版本信息时显示「版本兼容性待验证」，仅列带来源版本的参考项，禁止伪造完整清单。版本表不作为翻译开关，保留原有本地翻译、公开 API 探查及原生入口。已确认同语无需准备，明确不支持提示换语言，未识别原文提示选择或重新检测，未知映射单独提示待核实。
 
 ### 3.3 十二语与语言代码边界
@@ -97,12 +97,12 @@ manifest 最低版本仍为 140。本轮对照 140.0.7339.80 的 [计算函数](
 
 ### 3.6 必须通过的验收
 
-- [ ] 目标 Chrome 实测日语译简中，对照原生页面确认完整编号、语言顺序、可读名称、必需关系和可复制查找文本。仅显示组合或缺任一必需编号均不通过。
-- [ ] 四组样例逐项核对，覆盖反向、同语、不支持、未知版本、zh-CN / zh-Hans / zh、zh-TW / zh-Hant / zh-HK、he / iw 和地区变体。验证繁体包独立，未确认别名不冒充已匹配。
+- [x] 目标 Chrome 实测日语译简中，对照原生页面确认完整编号、语言顺序、可读名称、必需关系和可复制查找文本。仅显示组合或缺任一必需编号均不通过。
+- [x] 四组样例逐项核对，覆盖反向、同语、不支持、未知版本、zh-CN / zh-Hans / zh、zh-TW / zh-Hant / zh-HK、he / iw 和地区变体。验证繁体包独立，未确认别名不冒充已匹配。
 - [ ] 多组合共享包去重且保留关联，用户能逐包区分已验证可用、需要准备与未知并查看证据。模拟隐私遮蔽、过期和失败，downloadable 不得产生未安装结论。
 - [ ] 单包指引可到原生页核对，统一准备只调用真实组合接口。覆盖重复点击、激活失效、无进度事件、失败重试和返回原页。禁止虚构百分比、单包安装接口或安装状态。
 
-## 4. 测试矩阵（待执行）
+## 4. 测试矩阵（目标覆盖范围）
 
 | 层级 | 用例及断言 |
 | --- | --- |
@@ -131,13 +131,15 @@ manifest 最低版本仍为 140。本轮对照 140.0.7339.80 的 [计算函数](
 
 ## 5. 分步执行清单
 
-- [x] Step 1 简化反馈并更新十二语、结果聚合回归、静音 Chrome --floating-button-i18n-only 和相关文档（commit 待填）
-- [ ] Step 2 编码前先实测目标版本匹配、原生编号与顺序、动态语言名称、设置页 API 暴露、第 3.5 节激活矩阵与真实资源准备。关键验证缺失时记录阻塞，不用模拟结果替代。
-- [ ] Step 2 验证后实现版本表、十二语清单与两层状态、单包指引、组合准备、共享去重、失败重试和跨页面联动。覆盖本地引擎、路由授权、跨页定位、激活、进度、取消、失败重试及十二语，静音 Chrome --settings-2c-only、--local-engine-only 及受影响场景（commit 待填）
-- [ ] 每步运行 bash scripts/verify-fast.sh、相关格式检查，检查 README、PROJECT_MAP、CONTRACTS、STATUS 并同提交更新。Chrome 自动化统一走公共入口 --mute-audio，视频 muted = true，复核刷新、SPA、Shorts、换视频持续静音，不改系统音量、播放和同步。两步分别完成针对性回归及必要实测后独立提交。区分模拟、真实下载及实站验收。收尾归档计划。
+- [x] Step 1 简化反馈并更新十二语、结果聚合回归、静音 Chrome --floating-button-i18n-only 和相关文档（706305c）
+- [x] Step 2 编码前先实测目标版本匹配、原生编号与顺序、动态语言名称、设置页 API 暴露、第 3.5 节激活矩阵与真实资源准备。关键验证缺失时记录阻塞，不用模拟结果替代。
+- [x] Step 2 验证后实现版本表、十二语清单与两层状态、单包指引、组合准备、共享去重、失败重试和跨页面联动。覆盖本地引擎、路由授权、跨页定位、激活、进度、取消、失败重试及十二语，静音 Chrome --settings-2c-only、--local-engine-only 及受影响场景（本计划归档提交）
+- [x] 每步运行 bash scripts/verify-fast.sh、相关格式检查，检查 README、PROJECT_MAP、CONTRACTS、STATUS 并同提交更新。Chrome 自动化统一走公共入口 --mute-audio，视频 muted = true，复核刷新、SPA、Shorts、换视频持续静音，不改系统音量、播放和同步。两步分别完成针对性回归及必要实测后独立提交。区分模拟、真实下载及实站验收。收尾归档计划。
 
 ## 6. 交接备注
 
 - 已完成工作区、现有实现及官方能力调研。基线 feature/ai-captions 3681504，保留原未跟踪 Manrope/、YTT-icon-128.png、YTT-icon.svg。
-- 反馈阶段已实现，下一步需验证真实资源准备能力。
+- Chrome 158.0.8127.108 临时配置实测核对了原生 38 项及十二语名称。设置页和 YouTube 隔离环境暴露本地 API。Chrome 对 zh-TW、zh-HK 的直接匹配为 zh，YTT 因此对繁体显式请求 zh-Hant。简体 zh-CN 匹配 zh。英语译日语创建时有真实进度并消耗激活，紧接的英语译简中被 NotAllowedError 阻止，新点击后成功。未对所有环境和语言穷举激活矩阵。
+- 实装后从 YouTube 隔离环境发送测试语言对到设置页，实际准备日语译简中成功，显示 en-ja、en-zh。独立检查仅验证 en-zh 可用，en-ja 保持未知。返回原站仍可能为 downloadable，须原页重新点击。未做真实用户从翻译失败到译文显示的全程验收。
+- 第 3.6 节余项已有共享、手动标记、激活、重试、取消和迟到结果等模拟覆盖，五分钟自然过期、真实并发与系统剪贴板等仍待人工复核。第 4 节是目标清单，实际通过和失败记录见 STATUS。
 - 续接入口为 page-translation-button.js 的 translatePage 和 local-translator.js 的 createEngine。

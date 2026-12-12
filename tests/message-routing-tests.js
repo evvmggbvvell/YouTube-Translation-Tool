@@ -1271,6 +1271,47 @@ test("toolbar click coalesces settings opens and focuses an existing tab from an
   ]);
 });
 
+test("local resources require current senders and one trusted settings document", async () => {
+  const request = {
+    type: "OPEN_LOCAL_RESOURCES",
+    pairs: [["ja", "zh-CN"]],
+    detector: false,
+    videoId
+  };
+  const sender = { ...page, documentId: "source" };
+  const target = { ...settings, documentId: "target" };
+  const pull = { type: request.type };
+  await ignored(request, page);
+  await ignored({ ...request, videoId: "fixture0002" }, sender);
+  await ignored({ ...request, pairs: [["ja", "invalid"]] }, sender);
+  await ignored({ ...request, pairs: Array(41).fill(["ja", "en"]) }, sender);
+  await ignored(request, { ...sender, documentLifecycle: "cached" });
+  await answered({ ...request, installed: true }, sender, invalid);
+  await ignored({ ...request, url: watch }, { ...panel, documentId: "panel" });
+  await ignored({ ...request, packs: ["en-ja"] }, { ...chat, documentId: "chat" });
+  await ignored(pull, legacySettings);
+  const old = {
+    contexts: chrome.runtime.getContexts,
+    send: chrome.runtime.sendMessage,
+    tabs: chrome.tabs.update,
+    windows: chrome.windows.update
+  };
+  try {
+    chrome.runtime.getContexts = async () => [{ documentId: "target", tabId: 17, windowId: 9 }];
+    chrome.runtime.sendMessage = async (msg) => assert.deepEqual(msg, pull);
+    chrome.tabs.update = chrome.windows.update = async () => {};
+    await answered(request, sender, { ok: true });
+    await answered(pull, { ...target, documentId: "other" }, { ok: false });
+    await answered(pull, target, { ok: true, pairs: request.pairs, detector: false });
+    await answered(pull, target, { ok: false });
+  } finally {
+    chrome.runtime.getContexts = old.contexts;
+    chrome.runtime.sendMessage = old.send;
+    chrome.tabs.update = old.tabs;
+    chrome.windows.update = old.windows;
+  }
+});
+
 test("search results route authorizes title lookup and distinguishes query and filter changes", async () => {
   const plain = YTT.Utils.videoTitleRoute(new URL(youtube + "/results"));
   const queried = YTT.Utils.videoTitleRoute(new URL(youtube + "/results?search_query=aespa"));

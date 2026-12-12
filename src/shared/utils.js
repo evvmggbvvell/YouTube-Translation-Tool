@@ -138,7 +138,8 @@
   var LOCAL_TRANSLATION_ERROR_FALLBACKS = Object.freeze({
     LOCAL_TRANSLATION_BUSY: "Chrome on-device translation is busy. Try again later.",
     LOCAL_TRANSLATION_UNAVAILABLE: "Chrome on-device translation is unavailable on this page.",
-    LOCAL_LANGUAGE_PAIR_UNAVAILABLE: "Chrome does not support this language pair.",
+    LOCAL_LANGUAGE_PAIR_UNAVAILABLE:
+      "On-device translation is currently unavailable for this language pair.",
     LOCAL_LANGUAGE_UNDETERMINED: "Could not reliably detect the source language.",
     LOCAL_LANGUAGE_PACK_REQUIRED:
       "Chrome on-device model is not ready. Open Manage language packs in extension settings.",

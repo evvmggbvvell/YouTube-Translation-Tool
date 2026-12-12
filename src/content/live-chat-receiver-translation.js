@@ -435,6 +435,9 @@
       text = label("liveChat.receive.retryAt", text, time);
     }
     toolbar.status.textContent = text;
+    if (localCode) {
+      YTT.LocalResourceActions?.link(toolbar.status, localCode, "receive", uiLanguage);
+    }
     updateControls();
   }
 
@@ -652,6 +655,10 @@
     }
     recordFailure(task, ["SAME_LANGUAGE", "SOURCE_UNDETERMINED"].includes(result.code));
     if (result.code === "NEEDS_DOWNLOAD") {
+      YTT.LocalResourceActions?.remember("receive", result, task.targetLanguage);
+      if (feedback?.localCode === codes.LOCAL_LANGUAGE_PACK_REQUIRED) {
+        renderFeedback();
+      }
       showFeedback(null, { localCode: codes.LOCAL_LANGUAGE_PACK_REQUIRED });
     } else if (result.code === "API_UNAVAILABLE") {
       showFeedback(null, { localCode: codes.LOCAL_TRANSLATION_UNAVAILABLE });
@@ -840,7 +847,24 @@
       engine === constants.CHROME_LOCAL_MODEL_ID &&
       localTranslator.isSupported()
     ) {
-      void localTranslator.ensureDetector({ allowDownload: true });
+      const detectorGeneration = generation;
+      const language = targetLanguage;
+      void localTranslator.ensureDetector({ allowDownload: true }).then((result) => {
+        if (
+          detectorGeneration !== generation ||
+          !toolbar ||
+          language !== targetLanguage ||
+          !enabled ||
+          isCloud() ||
+          result.ok
+        ) {
+          return;
+        }
+        if (["NEEDS_DOWNLOAD", "USER_GESTURE_REQUIRED", "DOWNLOAD_FAILED"].includes(result.code)) {
+          YTT.LocalResourceActions?.remember("receive", result, language);
+          showFeedback(null, { localCode: codes.LOCAL_LANGUAGE_PACK_REQUIRED });
+        }
+      });
     }
     updateControls();
     pumpQueue();
@@ -940,6 +964,7 @@
   }
 
   function stopAndReset({ clearCache = false, preservePresentation = false } = {}) {
+    YTT.LocalResourceActions?.clear("receive");
     generation++;
     cloud.reset();
     activeCloudIdentity = undefined;

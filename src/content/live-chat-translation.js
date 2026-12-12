@@ -666,6 +666,9 @@
         customPrompt.syncLocale();
         status.textContent =
           typeof feedback === "object" ? errorMessage(feedback.code, uiLanguage) : label(feedback);
+        if (feedback?.code) {
+          YTT.LocalResourceActions?.link(status, feedback.code, "chat-draft", uiLanguage);
+        }
         status.hidden = !feedback;
         syncLayout();
         renderPreview();
@@ -820,6 +823,7 @@
       feedback = "";
       render();
       if (!result) {
+        YTT.LocalResourceActions?.clear("chat-draft");
         const response = await send(codes.TRANSLATE_CHAT_DRAFT, {
           videoId: owner.videoId,
           text,

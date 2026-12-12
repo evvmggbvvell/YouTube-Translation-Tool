@@ -59,6 +59,7 @@
           {
             type: codes.RUN_CHROME_LOCAL_TRANSLATION,
             taskId: job.id,
+            scope: ["draft", "chat-draft", "comment"].includes(job.kind) ? job.kind : "page",
             route: job.route,
             deadline: job.deadline,
             sourceLanguage: job.sourceLanguage,

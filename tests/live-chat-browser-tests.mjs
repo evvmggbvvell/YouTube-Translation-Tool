@@ -327,7 +327,7 @@ export async function testLiveChat({
   };
   const status = () => read(`${node(panel + " .ytt-chat-composer-status")}.textContent`);
 
-  if (draftOnly) {
+  if (draftOnly || headerOnly) {
     await readWorker(
       'chrome.storage.local.set({commentComposerModelId: "deepseek-flash", uiLanguage: "zh-CN"})'
     );
@@ -744,7 +744,7 @@ export async function testLiveChat({
     composerOnInputRow: true,
     composerBeforeEmoji: true,
     composerInEditor: false,
-    composerRowHeight: 26
+    composerRowHeight: 42
   });
   await until(() => read(`!${node(toolbarSwitch)}.disabled`));
 
@@ -752,7 +752,7 @@ export async function testLiveChat({
     read('document.getElementById("fixture-composer-row").getBoundingClientRect().height');
   await read('document.querySelector("#input").focus(); true');
   await command("Input.insertText", { text: "Single line" }, page);
-  assert.equal(await composerRow(), 26);
+  assert.equal(await composerRow(), 42);
   assert.equal(await read('document.querySelector("#send-button button").disabled'), false);
   await click(emojiControl + " button");
   await until(() => read(`!${node(emojiPicker)}.hidden`));
@@ -761,14 +761,14 @@ export async function testLiveChat({
   await until(() => read(`${node(emojiPicker)}.hidden`));
   await read('document.querySelector("#input").focus(); true');
   await command("Input.insertText", { text: " Chat draft with emoji 😊.".repeat(35) }, page);
-  assert.ok((await composerRow()) > 26);
+  assert.ok((await composerRow()) > 42);
   assert.equal(await read('document.querySelector("#input").textContent.includes("😊")'), true);
   await click("#send-button button");
   assert.equal(await read("sent"), 1);
   await read(`document.querySelector("#input").textContent = "";
     document.querySelector("#send-button button").disabled = true;
     sent = edited = 0; true`);
-  assert.equal(await composerRow(), 26);
+  assert.equal(await composerRow(), 42);
 
   async function testDraft() {
     await readWorker('chrome.storage.local.set({chatComposerTargetLanguage:"en"})');
@@ -861,7 +861,7 @@ export async function testLiveChat({
           near(center(icon), center(rect)) &&
           (stacked
             ? near(centerX(rect), centerX(svgRect)) && rect.bottom <= nativeRect.top + 0.5
-            : near(center(rect), center(nativeRect)) && near(rect.right + 6, nativeRect.left)) &&
+            : near(center(rect), center(nativeRect)) && near(rect.right + 4, nativeRect.left)) &&
           near(icon.width, ink.width * 0.66) && near(icon.height, ink.height * 0.66) &&
           (selected
             ? near(parseFloat(disc.width), ink.width) && near(parseFloat(disc.height), ink.height)
@@ -2502,7 +2502,9 @@ export async function testLiveChat({
   await read(`document.getElementById("items").insertAdjacentHTML("beforeend",
     '<yt-live-chat-text-message-renderer id="msg-fr-1"><div id="content"><span id="author-name">@Jean</span><span id="message">Bonjour tout le monde</span></div></yt-live-chat-text-message-renderer>'); true`);
   await until(() =>
-    read(`document.querySelector("${toolbarStatus}").textContent.includes("语言包未就绪")`)
+    read(
+      `document.querySelector("${toolbarStatus}").textContent.includes("模型尚未就绪") && document.querySelector("${toolbarStatus} .ytt-resource-link")?.textContent.includes("管理语言包")`
+    )
   );
   assert.equal(
     await read('Boolean(document.querySelector("#msg-fr-1 .ytt-live-chat-translation"))'),

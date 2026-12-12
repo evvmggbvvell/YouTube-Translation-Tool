@@ -1,5 +1,10 @@
 # 当前状态
 
+2026-12-12 · 独立设置页新增 Chrome 本地语言包管理与翻译异常入口。[实施与验证记录](plans/archive/translation-feedback-local-resources.md)
+
+- 真实 Chrome 158.0.8127.108 临时配置核对 38 个原生名称、实际下载进度、激活失效与重试。日语译简中组合准备成功，返回 YouTube 仍可能需重新授权。140.0.7339.80 仅源码对照，其他版本按参考清单展示。实站全流程和其他系统待验收。
+- 静音 Chrome 模拟专项 local-resources、local-engine、channel-text-i18n、floating-button-i18n、shorts-comments、comment-composer-i18n、cache-management-phase5 通过。设置 2C 套件在旧缓存控件为空处失败，live-chat 和 live-chat-header 分别在输入按钮几何与 1.25 倍缩放检查超时。三套均未完整通过。
+
 2026-12-12 · 页面翻译按钮已简化十二语进度及结果提示，保留操作指引与失败原因。静音 Chrome 悬浮按钮、简介和 Shorts 评论模拟专项通过，真实 YouTube 视觉效果待验收。
 
 2026-12-12 · 独立设置「通用 → 语言与外观」在主题下方提供默认关闭的粗体文本。复用本地偏好及恢复默认机制，覆盖十二语。真实 Windows/Linux 字形和系统缩放待验收。

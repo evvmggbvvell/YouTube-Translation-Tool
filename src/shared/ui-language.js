@@ -26,8 +26,10 @@
     "externalSubtitles.deleteAllFailed": "Could not delete external subtitle files.",
     "common.value.unknownLanguage": "Unknown language",
     "localTranslation.error.busy": "Chrome on-device translation is busy. Try again later.",
-    "localTranslation.error.unavailable": "Chrome on-device translation is unavailable on this page.",
-    "localTranslation.error.pairUnavailable": "Chrome does not support this language pair.",
+    "localTranslation.error.unavailable":
+      "Chrome on-device translation is unavailable on this page.",
+    "localTranslation.error.pairUnavailable":
+      "On-device translation is currently unavailable for this language pair.",
     "localTranslation.error.languageUndetermined": "Could not reliably detect the source language.",
     "localTranslation.error.packRequired":
       "Chrome on-device model is not ready. Open Manage language packs in extension settings.",

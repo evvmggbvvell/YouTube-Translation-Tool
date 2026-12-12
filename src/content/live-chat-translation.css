@@ -709,6 +709,22 @@ html[dark] .ytt-live-chat-switch:not([aria-pressed="true"]) img {
   white-space: nowrap;
 }
 
+.ytt-live-chat-feedback:has(.ytt-resource-link) {
+  position: fixed;
+  z-index: 100;
+  inset-block-start: 44px;
+  inset-inline: 8px;
+  inline-size: auto;
+  block-size: auto;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--ytt-chat-surface);
+  color: var(--ytt-chat-ink);
+  clip-path: none;
+  white-space: normal;
+  font-size: 13px;
+}
+
 #message[data-ytt-chat-replaced]:not([data-ytt-chat-show-original]) {
   display: none !important;
 }

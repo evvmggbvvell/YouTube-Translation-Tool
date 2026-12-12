@@ -36,9 +36,42 @@ assert.equal(canonicalLanguage("en-US"), "en");
 assert.deepEqual(languageCandidates("zh-CN"), ["zh-CN", "zh-Hans", "zh"]);
 assert.deepEqual(languageCandidates("zh-Hans"), ["zh-CN", "zh-Hans", "zh"]);
 assert.deepEqual(languageCandidates("zh"), ["zh-CN", "zh-Hans", "zh"]);
-assert.deepEqual(languageCandidates("zh-TW"), ["zh-TW", "zh-Hant"]);
-assert.deepEqual(languageCandidates("zh-Hant"), ["zh-TW", "zh-Hant"]);
+assert.deepEqual(languageCandidates("zh-TW"), ["zh-Hant"]);
+assert.deepEqual(languageCandidates("zh-Hant"), ["zh-Hant"]);
 assert.deepEqual(languageCandidates("ko"), ["ko"]);
+
+for (const version of ["140.0.7339.80", "158.0.8127.108"]) {
+  for (const [source, target, expected] of [
+    ["ja", "zh-CN", ["en-ja", "en-zh"]],
+    ["ko", "zh-Hans", ["en-ko", "en-zh"]],
+    ["en", "ja", ["en-ja"]],
+    ["de-DE", "zh", ["de-en", "en-zh"]],
+    ["de", "ja", ["de-en", "en-ja"]],
+    ["zh-CN", "ja", ["en-zh", "en-ja"]],
+    ["zh-HK", "ja", ["en-zh-Hant", "en-ja"]],
+    ["zh-Hant-TW", "ja", ["en-zh-Hant", "en-ja"]],
+    ["de", "en", ["de-en"]],
+    ["he", "iw", []],
+    ["iw", "en", ["en-iw"]],
+    ["ja", "ja", []]
+  ]) {
+    const deps = YTT.LocalTranslator.requiredPacks(source, target, version);
+    assert.equal(deps.verified, true);
+    assert.equal(deps.same, !expected.length);
+    assert.deepEqual(
+      deps.packs.map((pack) => pack.id),
+      expected
+    );
+    assert.deepEqual(
+      deps.packs.map((pack) => pack.native.replace(" - ", "-")),
+      expected
+    );
+  }
+  assert.equal(YTT.LocalTranslator.requiredPacks("und", "ja", version).verified, false);
+  assert.equal(YTT.LocalTranslator.requiredPacks("xx", "ja", version).known, false);
+}
+assert.equal(YTT.LocalTranslator.requiredPacks("ko", "zh-CN", "157.0.0.0").verified, false);
+assert.deepEqual(languageCandidates("iw"), ["he"]);
 
 // 2. 消息过滤、短消息、纯表情、用户名与混合语言判断
 assert.equal(isTranslatableMessage("", "User"), false);

@@ -475,6 +475,8 @@
     }
     if (phase === "error") {
       label.title = YTT.Utils.localTranslationError(code);
+      state.view.querySelector(".ytt-resource-link")?.remove();
+      YTT.LocalResourceActions?.link(state.view, code, "comment");
     }
   }
 

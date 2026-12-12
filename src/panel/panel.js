@@ -496,41 +496,8 @@ YTT.initializeSubtitlePanel = function ({
         runtime.settings.modelId === YTT.Constants.CHROME_LOCAL_MODEL_ID;
     }
   }
-  function canonicalLocalLanguage(code) {
-    var normalized = YTT.Utils.normalizeLanguageCode(code);
-    if (!normalized) {
-      return "";
-    }
-    if (
-      normalized === "zh" ||
-      normalized === "zh-cn" ||
-      normalized === "zh-hans" ||
-      normalized === "zh-sg" ||
-      normalized === "cmn-hans"
-    ) {
-      return "zh-CN";
-    }
-    if (
-      normalized === "zh-tw" ||
-      normalized === "zh-hant" ||
-      normalized === "zh-hk" ||
-      normalized === "zh-mo" ||
-      normalized === "cmn-hant"
-    ) {
-      return "zh-TW";
-    }
-    return normalized.split("-")[0];
-  }
-  function localLanguageCandidates(code) {
-    var canonical = canonicalLocalLanguage(code);
-    if (canonical === "zh-CN") {
-      return ["zh-CN", "zh-Hans", "zh"];
-    }
-    if (canonical === "zh-TW") {
-      return ["zh-TW", "zh-Hant"];
-    }
-    return canonical ? [canonical] : [];
-  }
+  const canonicalLocalLanguage = (code) => YTT.LocalTranslator.canonicalLanguage(code);
+  const localLanguageCandidates = (code) => YTT.LocalTranslator.languageCandidates(code);
   function localTranslatorApi() {
     if (
       (typeof globalThis.Translator === "function" || typeof globalThis.Translator === "object") &&
@@ -781,6 +748,39 @@ YTT.initializeSubtitlePanel = function ({
     );
     if (elements.pageStatus.textContent !== message) {
       elements.pageStatus.textContent = message;
+    }
+    if (
+      !notice &&
+      !statusDisconnected &&
+      [
+        YTT.Messages.LOCAL_LANGUAGE_PACK_REQUIRED,
+        YTT.Messages.LOCAL_LANGUAGE_PACK_DOWNLOADING
+      ].includes(acceptedStatus?.code)
+    ) {
+      const source = canonicalLocalLanguage(
+        acceptedStatus.sourceLanguage || playerPanelController?.getSourceLanguage?.()
+      );
+      const target =
+        runtimeTargetLanguage || acceptedStatus.targetLanguage || YTT.Constants.TARGET_LANGUAGE;
+      const valid = source && source !== "und";
+      const videoId = acceptedStatus.videoId;
+      const link = document.createElement("button");
+      link.type = "button";
+      link.className = "text-button";
+      link.textContent = t("settings.engine.manageLanguagePacks");
+      link.addEventListener("click", () => {
+        if (videoId === acceptedStatus?.videoId) {
+          chrome.runtime
+            .sendMessage({
+              type: YTT.Messages.OPEN_LOCAL_RESOURCES,
+              pairs: valid ? [[source, target]] : [],
+              detector: !valid,
+              videoId
+            })
+            .catch(() => {});
+        }
+      });
+      elements.pageStatus.append(link);
     }
     elements.statusDot.classList.toggle("error", notice?.error === true || Boolean(error));
     elements.statusDot.classList.toggle(
