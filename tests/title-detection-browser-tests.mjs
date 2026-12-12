@@ -2218,6 +2218,26 @@ async function main() {
       await evaluate(settings, '!document.getElementById("section-about").hidden'),
       true
     );
+    assert.equal(
+      await evaluate(
+        settings,
+        `(() => {
+          const footer = document.querySelector("#section-about .about-credit");
+          const slogan = footer && footer.querySelector(".about-credit-slogan");
+          const copyrightLine = slogan && slogan.nextElementSibling;
+          return Boolean(
+            slogan &&
+              slogan.getAttribute("lang") === "en" &&
+              !slogan.hasAttribute("data-i18n") &&
+              slogan.textContent === "through language, into the world" &&
+              copyrightLine &&
+              copyrightLine.classList.contains("about-credit-line") &&
+              copyrightLine.textContent.includes("© 2026")
+          );
+        })()`
+      ),
+      true
+    );
     await evaluate(settings, 'document.querySelector(\'[data-nav="help"]\').click(); true');
     assert.equal(
       await evaluate(settings, '!document.getElementById("section-help").hidden'),

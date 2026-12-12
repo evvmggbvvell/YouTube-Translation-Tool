@@ -1560,6 +1560,18 @@ html:has(.settings-page) {
   margin: 0;
 }
 
+.settings-page .about-credit-slogan {
+  margin: 0 0 10px;
+  color: var(--ink);
+  opacity: 0.78;
+  font-family: var(--settings-font-sans);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.015em;
+}
+
 .about-credit-link {
   color: inherit;
   text-decoration: underline;

@@ -1,5 +1,10 @@
 # 当前状态
 
+2026-12-12 · 独立设置页「关于」版权标志上方新增固定英文品牌 Slogan。
+
+- 在 [settings.html](../src/settings/settings.html) `#section-about .about-credit` 内 `© 2026 evvmggbvvell` 上方新增 `<p class="about-credit-slogan" lang="en">through language, into the world</p>`，不参与四语/十二语词表本地化；在 [settings.css](../src/settings/settings.css) 新增严格限定于 `.settings-page .about-credit-slogan` 的样式（`13px` 正体无衬线、柔和 `--ink` 透明度、`letter-spacing: 0.015em`、`margin: 0 0 10px`），保持与版权两行及上方隐私说明卡片的视觉层级。
+- `bash scripts/verify-fast.sh`（含 `check-docs.js`、`check-i18n.js`、`check-architecture.js`、全量独立 Node 测试与 `git diff --check`）与公共静音 Chrome（验证 `--mute-audio` 启动）`--extension-entry-only` 全部通过。真实 Chrome 深浅色主题下的设置页「关于」页脚人工目视验收未执行。
+
 2026-12-12 · 独立设置页「翻译服务商」折叠箭头与「Chrome 本地翻译」视觉细节打磨完成。
 
 - 三个服务商折叠项（`Chrome 本地翻译`、`DeepSeek`、`Google Gemini`）统一隐藏原生 `<summary>` 黑三角并改用右侧 15px 细线旋转折角 SVG（展开旋转 `90deg`，`prefers-reduced-motion` 下关闭过渡），标题与展开卡片内部保持左齐平；「卸载管理」入口移除文本内置 `↗` 并改用 13px 细线外链 SVG（12 语词表同步清理）。

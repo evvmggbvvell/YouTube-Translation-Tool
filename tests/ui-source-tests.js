@@ -919,6 +919,13 @@ assert(
   assert(!panel.includes('t("当前页面未检测到视频")'));
   const aboutHtml = settingsHtml.split('id="section-about"')[1].split("</section>")[0];
   assert.equal(aboutHtml.split("YouTube Translation Tool").length, 2);
+  const sloganMarkup = '<p class="about-credit-slogan" lang="en">through language, into the world</p>';
+  assert(aboutHtml.includes(sloganMarkup));
+  assert(
+    aboutHtml.indexOf('<footer class="about-credit">') < aboutHtml.indexOf(sloganMarkup) &&
+      aboutHtml.indexOf(sloganMarkup) < aboutHtml.indexOf("© 2026 evvmggbvvell")
+  );
+  assert(settingsCss.includes(".settings-page .about-credit-slogan"));
   assert(!settingsHtml.includes(">Language</span>"));
 
   // 10. Phase 3A (I18N-05 & I18N-14): 共享本地翻译错误提示四语、语言名称与安全回退
